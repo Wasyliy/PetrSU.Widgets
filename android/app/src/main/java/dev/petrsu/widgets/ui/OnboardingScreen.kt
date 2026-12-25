@@ -224,19 +224,18 @@ fun OnboardingScreen(
                                 Surface(shape = RoundedCornerShape(16.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text(subject, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
-                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                                            FilterChip(
-                                                selected = current == "all",
-                                                onClick = { pickedSubgroups = pickedSubgroups - subject },
-                                                label = { Text("Все", fontSize = 12.sp) },
-                                            )
-                                            sgList.take(3).forEach { sg ->
-                                                val short = sg.replace(Regex("""^\d+\s*"""), "").take(16).ifBlank { sg }
-                                                FilterChip(
-                                                    selected = current == sg,
-                                                    onClick = { pickedSubgroups = pickedSubgroups + (subject to sg) },
-                                                    label = { Text(short, fontSize = 12.sp, maxLines = 1) },
-                                                )
+                                        val allOpts = listOf("all" to "Все") + sgList.map { it to it }
+                                        allOpts.chunked(2).forEach { rowItems ->
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                                                rowItems.forEach { (k, lbl) ->
+                                                    FilterChip(
+                                                        selected = current == k,
+                                                        onClick = { pickedSubgroups = if (k == "all") pickedSubgroups - subject else pickedSubgroups + (subject to k) },
+                                                        label = { Text(lbl, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                                        modifier = Modifier.weight(1f),
+                                                    )
+                                                }
+                                                if (rowItems.size == 1) Spacer(Modifier.weight(1f))
                                             }
                                         }
                                     }

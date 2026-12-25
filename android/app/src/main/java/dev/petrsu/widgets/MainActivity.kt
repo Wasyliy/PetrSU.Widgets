@@ -183,6 +183,7 @@ fun PetrsuApp() {
     var attended by remember { mutableStateOf(PetrsuRepository.getAttendedMap(context)) }
     var sportTotal by remember { mutableIntStateOf(IaisClient.getCachedSportTotal(context)) }
     var sportGoal by remember { mutableIntStateOf(PetrsuRepository.getSportGoal(context)) }
+    var snowMode by remember { mutableStateOf(PetrsuRepository.isSnowMode(context)) }
     var customChallenges by remember { mutableStateOf(PetrsuRepository.getCustomChallenges(context)) }
     var loading by remember { mutableStateOf(group.isNotBlank() && bundle == null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -325,6 +326,24 @@ fun PetrsuApp() {
                             Spacer(Modifier.height(6.dp))
                             HorizontalDivider(color = p.border)
                             Spacer(Modifier.height(6.dp))
+                            // Переключатель новогоднего режима (снег) в левой шторке
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Icon(Icons.Rounded.AcUnit, null, tint = p.accent)
+                                    Text("Новогодний снег", fontSize = 14.sp, color = p.textPrimary)
+                                }
+                                Switch(
+                                    checked = snowMode,
+                                    onCheckedChange = { enabled ->
+                                        snowMode = enabled
+                                        PetrsuRepository.setSnowMode(context, enabled)
+                                    },
+                                )
+                            }
                             NavigationDrawerItem(
                                 label = { Text("Открыть Moodle 2") }, selected = false,
                                 onClick = {
@@ -350,9 +369,10 @@ fun PetrsuApp() {
                 },
             ) { padding ->
                 val openDrawer: () -> Unit = { scope.launch { drawerState.open() } }
+                Box(Modifier.fillMaxSize().padding(padding)) {
                 AnimatedContent(
                     targetState = tab,
-                    modifier = Modifier.fillMaxSize().padding(padding),
+                    modifier = Modifier.fillMaxSize(),
                     transitionSpec = {
                         (fadeIn(tween(160)) + slideInVertically(tween(180, easing = FastOutSlowInEasing)) { it / 30 })
                             .togetherWith(fadeOut(tween(100)))
@@ -441,6 +461,10 @@ fun PetrsuApp() {
                             onOpenDrawer = openDrawer,
                         )
                     }
+                }
+                if (snowMode) {
+                    SnowfallOverlay(isDark = p.isDark)
+                }
                 }
             }
         }
@@ -1215,19 +1239,18 @@ fun ProfileScreen(
                             val picked = subgroups[subject] ?: "all"
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(subject, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = p.textPrimary)
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                                    FilterChip(
-                                        selected = picked == "all",
-                                        onClick = { onSubgroupChanged(subject, null) },
-                                        label = { Text("Все", fontSize = 12.sp) },
-                                    )
-                                    sgList.take(3).forEach { sg ->
-                                        val shortLabel = sg.replace(Regex("""^\d+\s*"""), "").take(14).ifBlank { sg }
-                                        FilterChip(
-                                            selected = picked == sg,
-                                            onClick = { onSubgroupChanged(subject, sg) },
-                                            label = { Text(shortLabel, fontSize = 12.sp, maxLines = 1) },
-                                        )
+                                val allOptions = listOf("all" to "Все") + sgList.map { it to it }
+                                allOptions.chunked(2).forEach { rowItems ->
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                                        rowItems.forEach { (valKey, label) ->
+                                            FilterChip(
+                                                selected = picked == valKey,
+                                                onClick = { onSubgroupChanged(subject, if (valKey == "all") null else valKey) },
+                                                label = { Text(label, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
+                                        if (rowItems.size == 1) Spacer(Modifier.weight(1f))
                                     }
                                 }
                             }
@@ -1437,5 +1460,45 @@ private fun pinWidget(context: Context, providerClass: Class<*>) {
     val provider = ComponentName(context, providerClass)
     if (mgr.isRequestPinAppWidgetSupported) mgr.requestPinAppWidget(provider, null, null)
     else Toast.makeText(context, "Добавьте виджет через долгое нажатие на рабочий стол", Toast.LENGTH_LONG).show()
+}
+
+private data class Snowflake(val xFrac: Float, val yOffset: Float, val radius: Float, val speed: Float, val sway: Float, val alpha: Float)
+
+@Composable
+fun SnowfallOverlay(isDark: Boolean) {
+    val flakes = remember {
+        List(38) { i ->
+            val seed = (i * 9301 + 49297) % 233280
+            val r1 = seed / 233280f
+            val r2 = ((i * 3571 + 12345) % 99991) / 99991f
+            val r3 = ((i * 7919 + 54321) % 77773) / 77773f
+            Snowflake(
+                xFrac = r1,
+                yOffset = r2,
+                radius = 2.2f + r3 * 3.8f,
+                speed = 0.45f + r3 * 0.75f,
+                sway = 10f + r1 * 18f,
+                alpha = (if (isDark) 0.25f else 0.45f) + r2 * 0.38f,
+            )
+        }
+    }
+    val infinite = rememberInfiniteTransition(label = "snow")
+    val tick by infinite.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(11000, easing = LinearEasing), RepeatMode.Restart),
+        label = "snowTick",
+    )
+    val flakeColor = if (isDark) Color.White else Color(0xFF93B4E8)
+    Canvas(modifier = Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        for (f in flakes) {
+            val y = ((f.yOffset + tick * f.speed) % 1f) * h
+            val x = (f.xFrac * w + sin((tick * 2f * PI + f.yOffset * 10f).toDouble()).toFloat() * f.sway)
+                .coerceIn(0f, w)
+            drawCircle(flakeColor.copy(alpha = f.alpha), radius = f.radius, center = Offset(x, y))
+        }
+    }
 }
 

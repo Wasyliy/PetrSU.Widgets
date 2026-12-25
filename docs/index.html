@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <title>PetrSU.Widgets — расписание, виджеты и сервисы ПетрГУ</title>
   <meta name="description" content="Нативное Android-приложение с конструктором виджетов (Жидкое стекло, прозрачность) и веб-приложение (PWA) для iOS. Расписание ПетрГУ, подгруппы, заметки, ИАИС, отзывы о преподавателях." />
-  <meta name="theme-color" content="#0F1014" />
+  <meta name="theme-color" content="#faf8f4" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="ПетрГУ" />
@@ -14,30 +14,34 @@
   <link rel="apple-touch-icon" href="./icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #0f1014;
-      --surface: #161820;
-      --elevated: #1e212b;
-      --fg: #f2f3f6;
-      --muted: #989fab;
-      --border: rgba(255, 255, 255, 0.09);
-      --accent: #8cb2ff;
-      --accent-ink: #0c1730;
-      --success: #52d18a;
-      --warn: #ffd88a;
-      --font-display: 'Space Grotesk', Inter, system-ui, sans-serif;
-      --font-body: Inter, system-ui, -apple-system, sans-serif;
+      --bg: #faf8f4;
+      --surface: #ffffff;
+      --surface-2: #f2efe9;
+      --fg: #181514;
+      --muted: #645e5a;
+      --border: rgba(24, 21, 20, 0.09);
+      --border-strong: rgba(24, 21, 20, 0.16);
+      --accent: #e25822;
+      --accent-2: #ff7a3d;
+      --accent-soft: rgba(226, 88, 34, 0.11);
+      --ink-dark: #181514;
+      --font-ui: 'Golos Text', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { scroll-behavior: smooth; }
     body {
-      background: var(--bg);
+      background:
+        radial-gradient(900px 520px at 88% -8%, rgba(255, 138, 76, 0.24), transparent 62%),
+        radial-gradient(760px 480px at 8% 12%, rgba(226, 88, 34, 0.12), transparent 60%),
+        var(--bg);
       color: var(--fg);
-      font-family: var(--font-body);
+      font-family: var(--font-ui);
       font-size: 16px;
-      line-height: 1.55;
+      line-height: 1.56;
       -webkit-font-smoothing: antialiased;
     }
     a { color: inherit; text-decoration: none; }
@@ -45,125 +49,128 @@
 
     header {
       position: sticky; top: 0; z-index: 30;
-      background: rgba(15, 16, 20, 0.82);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
+      background: rgba(250, 248, 244, 0.84);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
       border-bottom: 1px solid var(--border);
     }
-    .nav {
-      display: flex; align-items: center; justify-content: space-between;
-      height: 64px; gap: 16px;
+    .nav { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: -0.02em; }
+    .brand-dot {
+      width: 28px; height: 28px; border-radius: 9px;
+      background: linear-gradient(135deg, #e25822, #ff8a4c);
+      display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 13px;
     }
-    .brand {
-      display: flex; align-items: center; gap: 10px;
-      font-family: var(--font-display); font-weight: 600; font-size: 17px; letter-spacing: -0.02em;
-    }
-    .brand img { width: 28px; height: 28px; border-radius: 7px; }
-    .nav-links { display: flex; align-items: center; gap: 22px; font-size: 14px; color: var(--muted); }
+    .nav-links { display: flex; gap: 22px; font-size: 14px; color: var(--muted); }
     .nav-links a:hover { color: var(--fg); }
+
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      height: 44px; padding: 0 20px; border-radius: 999px; font-weight: 500; font-size: 14.5px;
+      height: 44px; padding: 0 20px; border-radius: 999px; font-weight: 600; font-size: 14.5px;
       border: 1px solid transparent; cursor: pointer;
-      transition: transform 140ms cubic-bezier(0.2, 0, 0, 1), background-color 140ms ease, border-color 140ms ease;
+      transition: transform 140ms cubic-bezier(0.2,0,0,1), box-shadow 140ms ease, background 140ms ease;
     }
     .btn:active { transform: scale(0.98); }
-    .btn-primary { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
-    .btn-primary:hover { background: #a8c6ff; }
-    .btn-ghost { background: var(--surface); border-color: var(--border); color: var(--fg); }
-    .btn-ghost:hover { background: var(--elevated); border-color: rgba(255,255,255,0.18); }
+    .btn-primary {
+      background: linear-gradient(135deg, #e25822, #f06d32);
+      color: #ffffff;
+      box-shadow: 0 8px 24px rgba(226, 88, 34, 0.25);
+    }
+    .btn-primary:hover { box-shadow: 0 10px 28px rgba(226, 88, 34, 0.34); }
+    .btn-dark { background: #181514; color: #faf8f4; }
+    .btn-ghost { background: var(--surface); border-color: var(--border-strong); color: var(--fg); }
+    .btn-ghost:hover { background: var(--surface-2); }
 
     .hero {
-      padding: 72px 0 64px;
-      display: grid; grid-template-columns: 1.12fr 0.88fr; gap: 48px; align-items: center;
+      padding: 68px 0 64px;
+      display: grid; grid-template-columns: 1.12fr 0.88fr; gap: 44px; align-items: center;
     }
     .eyebrow {
       display: inline-flex; align-items: center; gap: 8px;
-      font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase;
-      color: var(--muted); margin-bottom: 18px;
+      font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--accent); background: var(--accent-soft); padding: 5px 12px; border-radius: 99px;
+      margin-bottom: 18px;
     }
-    .dot { width: 7px; height: 7px; border-radius: 99px; background: var(--success); }
     h1 {
-      font-family: var(--font-display);
-      font-size: clamp(36px, 5vw, 56px);
-      line-height: 1.06; letter-spacing: -0.03em; font-weight: 600;
-      max-width: 14ch; margin-bottom: 20px;
+      font-size: clamp(36px, 4.8vw, 56px); line-height: 1.06; letter-spacing: -0.03em; font-weight: 700;
+      margin-bottom: 18px; max-width: 14ch;
     }
-    .lead {
-      font-size: 17px; color: var(--muted); max-width: 52ch; margin-bottom: 28px;
+    .accent-text {
+      background: linear-gradient(120deg, #e25822, #ff8a4c);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
     }
-    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; }
+    .lead { font-size: 17px; color: var(--muted); max-width: 52ch; margin-bottom: 26px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
     .meta-note { font-size: 13px; color: var(--muted); }
 
-    /* Interactive Liquid Glass Widget Showcase */
+    /* Interactive Warm Sunset + Liquid Glass Widget Demo */
     .stage {
       border-radius: 28px; padding: 24px;
-      background: radial-gradient(circle at 20% 20%, #243b68 0%, #162238 48%, #101420 100%);
-      border: 1px solid var(--border);
+      background: linear-gradient(145deg, #2b1d18 0%, #5b2d1b 48%, #d9642c 100%);
+      box-shadow: 0 24px 60px rgba(24, 21, 20, 0.18);
     }
     .glass-widget {
       border-radius: 24px; padding: 20px;
-      background: linear-gradient(180deg, rgba(255,255,255,0.18) 0%, rgba(36,55,96,0.34) 100%);
+      background: linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(28,22,20,0.36) 100%);
       backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-      border: 1px solid rgba(255,255,255,0.28);
-      box-shadow: 0 20px 50px rgba(0,0,0,0.35);
+      border: 1px solid rgba(255,255,255,0.34);
+      color: #fff;
       transition: background 180ms ease, border-color 180ms ease;
     }
-    .glass-widget.solid { background: #243760; border-color: rgba(255,255,255,0.1); }
-    .glass-widget.transparent { background: rgba(15,16,20,0.08); border-color: rgba(255,255,255,0.22); }
-    .gw-top { display: flex; justify-content: space-between; font-size: 12px; color: #d0defa; margin-bottom: 8px; }
-    .gw-title { font-family: var(--font-display); font-size: 20px; font-weight: 600; color: #fff; margin-bottom: 3px; }
-    .gw-sub { font-size: 13px; color: #c0d0f2; margin-bottom: 14px; }
-    .gw-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-    .gw-room { font-family: var(--font-display); font-size: 32px; font-weight: 700; color: #fff; }
-    .gw-pill { background: #c5d4ff; color: #0e1a36; font-size: 12.5px; font-weight: 600; padding: 6px 13px; border-radius: 99px; }
-    .gw-note { font-size: 12px; color: var(--warn); font-weight: 600; margin-bottom: 10px; }
+    .glass-widget.solid { background: #243760; border-color: rgba(255,255,255,0.12); }
+    .glass-widget.transparent { background: rgba(20,16,14,0.08); border-color: rgba(255,255,255,0.24); }
+    .gw-top { display: flex; justify-content: space-between; font-size: 12px; color: rgba(255,255,255,0.82); margin-bottom: 8px; }
+    .gw-title { font-size: 20px; font-weight: 700; margin-bottom: 3px; }
+    .gw-sub { font-size: 13px; color: rgba(255,255,255,0.78); margin-bottom: 14px; }
+    .gw-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .gw-room { font-size: 32px; font-weight: 700; }
+    .gw-pill { background: #fff3eb; color: #6e2408; font-size: 12.5px; font-weight: 700; padding: 6px 13px; border-radius: 99px; }
+    .gw-note { font-size: 12px; color: #ffe3b8; font-weight: 600; margin-bottom: 10px; }
     .stage-tabs { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
     .chip {
-      height: 32px; padding: 0 13px; border-radius: 99px; font-size: 12.5px;
-      background: rgba(255,255,255,0.08); color: var(--fg); border: 1px solid rgba(255,255,255,0.12);
-      cursor: pointer;
+      height: 32px; padding: 0 13px; border-radius: 99px; font-size: 12.5px; font-weight: 500;
+      background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.22); cursor: pointer;
     }
-    .chip.active { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+    .chip.active { background: #fff; color: #181514; border-color: transparent; font-weight: 600; }
 
-    section { padding: 64px 0; border-top: 1px solid var(--border); }
-    .sec-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; margin-bottom: 32px; flex-wrap: wrap; }
-    h2 { font-family: var(--font-display); font-size: clamp(26px, 3.2vw, 36px); letter-spacing: -0.025em; font-weight: 600; }
-    .sec-sub { color: var(--muted); max-width: 54ch; font-size: 15px; }
+    section { padding: 62px 0; border-top: 1px solid var(--border); }
+    .sec-head { margin-bottom: 28px; }
+    h2 { font-size: clamp(26px, 3.2vw, 36px); letter-spacing: -0.025em; font-weight: 700; margin-bottom: 8px; }
+    .sec-sub { color: var(--muted); max-width: 58ch; font-size: 15.5px; }
 
     .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
     .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
     .card {
       background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 22px;
-      display: flex; flex-direction: column; gap: 10px;
+      display: flex; flex-direction: column; gap: 8px;
+      box-shadow: 0 2px 12px rgba(24, 21, 20, 0.03);
     }
-    .card h3 { font-family: var(--font-display); font-size: 18px; font-weight: 600; }
+    .card h3 { font-size: 17.5px; font-weight: 700; }
     .card p { color: var(--muted); font-size: 14.5px; }
     .icon-box {
-      width: 36px; height: 36px; border-radius: 10px; background: var(--elevated);
-      display: grid; place-items: center; color: var(--accent);
+      width: 36px; height: 36px; border-radius: 10px; background: var(--accent-soft);
+      display: grid; place-items: center; color: var(--accent); margin-bottom: 4px;
     }
 
-    .ios-box {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 24px;
-      padding: 28px; display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 28px; align-items: center;
+    .banner-warm {
+      background: linear-gradient(135deg, #fff5ee 0%, #fde7d8 100%);
+      border: 1px solid rgba(226, 88, 34, 0.22); border-radius: 24px; padding: 28px;
+      display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 28px; align-items: center;
     }
-    .steps { list-style: none; display: grid; gap: 12px; margin-top: 14px; }
-    .steps li { display: flex; gap: 12px; align-items: baseline; font-size: 14.5px; color: var(--muted); }
-    .steps strong { color: var(--fg); font-weight: 600; }
+    .steps { list-style: none; display: grid; gap: 10px; margin-top: 14px; }
+    .steps li { font-size: 14.5px; color: var(--muted); }
+    .steps strong { color: var(--fg); }
 
-    footer {
-      border-top: 1px solid var(--border); padding: 36px 0; color: var(--muted); font-size: 13.5px;
-    }
+    .spec-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+    .spec-table td { padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 14.5px; }
+    .spec-table td:first-child { color: var(--muted); width: 42%; }
+    .spec-table td:last-child { font-weight: 600; }
+
+    footer { border-top: 1px solid var(--border); padding: 34px 0; color: var(--muted); font-size: 13.5px; }
     .foot-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
 
     @media (max-width: 900px) {
-      .hero, .ios-box { grid-template-columns: 1fr; }
-      .grid-3, .grid-2 { grid-template-columns: 1fr; }
+      .hero, .banner-warm, .grid-3, .grid-2 { grid-template-columns: 1fr; }
       .nav-links { display: none; }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      * { animation: none !important; transition: none !important; }
     }
   </style>
 </head>
@@ -171,33 +178,35 @@
   <header>
     <div class="wrap nav">
       <a class="brand" href="./">
-        <img src="./icon.svg" alt="" />
+        <span class="brand-dot">П</span>
         <span>PetrSU.Widgets</span>
       </a>
       <nav class="nav-links" aria-label="Разделы">
         <a href="#features">Возможности</a>
-        <a href="#ios">Веб и iOS</a>
-        <a href="#privacy">Приватность</a>
+        <a href="#ios">iOS / Веб-версия</a>
+        <a href="#specs">Как устроено</a>
         <a href="https://github.com/Wasyliy/PetrSU.Widgets" target="_blank" rel="noopener">GitHub</a>
       </nav>
-      <a class="btn btn-primary" href="./app/">Открыть веб-приложение</a>
+      <a class="btn btn-primary" href="./app/">Открыть веб-версию</a>
     </div>
   </header>
 
   <main class="wrap">
     <section class="hero" style="border-top:none">
       <div>
-        <div class="eyebrow"><span class="dot"></span> Версия 3.3.0 · Android + iOS PWA · MIT</div>
-        <h1>Расписание ПетрГУ на экране и в браузере</h1>
+        <div class="eyebrow">v3.4.0 · Android APK + iOS PWA · MIT Open Source</div>
+        <h1>Расписание ПетрГУ — <span class="accent-text">всегда на экране</span></h1>
         <p class="lead">
-          Нативные виджеты с конструктором «Жидкое стекло», выбор подгрупп при первом запуске,
-          заметки с дедлайнами, отзывы о преподавателях с фильтром мата, баллы ИАИС и полная веб-версия для iPhone.
+          Нативное Android-приложение с конструктором виджетов («Жидкое стекло», прозрачность, ФИО преподавателя)
+          и полноценная веб-версия для iPhone. Выбор группы и подгрупп при первом запуске, заметки с дедлайнами,
+          отзывы о преподавателях с фильтром мата, баллы ИАИС и новогодний режим.
         </p>
         <div class="cta-row">
-          <a class="btn btn-primary" href="./app/">Открыть веб-версию (iOS / Браузер)</a>
-          <a class="btn btn-ghost" href="https://github.com/Wasyliy/PetrSU.Widgets/releases/latest">Скачать Android APK v3.3.0</a>
+          <a class="btn btn-primary" href="https://github.com/Wasyliy/PetrSU.Widgets/releases/latest">Скачать Android APK v3.4.0</a>
+          <a class="btn btn-dark" href="./app/">Открыть веб-версию (iOS)</a>
+          <a class="btn btn-ghost" href="https://github.com/Wasyliy/PetrSU.Widgets">Код на GitHub</a>
         </div>
-        <p class="meta-note">Работает даже при включенном VPN благодаря зеркалу на GitHub CDN. Личные данные и пароли не покидают устройство.</p>
+        <p class="meta-note">Работает даже при включенном VPN благодаря CDN-зеркалу. При установке не подставляет чужую группу — всё чисто и локально.</p>
       </div>
 
       <div class="stage">
@@ -207,15 +216,15 @@
             <span>ещё 34 мин</span>
           </div>
           <div class="gw-title">Математический анализ</div>
-          <div class="gw-sub">Лекция · Главный корпус</div>
+          <div class="gw-sub">Лекция · Старков В. В.</div>
           <div class="gw-row">
-            <span class="gw-room">348 ГК</span>
+            <span class="gw-room">461 ГК</span>
             <span class="gw-pill">09:45–11:20</span>
           </div>
           <div class="gw-note">ДЕДЛАЙН: сдать расчётную работу</div>
           <svg viewBox="0 0 300 18" width="100%" height="18" aria-hidden="true">
-            <line x1="176" y1="9" x2="296" y2="9" stroke="rgba(184,203,250,0.35)" stroke-width="3.5" stroke-linecap="round" />
-            <path d="M4 9 Q 16 2, 28 9 T 52 9 T 76 9 T 100 9 T 124 9 T 148 9 T 172 9" fill="none" stroke="#c5d4ff" stroke-width="3.8" stroke-linecap="round" />
+            <line x1="176" y1="9" x2="296" y2="9" stroke="rgba(255,255,255,0.35)" stroke-width="3.5" stroke-linecap="round" />
+            <path d="M4 9 Q 16 2, 28 9 T 52 9 T 76 9 T 100 9 T 124 9 T 148 9 T 172 9" fill="none" stroke="#fff" stroke-width="3.8" stroke-linecap="round" />
           </svg>
         </div>
         <div class="stage-tabs" role="group" aria-label="Стиль виджета">
@@ -228,10 +237,8 @@
 
     <section id="features">
       <div class="sec-head">
-        <div>
-          <h2>Всё, что нужно студенту ПетрГУ</h2>
-          <p class="sec-sub">Собрано по реальным отзывам студентов: без рекламы, без перегруженных экранов и без привязки к чужой группе при первом запуске.</p>
-        </div>
+        <h2>Все возможности в одном приложении</h2>
+        <p class="sec-sub">Сделано студентами ПетрГУ по реальным отзывам: без рекламы, без вылетающей сессии ИАИС и без лишних пар чужих подгрупп.</p>
       </div>
       <div class="grid-3">
         <article class="card">
@@ -239,73 +246,83 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 10h18M10 21V10"/></svg>
           </div>
           <h3>Конструктор виджетов</h3>
-          <p>Жидкое стекло, полная прозрачность от 0 до 100%, выбор цвета фона, основного и доп. текста, скругление углов и живое превью.</p>
+          <p>Жидкое стекло, полная прозрачность 0–100%, цвета фона/текста/акцента, скругление углов и ФИО преподавателя прямо в виджете.</p>
         </article>
         <article class="card">
           <div class="icon-box">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg>
           </div>
-          <h3>Группа и подгруппы сразу</h3>
-          <p>При первом входе выбираете свою группу и подгруппы по английскому, языкам программирования и другим предметам — лишние пары скрываются везде.</p>
+          <h3>Умные подгруппы</h3>
+          <p>Автоматически определяет подгруппы ПетрГУ (английский, языки программирования и др. с фамилией преподавателя) при первом запуске и в настройках.</p>
         </article>
         <article class="card">
           <div class="icon-box">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
           </div>
           <h3>Отзывы о преподавателях</h3>
-          <p>Комментарии и оценки студентов с автоматической фильтрацией мата, завуалированной брани и оскорблений.</p>
+          <p>Автоподстановка ФИО по фамилии, рейтинг 1–5 и строгий фильтр мата, завуалированной брани и оскорблений.</p>
         </article>
         <article class="card">
           <div class="icon-box">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
           </div>
-          <h3>Будущие недели и дедлайны</h3>
-          <p>Листайте расписание на недели вперед, ставьте заметки с метками «Дедлайн» и «Контрольная» — важные дни подсвечиваются в календаре.</p>
+          <h3>Недели, заметки и дедлайны</h3>
+          <p>Листайте расписание вперед, ставьте метки «Дедлайн» и «Контрольная», отмечайте посещаемость и выполняйте челленджи.</p>
         </article>
         <article class="card">
           <div class="icon-box">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l3 7h7l-5.5 4.2 2 7L12 16l-6.5 4.2 2-7L2 9h7z"/></svg>
           </div>
-          <h3>8 тем оформления</h3>
-          <p>Графит, Жидкое стекло, Карелия, Полночь, Янтарь, Гранит, AMOLED и Светлая бумага плюс настройка цветов лекций, практик и лаб.</p>
+          <h3>8 тем + Новогодний снег</h3>
+          <p>Графит, Стекло, Карелия, Полночь, Янтарь, Гранит, AMOLED, Бумага, свои цвета пар и отключаемый снегопад в левой шторке.</p>
         </article>
         <article class="card">
           <div class="icon-box">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
           </div>
           <h3>ИАИС, спорт и работа под VPN</h3>
-          <p>Постоянная сессия ИАИС (спорт с настраиваемым порогом 54 балла, чистые уведомления с предметом, зачетка) и обход VPN через зеркало.</p>
+          <p>Вечная сессия ИАИС (Google / Keycloak), чистые баллы по физкультуре с порогом 54, уведомления с предметом и обход VPN через зеркало.</p>
         </article>
       </div>
     </section>
 
     <section id="ios">
-      <div class="ios-box">
+      <div class="banner-warm">
         <div>
-          <h2>Установка на iPhone (iOS PWA)</h2>
-          <p class="sec-sub" style="margin-top:8px">Веб-версия полностью повторяет функционал расписания, подгрупп, заметок, статистики, тем и отзывов о преподавателях — и ставится как полноценный ярлык без App Store.</p>
+          <h2>Веб-версия и ярлык для iPhone (iOS PWA)</h2>
+          <p class="sec-sub" style="margin-top:6px">Не нужен App Store — веб-приложение работает прямо из Safari, сохраняет кэш офлайн и ставится как обычная иконка на рабочий стол iPhone.</p>
           <ol class="steps">
-            <li><strong>1.</strong> Откройте веб-версию в Safari на iPhone по кнопке справа.</li>
-            <li><strong>2.</strong> Нажмите иконку «Поделиться» в нижней панели Safari.</li>
-            <li><strong>3.</strong> Выберите пункт <strong>«На экран Домой»</strong> и нажмите «Добавить».</li>
+            <li><strong>1.</strong> Откройте веб-приложение в Safari по кнопке справа.</li>
+            <li><strong>2.</strong> Нажмите «Поделиться» в нижней панели браузера.</li>
+            <li><strong>3.</strong> Выберите <strong>«На экран Домой»</strong> и подтвердите добавление.</li>
           </ol>
         </div>
-        <div style="display:flex;flex-direction:column;gap:12px">
-          <a class="btn btn-primary" href="./app/" style="height:50px">Запустить веб-приложение</a>
-          <a class="btn btn-ghost" href="https://github.com/Wasyliy/PetrSU.Widgets/releases/latest" style="height:48px">Android APK (подписанный релиз)</a>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <a class="btn btn-primary" href="./app/" style="height:50px">Открыть веб-приложение</a>
+          <a class="btn btn-dark" href="https://github.com/Wasyliy/PetrSU.Widgets/releases/latest" style="height:48px">Скачать Android APK v3.4.0</a>
         </div>
       </div>
     </section>
 
-    <section id="privacy">
+    <section id="specs">
       <div class="grid-2">
         <div class="card">
-          <h3>Конфиденциальность</h3>
-          <p>Приложение не содержит предустановленных личных данных, телеметрии или трекеров. Заметки, группа, подгруппы и сессия ИАИС хранятся локально на вашем устройстве.</p>
+          <h3>Технические детали</h3>
+          <table class="spec-table">
+            <tr><td>Android-приложение</td><td>Kotlin + Jetpack Compose + Material 3 (1.28 MB)</td></tr>
+            <tr><td>Обход VPN</td><td>Прямой сокет + GitHub CDN зеркало</td></tr>
+            <tr><td>Веб-версия (iOS)</td><td>PWA (Service Worker + Offline Cache)</td></tr>
+            <tr><td>Лицензия</td><td>MIT — полностью открытый код</td></tr>
+            <tr><td>Автообновления</td><td>Встроены через GitHub Releases</td></tr>
+          </table>
         </div>
         <div class="card">
-          <h3>Открытый код (MIT)</h3>
-          <p>Исходный код Android-приложения (Kotlin + Jetpack Compose), веб-версии, MCP-сервера и CLI-агента полностью открыт. Можно изучить, форкнуть и предложить улучшения на GitHub.</p>
+          <h3>Приватность и безопасность</h3>
+          <p>В приложении нет аналитики, трекеров, рекламы и предустановленных личных данных. Все заметки, группа, подгруппы и cookies ИАИС хранятся строго локально на вашем устройстве.</p>
+          <p style="margin-top:6px">Подписанный release-APK с R8-оптимизацией и запретом незашифрованного HTTP-трафика.</p>
+          <div style="margin-top:auto;padding-top:12px">
+            <a class="btn btn-ghost" href="https://github.com/Wasyliy/PetrSU.Widgets" style="width:100%">Проверить исходный код на GitHub</a>
+          </div>
         </div>
       </div>
     </section>
@@ -315,9 +332,9 @@
     <div class="wrap foot-row">
       <span>PetrSU.Widgets · Открытый проект для студентов ПетрГУ · MIT License</span>
       <div style="display:flex;gap:18px">
-        <a href="./app/">Веб-версия</a>
+        <a href="./app/">Веб-приложение</a>
         <a href="https://github.com/Wasyliy/PetrSU.Widgets">GitHub</a>
-        <a href="https://github.com/Wasyliy/PetrSU.Widgets/releases">Релизы</a>
+        <a href="https://github.com/Wasyliy/PetrSU.Widgets/releases">Релизы APK</a>
       </div>
     </div>
   </footer>

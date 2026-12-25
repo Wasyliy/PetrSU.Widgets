@@ -200,9 +200,9 @@ object WidgetUpdater {
         views.setTextViewText(R.id.w_title, l.title)
 
         val metaParts = mutableListOf<String>()
-        if (cfg.showType && l.type.isNotBlank()) metaParts.add(l.type)
-        if (cfg.showLecturer && l.lecturer.isNotBlank()) metaParts.add(l.lecturer)
-        if (metaParts.isEmpty() || cfg.compact) {
+        if (cfg.showType && l.type.isNotBlank() && !cfg.compact) metaParts.add(l.type.substringBefore(" ИСиТ").trim())
+        if (cfg.showLecturer && l.lecturer.isNotBlank()) metaParts.add(shortLecturer(l.lecturer))
+        if (metaParts.isEmpty()) {
             views.setViewVisibility(R.id.w_meta, View.GONE)
         } else {
             views.setViewVisibility(R.id.w_meta, View.VISIBLE)
@@ -275,14 +275,22 @@ object WidgetUpdater {
             if (l != null) {
                 views.setViewVisibility(rowIds[i], View.VISIBLE)
                 val roomPart = if (cfg.showRoom && l.classroom.isNotBlank()) " · ${l.classroom}" else ""
+                val lectPart = if (cfg.showLecturer && l.lecturer.isNotBlank()) " · ${shortLecturer(l.lecturer)}" else ""
                 val note = if (cfg.showNote) PetrsuRepository.getNote(context, l.noteKey()) else null
                 val notePart = if (note != null && !cfg.compact) " [${note.text}]" else ""
-                views.setTextViewText(rowIds[i], "${l.startTime}  ${l.title}$roomPart$notePart")
+                views.setTextViewText(rowIds[i], "${l.startTime}  ${l.title}$roomPart$lectPart$notePart")
             } else {
                 views.setViewVisibility(rowIds[i], View.GONE)
             }
         }
         return views
+    }
+
+    private fun shortLecturer(full: String): String {
+        val parts = full.trim().split(Regex("""\s+""")).filter { it.isNotBlank() }
+        if (parts.size < 2) return full.trim()
+        val initials = parts.drop(1).take(2).mapNotNull { it.firstOrNull()?.let { c -> "$c." } }.joinToString(" ")
+        return "${parts[0]} $initials".trim()
     }
 
     private fun openAppIntent(context: Context): PendingIntent {

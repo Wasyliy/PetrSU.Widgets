@@ -134,6 +134,7 @@ object PetrsuRepository {
     private const val KEY_WEEK = "cached_week"
     private const val KEY_APP_THEME = "app_theme_id"
     private const val KEY_SPORT_GOAL = "sport_goal_points"
+    private const val KEY_SNOW_MODE = "snow_mode_enabled"
     private const val KEY_SCHED_PREFIX = "cached_sched_"
     private const val API = "https://petrsu.egipti.com/api/v2"
     private const val MIRROR_PAGES = "https://wasy.is-a.dev/PetrSU.Widgets/api"
@@ -187,6 +188,13 @@ object PetrsuRepository {
 
     fun setSportGoal(context: Context, goal: Int) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt(KEY_SPORT_GOAL, goal.coerceIn(10, 200)).apply()
+    }
+
+    fun isSnowMode(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_SNOW_MODE, true)
+
+    fun setSnowMode(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_SNOW_MODE, enabled).apply()
     }
 
     // ---------- Свои челленджи ----------
@@ -312,11 +320,21 @@ object PetrsuRepository {
         ed.apply()
     }
 
+    /**
+     * Извлекает подгруппу из поля type (в API ПетрГУ: «Лабораторные занятия 1 ИСиТ...»,
+     * «Лабораторные занятия сборная ...»), из поля title или из group.
+     */
     fun subgroupTagOf(lesson: Lesson): String {
-        val g = lesson.group.trim()
-        if (g.isNotBlank()) return g
-        val m = Regex("""\(([^)]*(?:подгр|п/г|группа|\d)[^)]*)\)""", RegexOption.IGNORE_CASE).find(lesson.title)
-        if (m != null) return m.groupValues[1].trim()
+        val t = lesson.type.trim()
+        // 1) Главный формат ПетрГУ: «Лабораторные занятия 1 ...» / «Практические занятия 2 ...» / «... сборная ...»
+        val typeMatch = Regex("""(?:лабораторн[а-яё]*|практическ[а-яё]*|семинар[а-яё]*|занят[а-яё]*)\s+(?:занят[а-яё]*\s+)?(\d{1,2}|сборная)(?=\s|$)""", RegexOption.IGNORE_CASE).find(t)
+        if (typeMatch != null) {
+            val raw = typeMatch.groupValues[1].lowercase()
+            return if (raw == "сборная") "Сборная" else "$raw подгруппа"
+        }
+        // 2) Подгруппа в скобках в названии предмета
+        val titleMatch = Regex("""\(([^)]*(?:подгр|п/г|группа|\d)[^)]*)\)""", RegexOption.IGNORE_CASE).find(lesson.title)
+        if (titleMatch != null) return titleMatch.groupValues[1].trim()
         return ""
     }
 
@@ -324,44 +342,51 @@ object PetrsuRepository {
         lesson.title.replace(Regex("""\s*\([^)]*(?:подгр|п/г|группа)\s*[^)]*\)""", RegexOption.IGNORE_CASE), "").trim()
 
     fun subjectsWithSubgroups(bundle: ScheduleBundle): Map<String, List<String>> {
-        val map = mutableMapOf<String, MutableSet<String>>()
+        val map = mutableMapOf<String, MutableMap<String, String>>() // subject -> (sgTag -> lecturerSurname)
         val allDays = bundle.numerator + bundle.denominator
         for (day in allDays) {
-            // 1) Явные подгруппы из поля group или скобок в названии
             for (l in day) {
                 val sg = subgroupTagOf(l)
                 if (sg.isNotBlank()) {
-                    map.getOrPut(baseTitleOf(l)) { mutableSetOf() }.add(sg)
+                    val surname = l.lecturer.trim().substringBefore(" ")
+                    val inner = map.getOrPut(baseTitleOf(l)) { mutableMapOf() }
+                    if (surname.isNotBlank() && !inner.containsKey(sg)) inner[sg] = surname
+                    else if (!inner.containsKey(sg)) inner[sg] = ""
                 }
             }
-            // 2) Параллельные пары в одно и то же время по одному предмету (разные преподаватели / аудитории)
+            // Резерв: если две пары в одно и то же время по одному предмету с разными преподавателями
             val bySlot = day.groupBy { "${it.startTime}|${baseTitleOf(it)}" }
             for ((_, slotLessons) in bySlot) {
                 if (slotLessons.size > 1) {
                     val key = baseTitleOf(slotLessons.first())
-                    val set = map.getOrPut(key) { mutableSetOf() }
+                    val inner = map.getOrPut(key) { mutableMapOf() }
                     for (sl in slotLessons) {
-                        val tag = subgroupTagOf(sl).ifBlank {
-                            listOf(sl.lecturer, sl.classroom).filter { it.isNotBlank() }.joinToString(" · ")
+                        val tag = subgroupTagOf(sl).ifBlank { sl.lecturer.trim().substringBefore(" ") }
+                        if (tag.isNotBlank() && !inner.containsKey(tag)) {
+                            inner[tag] = sl.lecturer.trim().substringBefore(" ")
                         }
-                        if (tag.isNotBlank()) set.add(tag)
                     }
                 }
             }
         }
-        return map.filterValues { it.size > 1 }.mapValues { it.value.sorted() }
+        return map.filterValues { it.size > 1 }.mapValues { (_, inner) ->
+            inner.entries.sortedBy { it.key }.map { (sg, sur) ->
+                if (sur.isNotBlank() && !sg.contains(sur, ignoreCase = true)) "$sg ($sur)" else sg
+            }
+        }
     }
 
     fun filterBySubgroups(lessons: List<Lesson>, selected: Map<String, String>): List<Lesson> {
         if (selected.isEmpty()) return lessons
         return lessons.filter { l ->
             val base = baseTitleOf(l)
-            val wanted = selected[base] ?: selected[l.title]
-            if (wanted == null || wanted == "all") return@filter true
-            val tag = subgroupTagOf(l).ifBlank {
-                listOf(l.lecturer, l.classroom).filter { it.isNotBlank() }.joinToString(" · ")
-            }
-            tag.isBlank() || tag == wanted || l.group.trim() == wanted
+            val wantedFull = selected[base] ?: selected[l.title]
+            if (wantedFull == null || wantedFull == "all") return@filter true
+            val wantedKey = wantedFull.substringBefore(" (").trim()
+            val tag = subgroupTagOf(l)
+            // Если у пары нет подгруппы (например, общая лекция или общая практика по предмету), показываем её всем!
+            if (tag.isBlank()) return@filter true
+            tag.equals(wantedKey, ignoreCase = true) || l.lecturer.startsWith(wantedKey, ignoreCase = true)
         }
     }
 

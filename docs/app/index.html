@@ -213,6 +213,10 @@
     <button class="d-item" onclick="goTab('stats')">Статистика и челленджи</button>
     <button class="d-item" onclick="goTab('announcements')">Объявления</button>
     <button class="d-item" onclick="goTab('settings')">Группа, подгруппы и дизайн</button>
+    <div class="d-item" style="justify-content:space-between;cursor:pointer" onclick="toggleSnow()">
+      <span>Новогодний снег</span>
+      <strong id="snowStateLabel" style="color:var(--accent)">Вкл</strong>
+    </div>
     <div style="border-top:1px solid var(--border);margin:10px 0"></div>
     <a class="d-item" href="https://student.petrsu.ru/auth?authclient=keycloak" target="_blank" rel="noopener">Открыть ИАИС ПетрГУ ↗</a>
     <a class="d-item" href="https://moodle2.petrsu.ru/my/courses.php" target="_blank" rel="noopener">Открыть Moodle 2 ↗</a>
@@ -381,8 +385,10 @@
 
     function baseTitle(l) { return l.title.replace(/\s*\([^)]*(?:подгр|п\/г|группа)\s*[^)]*\)/i, '').trim(); }
     function sgTag(l) {
-      if (l.group && l.group.trim()) return l.group.trim();
-      const m = l.title.match(/\(([^)]*(?:подгр|п\/г|группа|\d)[^)]*)\)/i);
+      const t = (l.type || '').trim();
+      const tm = t.match(/(?:лабораторн[а-яё]*|практическ[а-яё]*|семинар[а-яё]*|занят[а-яё]*)\s+(?:занят[а-яё]*\s+)?(\d{1,2}|сборная)(?=\s|$)/i);
+      if (tm) return tm[1].toLowerCase() === 'сборная' ? 'Сборная' : tm[1] + ' подгруппа';
+      const m = (l.title || '').match(/\(([^)]*(?:подгр|п\/г|группа|\d)[^)]*)\)/i);
       return m ? m[1].trim() : '';
     }
     function detectSubgroups(bundle) {
@@ -391,34 +397,29 @@
       for (const day of [...bundle.numerator, ...bundle.denominator]) {
         for (const l of day) {
           const t = sgTag(l);
-          if (t) (map[baseTitle(l)] = map[baseTitle(l)] || new Set()).add(t);
-        }
-        const bySlot = {};
-        for (const l of day) {
-          const k = l.startTime + '|' + baseTitle(l);
-          (bySlot[k] = bySlot[k] || []).push(l);
-        }
-        for (const arr of Object.values(bySlot)) {
-          if (arr.length > 1) {
-            const bt = baseTitle(arr[0]);
-            map[bt] = map[bt] || new Set();
-            for (const sl of arr) {
-              const t = sgTag(sl) || [sl.lecturer, sl.classroom].filter(Boolean).join(' · ');
-              if (t) map[bt].add(t);
-            }
+          if (t) {
+            const bt = baseTitle(l);
+            map[bt] = map[bt] || {};
+            const sur = (l.lecturer || '').trim().split(/\s+/)[0] || '';
+            if (!map[bt][t]) map[bt][t] = sur;
           }
         }
       }
       const out = {};
-      for (const [k, s] of Object.entries(map)) if (s.size > 1) out[k] = [...s].sort();
+      for (const [k, inner] of Object.entries(map)) {
+        const keys = Object.keys(inner).sort();
+        if (keys.length > 1) out[k] = keys.map((sg) => inner[sg] ? `${sg} (${inner[sg]})` : sg);
+      }
       return out;
     }
     function filterSubgroups(list) {
       return list.filter((l) => {
         const w = state.subgroups[baseTitle(l)] || state.subgroups[l.title];
         if (!w || w === 'all') return true;
-        const tag = sgTag(l) || [l.lecturer, l.classroom].filter(Boolean).join(' · ');
-        return !tag || tag === w || (l.group && l.group.trim() === w);
+        const wantedKey = w.split(' (')[0].trim().toLowerCase();
+        const tag = sgTag(l).toLowerCase();
+        if (!tag) return true;
+        return tag === wantedKey;
       });
     }
 
@@ -786,10 +787,13 @@
 
     window.openAddReviewModal = (presetTeacher = '') => {
       window.__revRating = 5;
+      const allT = state.bundle ? [...new Set([...state.bundle.numerator.flat(), ...state.bundle.denominator.flat()].map((l) => l.lecturer.trim()).filter((x) => x.length > 3))].sort() : [];
+      window.__allTeachers = allT;
       openModal(`
         <div style="font-size:18px;font-weight:600;margin-bottom:4px">Новый отзыв о преподавателе</div>
-        <div class="sub" style="margin-bottom:12px">Мат и оскорбления автоматически блокируются фильтром.</div>
-        <input id="rvTeacher" class="input" style="margin-bottom:10px" placeholder="ФИО преподавателя" value="${esc(presetTeacher)}" />
+        <div class="sub" style="margin-bottom:10px">Введите фамилию — полное ФИО подставится автоматически. Мат и оскорбления блокируются.</div>
+        <input id="rvTeacher" class="input" style="margin-bottom:6px" placeholder="Фамилия / ФИО преподавателя" value="${esc(presetTeacher)}" oninput="updateTeacherSugs(this.value)" />
+        <div id="rvSugs" style="display:grid;gap:4px;margin-bottom:8px"></div>
         <div class="chips" style="margin-bottom:10px" id="rvStars">
           ${[1,2,3,4,5].map((n) => `<span class="chip ${n===5?'active':''}" onclick="window.__revRating=${n};document.querySelectorAll('#rvStars .chip').forEach(c=>c.classList.remove('active'));this.classList.add('active')">${n} ★</span>`).join('')}
         </div>
@@ -797,6 +801,14 @@
         <div id="rvErr" style="color:var(--danger);font-size:12.5px;margin:8px 0"></div>
         <button class="btn" onclick="submitReview()">Опубликовать отзыв</button>
       `);
+    };
+    window.updateTeacherSugs = (val) => {
+      const box = document.getElementById('rvSugs');
+      if (!box) return;
+      const q = (val || '').trim().toLowerCase();
+      if (q.length < 2) { box.innerHTML = ''; return; }
+      const matches = (window.__allTeachers || []).filter((t) => t.toLowerCase().includes(q) && t.toLowerCase() !== q).slice(0, 4);
+      box.innerHTML = matches.map((m) => `<div style="padding:7px 11px;border-radius:10px;background:var(--elevated);color:var(--accent);font-size:13px;cursor:pointer" onclick="document.getElementById('rvTeacher').value='${esc(m)}';document.getElementById('rvSugs').innerHTML=''">${esc(m)}</div>`).join('');
     };
     window.submitReview = () => {
       const teacher = document.getElementById('rvTeacher').value.trim();
@@ -829,6 +841,44 @@
       await loadCommunity();
       render();
     };
+
+    // Новогодний снег (canvas overlay, отключается в шторке)
+    let snowEnabled = store.get('snow', true);
+    let snowCanvas = null, snowRaf = null;
+    function initSnow() {
+      const lbl = document.getElementById('snowStateLabel');
+      if (lbl) lbl.textContent = snowEnabled ? 'Вкл' : 'Выкл';
+      if (!snowEnabled) {
+        if (snowRaf) cancelAnimationFrame(snowRaf);
+        if (snowCanvas) { snowCanvas.remove(); snowCanvas = null; }
+        return;
+      }
+      if (snowCanvas) return;
+      snowCanvas = document.createElement('canvas');
+      snowCanvas.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:55;width:100%;height:100%';
+      document.body.appendChild(snowCanvas);
+      const ctx = snowCanvas.getContext('2d');
+      const resize = () => { snowCanvas.width = window.innerWidth; snowCanvas.height = window.innerHeight; };
+      resize(); window.addEventListener('resize', resize);
+      const flakes = Array.from({ length: 36 }, () => ({
+        x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight,
+        r: 1.8 + Math.random() * 2.8, vy: 0.6 + Math.random() * 1.1, a: 0.25 + Math.random() * 0.4, ph: Math.random() * 6.28
+      }));
+      const step = () => {
+        if (!snowCanvas) return;
+        ctx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+        ctx.fillStyle = state.theme === 'light' ? 'rgba(130,165,220,0.55)' : 'rgba(255,255,255,0.6)';
+        for (const f of flakes) {
+          f.y += f.vy; f.ph += 0.015; f.x += Math.sin(f.ph) * 0.45;
+          if (f.y > snowCanvas.height) { f.y = -4; f.x = Math.random() * snowCanvas.width; }
+          ctx.globalAlpha = f.a; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.28); ctx.fill();
+        }
+        snowRaf = requestAnimationFrame(step);
+      };
+      step();
+    }
+    window.toggleSnow = () => { snowEnabled = !snowEnabled; store.set('snow', snowEnabled); initSnow(); };
+    initSnow();
 
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
     if (state.group) {

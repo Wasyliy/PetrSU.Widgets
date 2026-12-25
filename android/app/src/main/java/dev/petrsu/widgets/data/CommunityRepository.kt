@@ -77,22 +77,84 @@ object CommunityRepository {
     private const val REVIEWS_PAGES = "https://wasy.is-a.dev/PetrSU.Widgets/api/teacher-reviews.json"
     private const val REVIEWS_RAW = "https://raw.githubusercontent.com/Wasyliy/PetrSU.Widgets/main/docs/api/teacher-reviews.json"
 
-    // ---------- Объявления ----------
-    fun getCachedAnnouncements(context: Context): List<AnnouncementItem> {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("ann_json", "[]") ?: "[]"
+    // ---------- Объявления (с сохранением локально созданных и удалённых) ----------
+    private fun getLocalDrafts(context: Context): List<AnnouncementItem> {
+        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("ann_local_drafts", "[]") ?: "[]"
         return parseAnnouncements(raw)
+    }
+
+    private fun saveLocalDrafts(context: Context, list: List<AnnouncementItem>) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("ann_local_drafts", serializeAnnouncements(list))
+            .apply()
+    }
+
+    private fun getDeletedIds(context: Context): Set<String> =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet("ann_deleted_ids", emptySet()) ?: emptySet()
+
+    fun getCachedAnnouncements(context: Context): List<AnnouncementItem> {
+        val remoteRaw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("ann_json", "[]") ?: "[]"
+        val deleted = getDeletedIds(context)
+        val merged = linkedMapOf<String, AnnouncementItem>()
+        for (a in getLocalDrafts(context)) if (a.id !in deleted) merged[a.id] = a
+        for (a in parseAnnouncements(remoteRaw)) if (a.id !in deleted && !merged.containsKey(a.id)) merged[a.id] = a
+        return merged.values.sortedWith(compareByDescending<AnnouncementItem> { it.pinned }.thenByDescending { it.id })
+    }
+
+    fun addLocalAnnouncement(context: Context, item: AnnouncementItem): List<AnnouncementItem> {
+        val drafts = listOf(item) + getLocalDrafts(context).filterNot { it.id == item.id }
+        saveLocalDrafts(context, drafts)
+        return getCachedAnnouncements(context)
+    }
+
+    fun deleteLocalAnnouncement(context: Context, id: String): List<AnnouncementItem> {
+        val drafts = getLocalDrafts(context).filterNot { it.id == id }
+        saveLocalDrafts(context, drafts)
+        val deleted = getDeletedIds(context) + id
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putStringSet("ann_deleted_ids", deleted).apply()
+        return getCachedAnnouncements(context)
     }
 
     fun fetchAnnouncements(context: Context): List<AnnouncementItem> {
         val candidates = listOf(ANN_RAW, ANN_PAGES)
         for (url in candidates) {
-            val res = runCatching { DirectNetwork.getTextBypassVpn(context, "$url?t=${System.currentTimeMillis() / 60000}", timeoutMs = 6000).first.trim() }.getOrNull()
+            val res = runCatching { DirectNetwork.getTextBypassVpn(context, "$url?t=${System.currentTimeMillis() / 30000}", timeoutMs = 6000).first.trim() }.getOrNull()
             if (res != null && res.startsWith("[")) {
                 context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("ann_json", res).apply()
-                return parseAnnouncements(res)
+                break
             }
         }
         return getCachedAnnouncements(context)
+    }
+
+    fun deleteReview(context: Context, id: String): List<TeacherReview> {
+        val next = getCachedReviews(context).filterNot { it.id == id }
+        saveReviews(context, next)
+        return next
+    }
+
+    fun clearAllCaches(context: Context) {
+        context.getSharedPreferences("petrsu_widgets_prefs", Context.MODE_PRIVATE).edit()
+            .remove("cached_week")
+            .apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .remove("ann_json")
+            .remove("ann_deleted_ids")
+            .apply()
+    }
+
+    fun checkMirrorsHealth(context: Context): List<Pair<String, String>> {
+        val targets = listOf(
+            "ПетрГУ API (egipti)" to "https://petrsu.egipti.com/api/v2/week",
+            "GitHub Pages (is-a.dev)" to "https://wasy.is-a.dev/PetrSU.Widgets/api/week.json",
+            "GitHub Raw CDN" to "https://raw.githubusercontent.com/Wasyliy/PetrSU.Widgets/main/docs/api/week.json",
+        )
+        return targets.map { (name, url) ->
+            val t0 = System.currentTimeMillis()
+            val ok = runCatching { DirectNetwork.getTextBypassVpn(context, url, timeoutMs = 4500).first.contains("{") }.getOrDefault(false)
+            val ms = System.currentTimeMillis() - t0
+            name to if (ok) "OK (${ms} мс)" else "Недоступно"
+        }
     }
 
     private fun parseAnnouncements(raw: String): List<AnnouncementItem> = runCatching {
@@ -193,6 +255,8 @@ object CommunityRepository {
                 throw IllegalStateException("GitHub API $code: ${err.take(120)}")
             }
             saveLocalAnnouncements(context, list)
+            saveLocalDrafts(context, emptyList())
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("ann_deleted_ids").apply()
             "Опубликовано для всех пользователей!"
         }
     }
