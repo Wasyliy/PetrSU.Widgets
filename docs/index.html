@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PetrSU.Widgets — приложение, виджеты и MCP для студентов ПетрГУ</title>
+  <meta name="description" content="Неофициальное открытое Android-приложение, виджеты расписания на рабочий стол, кабинет ИАИС, Moodle 2 и MCP-сервер для студентов ПетрГУ." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --cream: #faf8f4;
+      --ink: #1c1613;
+      --muted: #6b615b;
+      --border: rgba(28, 22, 19, 0.09);
+      --dark-bg: #111216;
+      --dark-surface: #1b1d23;
+      --accent: #8cb2ff;
+      --orange: #e25822;
+      --font-ui: 'Golos Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; background: var(--cream); color: var(--ink); font-family: var(--font-ui); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+    a { color: inherit; text-decoration: none; }
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .container { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+
+    /* Floating pill navbar */
+    .nav-wrap { position: fixed; top: 14px; left: 0; right: 0; z-index: 50; display: flex; justify-content: center; padding: 0 16px; pointer-events: none; }
+    .nav { pointer-events: auto; display: flex; align-items: center; justify-content: space-between; gap: 20px; width: 100%; max-width: 760px; padding: 8px 10px 8px 16px; border-radius: 999px; background: rgba(22, 18, 16, 0.82); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid rgba(255,255,255,0.12); color: #fff; box-shadow: 0 10px 30px -10px rgba(0,0,0,0.35); }
+    .brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 600; font-size: 15.5px; }
+    .brand-mark { width: 24px; height: 24px; border-radius: 7px; background: var(--orange); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; }
+    .nav-links { display: flex; gap: 20px; font-size: 13.5px; color: rgba(255,255,255,0.78); }
+    .nav-links a:hover { color: #fff; }
+    @media (max-width: 680px) { .nav-links { display: none; } }
+    .nav-cta { display: inline-flex; align-items: center; min-height: 34px; padding: 0 16px; border-radius: 999px; background: #fff; color: #181412; font-size: 13.5px; font-weight: 600; transition: transform 120ms var(--ease); }
+    .nav-cta:active { transform: scale(0.96); }
+
+    /* Warm espresso-to-terracotta hero */
+    .hero { background: radial-gradient(ellipse 88% 52% at 50% 42%, rgba(236,102,39,0.86) 0%, rgba(168,59,23,0.44) 48%, transparent 78%), linear-gradient(180deg, #171210 0%, #2a1913 38%, #c95724 72%, #faf8f4 100%); padding: 112px 20px 44px; color: #fff; text-align: center; }
+    .hero-inner { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+    .badge { display: inline-flex; padding: 5px 14px; border-radius: 999px; background: rgba(255,255,255,0.13); border: 1px solid rgba(255,255,255,0.2); font-size: 12.5px; font-weight: 500; }
+    h1 { margin: 0; font-size: clamp(34px, 5.4vw, 56px); line-height: 1.05; letter-spacing: -0.03em; max-width: 17ch; }
+    .lead { margin: 0; font-size: 16.5px; color: rgba(255,255,255,0.86); max-width: 56ch; }
+    .actions { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; margin-top: 6px; }
+    .btn-primary { display: inline-flex; align-items: center; min-height: 44px; padding: 0 22px; border-radius: 999px; background: #fff; color: #181412; font-size: 14.5px; font-weight: 600; box-shadow: 0 8px 22px -6px rgba(0,0,0,0.25); transition: transform 140ms var(--ease); }
+    .btn-primary:hover { transform: translateY(-1px); }
+    .btn-cmd { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; background: rgba(20,16,14,0.68); border: 1px solid rgba(255,255,255,0.22); color: #fff; font-size: 13px; backdrop-filter: blur(10px); }
+
+    /* Dark showcase preview */
+    .preview-frame { max-width: 920px; margin: 40px auto 0; background: var(--dark-bg); color: #f2f3f6; border-radius: 26px; border: 1px solid rgba(255,255,255,0.14); box-shadow: 0 28px 64px -24px rgba(24,16,12,0.42); padding: 22px; text-align: left; display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 18px; }
+    @media (max-width: 780px) { .preview-frame { grid-template-columns: 1fr; } }
+    .hero-card { background: #263861; border-radius: 22px; padding: 20px; display: flex; flex-direction: column; gap: 6px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .room-big { font-size: 36px; font-weight: 700; line-height: 1; }
+    .pill-time { padding: 6px 13px; border-radius: 999px; background: #c5d4ff; color: #0e1a36; font-size: 12.5px; font-weight: 600; }
+    .side-panel { background: var(--dark-surface); border: 1px solid rgba(255,255,255,0.08); border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .sport-row { display: flex; align-items: center; gap: 14px; background: #243760; padding: 14px; border-radius: 16px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .mini-stat { background: #14161c; padding: 10px 12px; border-radius: 12px; }
+
+    /* Sections */
+    .section { padding: 56px 0; }
+    h2 { margin: 0 0 8px; font-size: clamp(26px, 3.4vw, 36px); line-height: 1.12; letter-spacing: -0.02em; }
+    .sub { margin: 0 0 24px; color: var(--muted); font-size: 15.5px; max-width: 58ch; }
+    .trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    @media (max-width: 860px) { .trio { grid-template-columns: 1fr; } }
+    .tint { border-radius: 22px; padding: 22px; color: #fff; display: flex; flex-direction: column; gap: 10px; }
+    .tint h3 { margin: 0; font-size: 19px; }
+    .tint p { margin: 0; font-size: 14px; color: rgba(255,255,255,0.8); }
+    .plum { background: #36213e; }
+    .forest { background: #1d3724; }
+    .navy { background: #1e3150; }
+
+    .spotlight { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 28px; align-items: center; padding: 34px; border-radius: 26px; background: radial-gradient(ellipse 80% 50% at 50% 108%, rgba(235,106,40,0.42) 0%, transparent 70%), #161210; color: #fff; }
+    @media (max-width: 820px) { .spotlight { grid-template-columns: 1fr; padding: 22px; } }
+    .code-box { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 16px; padding: 16px; font-size: 12.5px; overflow-x: auto; }
+    .code-box pre { margin: 0; color: #f3ece7; }
+
+    footer { border-top: 1px solid var(--border); padding: 32px 0 48px; color: var(--muted); font-size: 13.5px; }
+  </style>
+</head>
+<body>
+  <nav class="nav-wrap">
+    <div class="nav">
+      <a href="./" class="brand">
+        <span class="brand-mark">П</span>
+        <span>PetrSU<span style="color:#ff8a54">.</span>Widgets</span>
+      </a>
+      <div class="nav-links">
+        <a href="#features">Возможности</a>
+        <a href="#mcp">Агент и MCP</a>
+        <a href="https://github.com/Wasyliy/PetrSU.Widgets">GitHub</a>
+      </div>
+      <a href="https://github.com/Wasyliy/PetrSU.Widgets/releases" class="nav-cta">Скачать APK</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="hero-inner">
+      <span class="badge">Открытый проект · MIT License · для студентов ПетрГУ</span>
+      <h1>Расписание, виджеты и ИАИС ПетрГУ — в одном приложении</h1>
+      <p class="lead">
+        Виджеты на рабочий стол Android, листание будущих недель с дедлайнами, выбор подгрупп по предметам,
+        чистый спорт с порогом 54 балла, уведомления и собственный MCP-сервер.
+      </p>
+      <div class="actions">
+        <a href="https://github.com/Wasyliy/PetrSU.Widgets/releases" class="btn-primary">Скачать Android APK (1.2 МБ)</a>
+        <a href="https://github.com/Wasyliy/PetrSU.Widgets" class="btn-cmd mono">github.com/Wasyliy/PetrSU.Widgets</a>
+      </div>
+    </div>
+
+    <div class="preview-frame">
+      <div class="hero-card">
+        <div class="row-between" style="font-size:12px;opacity:.82">
+          <span>Сейчас · Знаменатель</span>
+          <span class="mono">ещё 25 мин</span>
+        </div>
+        <div style="font-size:20px;font-weight:600;margin-top:4px">Иностранный язык</div>
+        <div style="font-size:13px;opacity:.78">Лабораторные занятия · ПетрГУ</div>
+        <div class="row-between" style="margin-top:14px">
+          <span class="room-big mono">348 ГК</span>
+          <span class="pill-time mono">09:45–11:20</span>
+        </div>
+        <div style="font-size:12px;color:#ffd88a;margin-top:6px">ДЕДЛАЙН: сдать эссе и тест</div>
+      </div>
+
+      <div class="side-panel">
+        <div class="sport-row">
+          <div style="width:58px;height:58px;border-radius:50%;border:5px solid #f07b9a;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px" class="mono">48</div>
+          <div>
+            <div style="font-weight:600;font-size:15px">Физкультура · из 54</div>
+            <div style="font-size:12.5px;color:rgba(255,255,255,0.72)">Порог зачёта настраивается</div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="mini-stat"><div style="font-size:11px;color:#989fab">Нормативы</div><b class="mono" style="font-size:18px">0</b></div>
+          <div class="mini-stat"><div style="font-size:11px;color:#989fab">Походы</div><b class="mono" style="font-size:18px">2</b></div>
+          <div class="mini-stat"><div style="font-size:11px;color:#989fab">Доп. занятия</div><b class="mono" style="font-size:18px">24</b></div>
+          <div class="mini-stat"><div style="font-size:11px;color:#989fab">Прочая активн.</div><b class="mono" style="font-size:18px">22</b></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section class="section" id="features">
+    <div class="container">
+      <h2>Сделано для реальной учёбы</h2>
+      <p class="sub">Нативный Kotlin + Jetpack Compose (1.2 МБ с R8), без рекламы, трекеров и лишнего шума.</p>
+      <div class="trio">
+        <article class="tint plum">
+          <h3>ИАИС, спорт и уведомления</h3>
+          <p>Вход через официальный Keycloak / Google с постоянной сессией. Чистый спорт (порог 54 балла), зачётка и уведомления с указанием предмета.</p>
+        </article>
+        <article class="tint forest">
+          <h3>Виджеты и дедлайны</h3>
+          <p>Два настраиваемых виджета на рабочий стол, заметки с метками («Дедлайн», «Контрольная», «Важно») на будущие недели и подгруппы по предметам.</p>
+        </article>
+        <article class="tint navy">
+          <h3>Статистика и челленджи</h3>
+          <p>Часы учёбы, окна, ранние подъёмы к 08:00, посещаемость, 5 тем оформления и создание собственных челленджей.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="mcp">
+    <div class="container">
+      <div class="spotlight">
+        <div>
+          <span class="badge" style="margin-bottom:12px">MCP-сервер + фоновый Агент</span>
+          <h2 style="color:#fff">Подключите ПетрГУ к Claude, Cursor или Antigravity</h2>
+          <p style="color:rgba(255,255,255,0.78);font-size:15px">
+            В репозитории лежит готовый stdio MCP-сервер (<code>mcp/petrsu-mcp.mjs</code>) и фоновый агент
+            для отслеживания изменений расписания.
+          </p>
+        </div>
+        <div class="code-box mono"><pre>{
+  "mcpServers": {
+    "petrsu": {
+      "command": "node",
+      "args": ["mcp/petrsu-mcp.mjs"]
+    }
+  }
+}</pre></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container row-between" style="flex-wrap:wrap">
+      <span>PetrSU.Widgets · MIT License · <a href="https://wasy.is-a.dev" style="text-decoration:underline">wasy.is-a.dev</a></span>
+      <span>Неофициальный проект · не связан с администрацией ПетрГУ</span>
+    </div>
+  </footer>
+</body>
+</html>

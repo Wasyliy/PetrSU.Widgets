@@ -1,0 +1,5 @@
+-keep class dev.petrsu.widgets.MainActivity { *; }
+-keep class dev.petrsu.widgets.widget.** { *; }
+-keepattributes *Annotation*
+-dontwarn kotlin.**
+-dontwarn kotlinx.**
