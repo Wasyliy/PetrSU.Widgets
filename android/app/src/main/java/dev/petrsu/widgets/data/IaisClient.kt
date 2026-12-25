@@ -36,6 +36,22 @@ data class IaisData(
 object IaisClient {
     private const val PREFS = "petrsu_iais_persistent_v2"
     private const val STUDENT = "https://student.petrsu.ru"
+    private const val ADMIN_LOGIN = "2621142"
+
+    fun getStudentLogin(context: Context): String =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("student_login", "") ?: ""
+
+    fun saveStudentLogin(context: Context, login: String) {
+        val clean = login.trim().substringBefore("@")
+        if (clean.isNotBlank()) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString("student_login", clean)
+                .apply()
+        }
+    }
+
+    fun isAdmin(context: Context): Boolean =
+        isLoggedIn(context) && getStudentLogin(context) == ADMIN_LOGIN
 
     fun getCachedSportTotal(context: Context): Int =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("sport_total", 0)
@@ -112,7 +128,11 @@ object IaisClient {
             val arr = JSONArray(p.getString("notifs_json", "[]") ?: "[]")
             (0 until arr.length()).mapNotNull { i ->
                 val o = arr.optJSONObject(i) ?: return@mapNotNull null
-                NotificationItem(o.optString("sub", ""), o.optString("d", ""), o.optString("t", ""))
+                NotificationItem(
+                    cleanNotifText(o.optString("sub", "")),
+                    o.optString("d", "").trim(),
+                    cleanNotifText(o.optString("t", "")),
+                )
             }
         }.getOrDefault(emptyList())
 
@@ -148,6 +168,14 @@ object IaisClient {
         }
 
         val freshCookie = restoreCookiesIfNeeded(context)
+        detectAndSaveLoginFromHtml(context, sportHtml)
+        if (getStudentLogin(context).isBlank()) {
+            val profileResp = runCatching {
+                DirectNetwork.getTextBypassVpn(context, "$STUDENT/profile", mapOf("Cookie" to freshCookie), 8000)
+            }.getOrNull()
+            profileResp?.second?.let { absorbSetCookies(context, it) }
+            profileResp?.first?.let { detectAndSaveLoginFromHtml(context, it) }
+        }
         val sport = parseSportSummary(sportHtml) ?: cached.sport
 
         val rbResp = runCatching {
@@ -223,19 +251,19 @@ object IaisClient {
             val subject: String
             val body: String
             if (rest.size >= 2) {
-                subject = rest[0]
-                body = rest.drop(1).joinToString(" · ")
+                subject = cleanNotifText(rest[0])
+                body = cleanNotifText(rest.drop(1).joinToString(" · "))
             } else {
                 // Ищем выделенный предмет внутри <b>, <strong>, <h4>-<h6> или <a>
                 val boldMatch = Regex("""<(?:b|strong|h[3-6]|a)[^>]*>([\s\S]{3,140}?)</(?:b|strong|h[3-6]|a)>""", RegexOption.IGNORE_CASE)
                     .find(rawCells.joinToString(" "))
-                val boldText = boldMatch?.groupValues?.getOrNull(1)?.let { stripTags(it) } ?: ""
-                if (boldText.length >= 3 && boldText != rest[0]) {
+                val boldText = boldMatch?.groupValues?.getOrNull(1)?.let { cleanNotifText(stripTags(it)) } ?: ""
+                if (boldText.length >= 3 && boldText != cleanNotifText(rest[0])) {
                     subject = boldText
-                    body = rest[0].replace(boldText, "").trimStart(' ', ':', '-', '–', '·').trim().ifBlank { rest[0] }
+                    body = cleanNotifText(rest[0].replace(boldText, "")).ifBlank { cleanNotifText(rest[0]) }
                 } else {
                     subject = ""
-                    body = rest[0]
+                    body = cleanNotifText(rest[0])
                 }
             }
             if ((subject + body).length < 4 || Regex("""куратор""", RegexOption.IGNORE_CASE).containsMatchIn(subject + body)) continue
@@ -250,14 +278,39 @@ object IaisClient {
                 if (txt.length < 6 || Regex("""куратор|меню|навигация""", RegexOption.IGNORE_CASE).containsMatchIn(txt)) continue
                 val d = dateRe.find(txt)?.value ?: ""
                 val titleMatch = Regex("""<(?:h[2-6]|b|strong|div[^>]*class="[^"]*(?:heading|header|title)[^"]*")[^>]*>([\s\S]{3,140}?)</""", RegexOption.IGNORE_CASE).find(chunk)
-                val subj = titleMatch?.groupValues?.getOrNull(1)?.let { stripTags(it) } ?: ""
+                val subj = titleMatch?.groupValues?.getOrNull(1)?.let { cleanNotifText(stripTags(it)) } ?: ""
                 var body = if (d.isNotBlank()) txt.replace(d, "") else txt
                 if (subj.isNotBlank() && body.length > subj.length + 4) body = body.replace(subj, "")
-                body = body.trimStart(' ', '·', ':', '-', '–').trim().ifBlank { txt }
+                body = cleanNotifText(body).ifBlank { cleanNotifText(txt) }
                 if (seen.add("$d|$subj|$body".lowercase())) out.add(NotificationItem(subj, d, body))
             }
         }
         return out.take(50)
+    }
+
+    fun cleanNotifText(raw: String): String = raw
+        .replace(Regex("""^[\s,.;:·\-–—•/\\|]+"""), "")
+        .replace(Regex("""\s+,\s*"""), ", ")
+        .replace(Regex("""\s{2,}"""), " ")
+        .trim()
+
+    private fun detectAndSaveLoginFromHtml(context: Context, html: String) {
+        // 1) Прямое совпадение логина / email вида 2621142@petrsu.ru или 2621142@cs.petrsu.ru
+        val emailMatch = Regex("""\b(\d{6,9})@(?:[a-z0-9.-]+\.)?petrsu\.ru\b""", RegexOption.IGNORE_CASE).find(html)
+        if (emailMatch != null) {
+            saveStudentLogin(context, emailMatch.groupValues[1])
+            return
+        }
+        // 2) Поле «Логин» / «Номер зачётной книжки» / «Студенческий» в профиле ИАИС
+        val fieldMatch = Regex("""(?:логин|login|username|учётная\s+запись)[^0-9]{0,40}(\d{6,9})\b""", RegexOption.IGNORE_CASE).find(html)
+        if (fieldMatch != null) {
+            saveStudentLogin(context, fieldMatch.groupValues[1])
+            return
+        }
+        // 3) Точное присутствие ID администратора в авторизованной странице профиля
+        if (Regex("""\b$ADMIN_LOGIN\b""").containsMatchIn(html)) {
+            saveStudentLogin(context, ADMIN_LOGIN)
+        }
     }
 
     private fun parseGrades(html: String): List<GradeItem> {

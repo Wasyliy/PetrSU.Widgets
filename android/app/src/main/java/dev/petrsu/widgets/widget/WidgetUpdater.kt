@@ -5,7 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
+import android.graphics.*
 import android.view.Gravity
 import android.view.View
 import android.widget.RemoteViews
@@ -18,14 +18,16 @@ object WidgetUpdater {
 
     fun updateAllFromCache(context: Context) {
         val group = PetrsuRepository.getSelectedGroup(context)
-        val bundle = PetrsuRepository.getCachedBundle(context, group)
+        val bundle = if (group.isNotBlank()) PetrsuRepository.getCachedBundle(context, group) else null
         renderAll(context, group, bundle)
     }
 
     fun refreshAllFromNetwork(context: Context) {
         val group = PetrsuRepository.getSelectedGroup(context)
-        val bundle = runCatching { PetrsuRepository.fetchBundle(context, group) }
-            .getOrElse { PetrsuRepository.getCachedBundle(context, group) }
+        val bundle = if (group.isNotBlank()) {
+            runCatching { PetrsuRepository.fetchBundle(context, group) }
+                .getOrElse { PetrsuRepository.getCachedBundle(context, group) }
+        } else null
         renderAll(context, group, bundle)
     }
 
@@ -45,12 +47,94 @@ object WidgetUpdater {
         }
     }
 
-    private fun themeBgRes(theme: String): Int = when (theme) {
-        "graphite" -> R.drawable.widget_bg_dark
-        "emerald" -> R.drawable.widget_bg_emerald
-        "plum" -> R.drawable.widget_bg_plum
-        "light" -> R.drawable.widget_bg_light
-        else -> R.drawable.widget_bg_cobalt
+    /**
+     * Генерирует фон виджета: сплошной, прозрачный, градиентный или «Жидкое стекло» (Liquid Glass)
+     * с полупрозрачным стеклом, верхним световым бликом и тонкой кромкой.
+     */
+    private fun renderWidgetBackgroundBitmap(cfg: WidgetConfig, widthPx: Int = 520, heightPx: Int = 300): Bitmap {
+        val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val r = (cfg.cornerRadius * 2.2f).coerceIn(12f, 72f)
+        val rect = RectF(2f, 2f, widthPx - 2f, heightPx - 2f)
+
+        val baseInt = cfg.bgColor.toInt()
+        val effectiveAlpha = when (cfg.style) {
+            "transparent" -> (cfg.bgAlpha.coerceAtMost(30) * 255 / 100)
+            "glass" -> (cfg.bgAlpha.coerceIn(14, 65) * 255 / 100)
+            else -> (cfg.bgAlpha * 255 / 100)
+        }.coerceIn(0, 255)
+
+        val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        when (cfg.style) {
+            "glass" -> {
+                // Liquid Glass: сложный световой градиент + внутренний блик
+                val topColor = Color.argb(
+                    (effectiveAlpha + 36).coerceAtMost(230),
+                    (Color.red(baseInt) + 38).coerceAtMost(255),
+                    (Color.green(baseInt) + 42).coerceAtMost(255),
+                    (Color.blue(baseInt) + 52).coerceAtMost(255),
+                )
+                val botColor = Color.argb(
+                    effectiveAlpha,
+                    Color.red(baseInt),
+                    Color.green(baseInt),
+                    Color.blue(baseInt),
+                )
+                fillPaint.shader = LinearGradient(0f, 0f, widthPx.toFloat() * 0.4f, heightPx.toFloat(), topColor, botColor, Shader.TileMode.CLAMP)
+                canvas.drawRoundRect(rect, r, r, fillPaint)
+
+                // Верхний стеклянный блик
+                val sheen = Paint(Paint.ANTI_ALIAS_FLAG)
+                sheen.shader = LinearGradient(
+                    0f, 0f, 0f, heightPx * 0.46f,
+                    Color.argb(58, 255, 255, 255),
+                    Color.argb(0, 255, 255, 255),
+                    Shader.TileMode.CLAMP,
+                )
+                canvas.save()
+                val clipPath = Path().apply { addRoundRect(rect, r, r, Path.Direction.CW) }
+                canvas.clipPath(clipPath)
+                canvas.drawRect(0f, 0f, widthPx.toFloat(), heightPx * 0.46f, sheen)
+                canvas.restore()
+            }
+            "gradient" -> {
+                val c1 = Color.argb(effectiveAlpha, Color.red(baseInt), Color.green(baseInt), Color.blue(baseInt))
+                val c2 = Color.argb(
+                    effectiveAlpha,
+                    (Color.red(baseInt) * 0.62f).toInt(),
+                    (Color.green(baseInt) * 0.62f).toInt(),
+                    (Color.blue(baseInt) * 0.72f).toInt(),
+                )
+                fillPaint.shader = LinearGradient(0f, 0f, widthPx.toFloat(), heightPx.toFloat(), c1, c2, Shader.TileMode.CLAMP)
+                canvas.drawRoundRect(rect, r, r, fillPaint)
+            }
+            else -> {
+                if (effectiveAlpha > 0) {
+                    fillPaint.color = Color.argb(effectiveAlpha, Color.red(baseInt), Color.green(baseInt), Color.blue(baseInt))
+                    canvas.drawRoundRect(rect, r, r, fillPaint)
+                }
+            }
+        }
+
+        // Тонкая стеклянная/контурная рамка
+        val borderA = when (cfg.style) {
+            "glass" -> ((cfg.borderAlpha.coerceAtLeast(35)) * 255 / 100).coerceIn(0, 220)
+            else -> (cfg.borderAlpha * 255 / 100).coerceIn(0, 220)
+        }
+        if (borderA > 6) {
+            val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = if (cfg.style == "glass") 3.2f else 2.2f
+                shader = LinearGradient(
+                    0f, 0f, widthPx.toFloat(), heightPx.toFloat(),
+                    Color.argb(borderA, 255, 255, 255),
+                    Color.argb((borderA * 0.35f).toInt(), 255, 255, 255),
+                    Shader.TileMode.CLAMP,
+                )
+            }
+            canvas.drawRoundRect(rect, r, r, strokePaint)
+        }
+        return bmp
     }
 
     private fun buildNextLessonViews(
@@ -61,14 +145,13 @@ object WidgetUpdater {
         subgroups: Map<String, String>,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_next_lesson)
-        views.setInt(R.id.widget_root, "setBackgroundResource", themeBgRes(cfg.theme))
+        views.setImageViewBitmap(R.id.w_bg_img, renderWidgetBackgroundBitmap(cfg, 540, 310))
         views.setOnClickPendingIntent(R.id.widget_root, openAppIntent(context))
         views.setOnClickPendingIntent(R.id.w_delta, refreshIntent(context, NextLessonWidgetProvider::class.java))
 
-        val isLight = cfg.theme == "light"
-        val fgPrimary = if (isLight) Color.parseColor("#141720") else Color.WHITE
-        val fgMuted = if (isLight) Color.parseColor("#555D6E") else Color.parseColor("#C8D6F7")
-        val noteColor = if (isLight) Color.parseColor("#9A5B00") else Color.parseColor("#FFE09E")
+        val fgPrimary = cfg.textColor.toInt()
+        val fgMuted = cfg.mutedColor.toInt()
+        val noteColor = cfg.accentColor.toInt()
         val gravity = if (cfg.alignCenter) Gravity.CENTER_HORIZONTAL else Gravity.START
 
         views.setTextColor(R.id.w_status, fgMuted)
@@ -81,11 +164,11 @@ object WidgetUpdater {
         views.setInt(R.id.w_meta, "setGravity", gravity)
         views.setInt(R.id.w_note, "setGravity", gravity)
 
-        if (bundle == null) {
-            views.setTextViewText(R.id.w_status, "ПетрГУ · гр. $group")
+        if (group.isBlank() || bundle == null) {
+            views.setTextViewText(R.id.w_status, if (group.isBlank()) "ПетрГУ" else "ПетрГУ · гр. $group")
             views.setTextViewText(R.id.w_delta, "Обновить ↻")
-            views.setTextViewText(R.id.w_title, "Нажмите, чтобы загрузить пары")
-            views.setTextViewText(R.id.w_meta, "Нет сохранённых данных")
+            views.setTextViewText(R.id.w_title, if (group.isBlank()) "Выберите группу в приложении" else "Нажмите, чтобы загрузить пары")
+            views.setTextViewText(R.id.w_meta, "Откройте PetrSU.Widgets")
             views.setTextViewText(R.id.w_room, "—")
             views.setTextViewText(R.id.w_time, "—")
             views.setViewVisibility(R.id.w_note, View.GONE)
@@ -154,24 +237,25 @@ object WidgetUpdater {
         subgroups: Map<String, String>,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_day_schedule)
-        views.setInt(R.id.day_widget_root, "setBackgroundResource", themeBgRes(cfg.theme))
+        views.setImageViewBitmap(R.id.dw_bg_img, renderWidgetBackgroundBitmap(cfg, 540, 420))
         views.setOnClickPendingIntent(R.id.day_widget_root, openAppIntent(context))
         views.setOnClickPendingIntent(R.id.dw_refresh, refreshIntent(context, DayScheduleWidgetProvider::class.java))
 
-        val isLight = cfg.theme == "light"
-        val fgPrimary = if (isLight) Color.parseColor("#141720") else Color.parseColor("#F1F2F5")
-        val fgMuted = if (isLight) Color.parseColor("#555D6E") else Color.parseColor("#989FAB")
+        val fgPrimary = cfg.textColor.toInt()
+        val fgMuted = cfg.mutedColor.toInt()
+        val accent = cfg.accentColor.toInt()
         val rowIds = listOf(R.id.dw_row_1, R.id.dw_row_2, R.id.dw_row_3, R.id.dw_row_4)
 
         views.setTextColor(R.id.dw_header, fgPrimary)
         views.setTextColor(R.id.dw_sub, fgMuted)
+        views.setTextColor(R.id.dw_refresh, accent)
         for (rid in rowIds) views.setTextColor(rid, fgPrimary)
 
-        views.setTextViewText(R.id.dw_header, "Сегодня · гр. $group")
+        views.setTextViewText(R.id.dw_header, if (group.isBlank()) "Сегодня · ПетрГУ" else "Сегодня · гр. $group")
 
-        if (bundle == null) {
-            views.setTextViewText(R.id.dw_sub, "Нажмите ↻ для загрузки")
-            views.setTextViewText(R.id.dw_row_1, "Откройте приложение или обновите виджет")
+        if (group.isBlank() || bundle == null) {
+            views.setTextViewText(R.id.dw_sub, if (group.isBlank()) "Выберите группу в приложении" else "Нажмите ↻ для загрузки")
+            views.setTextViewText(R.id.dw_row_1, "Откройте PetrSU.Widgets для настройки")
             for (i in 1 until rowIds.size) views.setViewVisibility(rowIds[i], View.GONE)
             return views
         }

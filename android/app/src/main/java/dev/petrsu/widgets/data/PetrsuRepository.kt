@@ -72,6 +72,14 @@ data class LessonColors(
 
 data class WidgetConfig(
     val theme: String = "cobalt",
+    val style: String = "solid",          // solid | glass | transparent | gradient
+    val bgColor: Long = 0xFF243760,
+    val bgAlpha: Int = 96,                // 0..100 (%)
+    val textColor: Long = 0xFFFFFFFF,
+    val mutedColor: Long = 0xFFC8D6F7,
+    val accentColor: Long = 0xFFC5D4FF,
+    val cornerRadius: Int = 22,           // 8..32 dp
+    val borderAlpha: Int = 28,            // 0..80 (%)
     val showLecturer: Boolean = true,
     val showType: Boolean = true,
     val showRoom: Boolean = true,
@@ -130,7 +138,7 @@ object PetrsuRepository {
     private const val API = "https://petrsu.egipti.com/api/v2"
     private const val MIRROR_PAGES = "https://wasy.is-a.dev/PetrSU.Widgets/api"
     private const val MIRROR_GH = "https://raw.githubusercontent.com/Wasyliy/PetrSU.Widgets/main/docs/api"
-    const val DEFAULT_GROUP = "22105"
+    const val DEFAULT_GROUP = ""
     const val DEFAULT_SPORT_GOAL = 54
 
     val COLOR_SWATCHES = listOf(
@@ -158,7 +166,9 @@ object PetrsuRepository {
     val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 
     fun getSelectedGroup(context: Context): String =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_GROUP, DEFAULT_GROUP) ?: DEFAULT_GROUP
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_GROUP, "")?.trim() ?: ""
+
+    fun hasSelectedGroup(context: Context): Boolean = getSelectedGroup(context).isNotBlank()
 
     fun setSelectedGroup(context: Context, group: String) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_GROUP, group.trim()).apply()
@@ -302,12 +312,41 @@ object PetrsuRepository {
         ed.apply()
     }
 
+    fun subgroupTagOf(lesson: Lesson): String {
+        val g = lesson.group.trim()
+        if (g.isNotBlank()) return g
+        val m = Regex("""\(([^)]*(?:подгр|п/г|группа|\d)[^)]*)\)""", RegexOption.IGNORE_CASE).find(lesson.title)
+        if (m != null) return m.groupValues[1].trim()
+        return ""
+    }
+
+    fun baseTitleOf(lesson: Lesson): String =
+        lesson.title.replace(Regex("""\s*\([^)]*(?:подгр|п/г|группа)\s*[^)]*\)""", RegexOption.IGNORE_CASE), "").trim()
+
     fun subjectsWithSubgroups(bundle: ScheduleBundle): Map<String, List<String>> {
         val map = mutableMapOf<String, MutableSet<String>>()
-        for (l in bundle.numerator.flatten() + bundle.denominator.flatten()) {
-            val sg = l.group.trim()
-            if (sg.isNotBlank()) {
-                map.getOrPut(l.title) { mutableSetOf() }.add(sg)
+        val allDays = bundle.numerator + bundle.denominator
+        for (day in allDays) {
+            // 1) Явные подгруппы из поля group или скобок в названии
+            for (l in day) {
+                val sg = subgroupTagOf(l)
+                if (sg.isNotBlank()) {
+                    map.getOrPut(baseTitleOf(l)) { mutableSetOf() }.add(sg)
+                }
+            }
+            // 2) Параллельные пары в одно и то же время по одному предмету (разные преподаватели / аудитории)
+            val bySlot = day.groupBy { "${it.startTime}|${baseTitleOf(it)}" }
+            for ((_, slotLessons) in bySlot) {
+                if (slotLessons.size > 1) {
+                    val key = baseTitleOf(slotLessons.first())
+                    val set = map.getOrPut(key) { mutableSetOf() }
+                    for (sl in slotLessons) {
+                        val tag = subgroupTagOf(sl).ifBlank {
+                            listOf(sl.lecturer, sl.classroom).filter { it.isNotBlank() }.joinToString(" · ")
+                        }
+                        if (tag.isNotBlank()) set.add(tag)
+                    }
+                }
             }
         }
         return map.filterValues { it.size > 1 }.mapValues { it.value.sorted() }
@@ -316,8 +355,13 @@ object PetrsuRepository {
     fun filterBySubgroups(lessons: List<Lesson>, selected: Map<String, String>): List<Lesson> {
         if (selected.isEmpty()) return lessons
         return lessons.filter { l ->
-            val wanted = selected[l.title]
-            wanted == null || wanted == "all" || l.group.isBlank() || l.group.trim() == wanted
+            val base = baseTitleOf(l)
+            val wanted = selected[base] ?: selected[l.title]
+            if (wanted == null || wanted == "all") return@filter true
+            val tag = subgroupTagOf(l).ifBlank {
+                listOf(l.lecturer, l.classroom).filter { it.isNotBlank() }.joinToString(" · ")
+            }
+            tag.isBlank() || tag == wanted || l.group.trim() == wanted
         }
     }
 
@@ -336,11 +380,19 @@ object PetrsuRepository {
         return !exists
     }
 
-    // ---------- Кастомизация виджетов ----------
+    // ---------- Кастомизация виджетов (Конструктор) ----------
     fun getWidgetConfig(context: Context): WidgetConfig {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         return WidgetConfig(
             theme = p.getString("w_theme", "cobalt") ?: "cobalt",
+            style = p.getString("w_style", "solid") ?: "solid",
+            bgColor = p.getLong("w_bg_color", 0xFF243760),
+            bgAlpha = p.getInt("w_bg_alpha", 96).coerceIn(0, 100),
+            textColor = p.getLong("w_text_color", 0xFFFFFFFF),
+            mutedColor = p.getLong("w_muted_color", 0xFFC8D6F7),
+            accentColor = p.getLong("w_accent_color", 0xFFC5D4FF),
+            cornerRadius = p.getInt("w_corner_radius", 22).coerceIn(8, 32),
+            borderAlpha = p.getInt("w_border_alpha", 28).coerceIn(0, 80),
             showLecturer = p.getBoolean("w_show_lecturer", true),
             showType = p.getBoolean("w_show_type", true),
             showRoom = p.getBoolean("w_show_room", true),
@@ -354,6 +406,14 @@ object PetrsuRepository {
     fun saveWidgetConfig(context: Context, cfg: WidgetConfig) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString("w_theme", cfg.theme)
+            .putString("w_style", cfg.style)
+            .putLong("w_bg_color", cfg.bgColor)
+            .putInt("w_bg_alpha", cfg.bgAlpha.coerceIn(0, 100))
+            .putLong("w_text_color", cfg.textColor)
+            .putLong("w_muted_color", cfg.mutedColor)
+            .putLong("w_accent_color", cfg.accentColor)
+            .putInt("w_corner_radius", cfg.cornerRadius.coerceIn(8, 32))
+            .putInt("w_border_alpha", cfg.borderAlpha.coerceIn(0, 80))
             .putBoolean("w_show_lecturer", cfg.showLecturer)
             .putBoolean("w_show_type", cfg.showType)
             .putBoolean("w_show_room", cfg.showRoom)

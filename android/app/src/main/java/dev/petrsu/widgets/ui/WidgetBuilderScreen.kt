@@ -1,0 +1,318 @@
+package dev.petrsu.widgets.ui
+
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.petrsu.widgets.AppPalette
+import dev.petrsu.widgets.data.WidgetConfig
+import dev.petrsu.widgets.widget.DayScheduleWidgetProvider
+import dev.petrsu.widgets.widget.NextLessonWidgetProvider
+
+private val BG_SWATCHES = listOf(
+    0xFF243760L, // Кобальт
+    0xFF16181FL, // Графит
+    0xFF0A0D14L, // Ночь
+    0xFF17362AL, // Карелия
+    0xFF331F3DL, // Слива
+    0xFF3A2418L, // Эспрессо
+    0xFF1E3A5FL, // Ледяной синий
+    0xFFF4F3EEL, // Бумага
+)
+
+private val TEXT_SWATCHES = listOf(
+    0xFFFFFFFFL,
+    0xFFE2E8F0L,
+    0xFF16181DL,
+    0xFFC5D4FFL,
+    0xFFA7F3D0L,
+    0xFFFFD88AL,
+    0xFFFCA5A5L,
+    0xFFD8B4FEL,
+)
+
+@Composable
+fun WidgetBuilderScreen(
+    p: AppPalette,
+    group: String,
+    cfg: WidgetConfig,
+    onCfgChanged: (WidgetConfig) -> Unit,
+    onOpenDrawer: () -> Unit,
+) {
+    val context = LocalContext.current
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(top = 14.dp, bottom = 32.dp),
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.Menu, "Меню", tint = p.textPrimary) }
+                Column {
+                    Text("Конструктор виджета", fontSize = 23.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                    Text("Прозрачность, жидкое стекло, цвета и поля", fontSize = 12.5.sp, color = p.textMuted)
+                }
+            }
+        }
+
+        // Интерактивное Live-превью виджета поверх имитации обоев
+        item {
+            val wallpaper = Brush.linearGradient(
+                listOf(Color(0xFF1B2B4B), Color(0xFF2E4C5E), Color(0xFF473355), Color(0xFF1C2333))
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(wallpaper)
+                    .padding(18.dp),
+            ) {
+                val baseColor = Color(cfg.bgColor)
+                val alphaFrac = when (cfg.style) {
+                    "transparent" -> (cfg.bgAlpha.coerceAtMost(30) / 100f)
+                    "glass" -> (cfg.bgAlpha.coerceIn(14, 65) / 100f)
+                    else -> (cfg.bgAlpha / 100f)
+                }
+                val shape = RoundedCornerShape(cfg.cornerRadius.dp)
+                val borderAlpha = if (cfg.style == "glass") (cfg.borderAlpha.coerceAtLeast(35) / 100f) else (cfg.borderAlpha / 100f)
+                val fgMain = Color(cfg.textColor)
+                val fgMuted = Color(cfg.mutedColor)
+                val fgAccent = Color(cfg.accentColor)
+                val align = if (cfg.alignCenter) TextAlign.Center else TextAlign.Start
+
+                val bgBrush = when (cfg.style) {
+                    "glass" -> Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = (alphaFrac + 0.16f).coerceAtMost(0.65f)),
+                            baseColor.copy(alpha = alphaFrac),
+                        )
+                    )
+                    "gradient" -> Brush.linearGradient(
+                        listOf(baseColor.copy(alpha = alphaFrac), baseColor.copy(alpha = alphaFrac * 0.7f))
+                    )
+                    else -> Brush.verticalGradient(
+                        listOf(baseColor.copy(alpha = alphaFrac), baseColor.copy(alpha = alphaFrac))
+                    )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(shape)
+                        .background(bgBrush)
+                        .border(
+                            width = if (cfg.style == "glass") 1.4.dp else 1.dp,
+                            brush = Brush.linearGradient(
+                                listOf(Color.White.copy(alpha = borderAlpha), Color.White.copy(alpha = borderAlpha * 0.25f))
+                            ),
+                            shape = shape,
+                        )
+                        .padding(16.dp),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(
+                                if (cfg.showWeek) "Сейчас · гр. ${group.ifBlank { "—" }} · Числитель" else "Сейчас · гр. ${group.ifBlank { "—" }}",
+                                color = fgMuted, fontSize = 11.5.sp,
+                            )
+                            Text("ещё 34 мин ↻", color = fgMain, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                        }
+                        Text(
+                            "Математический анализ",
+                            color = fgMain, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                            textAlign = align, modifier = Modifier.fillMaxWidth(),
+                        )
+                        if (!cfg.compact && (cfg.showType || cfg.showLecturer)) {
+                            val m = listOfNotNull(
+                                if (cfg.showType) "Лекция" else null,
+                                if (cfg.showLecturer) "Иванов И. И." else null,
+                            ).joinToString(" · ")
+                            Text(m, color = fgMuted, fontSize = 12.sp, textAlign = align, modifier = Modifier.fillMaxWidth())
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (cfg.showRoom) {
+                                Text("348 ГК", color = fgMain, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                            } else Spacer(Modifier.width(1.dp))
+                            Surface(shape = RoundedCornerShape(99.dp), color = fgAccent) {
+                                Text("09:45–11:20", color = Color(0xFF0E1A36), fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+                            }
+                        }
+                        if (cfg.showNote) {
+                            Text("ДЕДЛАЙН: Сдать расчётную работу", color = fgAccent, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, textAlign = align, modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+            }
+        }
+
+        // Быстрые пресеты (включая Жидкое стекло и Прозрачный)
+        item {
+            Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Стиль и пресеты", fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                        listOf(
+                            "glass" to "Жидкое стекло",
+                            "transparent" to "Прозрачный",
+                            "solid" to "Плотный",
+                            "gradient" to "Градиент",
+                        ).forEach { (id, label) ->
+                            val sel = cfg.style == id
+                            FilterChip(
+                                selected = sel,
+                                onClick = {
+                                    val next = when (id) {
+                                        "glass" -> cfg.copy(style = "glass", bgAlpha = 32, borderAlpha = 55, cornerRadius = 26)
+                                        "transparent" -> cfg.copy(style = "transparent", bgAlpha = 0, borderAlpha = 20)
+                                        "gradient" -> cfg.copy(style = "gradient", bgAlpha = 94, borderAlpha = 22)
+                                        else -> cfg.copy(style = "solid", bgAlpha = 96, borderAlpha = 18)
+                                    }
+                                    onCfgChanged(next)
+                                },
+                                label = { Text(label, fontSize = 11.5.sp, maxLines = 1) },
+                            )
+                        }
+                    }
+
+                    // Слайдеры прозрачности, скругления и обводки
+                    SliderRow(p, "Непрозрачность фона", "${cfg.bgAlpha}%", cfg.bgAlpha.toFloat(), 0f..100f) {
+                        onCfgChanged(cfg.copy(bgAlpha = it.toInt()))
+                    }
+                    SliderRow(p, "Скругление углов", "${cfg.cornerRadius} dp", cfg.cornerRadius.toFloat(), 8f..32f) {
+                        onCfgChanged(cfg.copy(cornerRadius = it.toInt()))
+                    }
+                    SliderRow(p, "Стеклянная рамка", "${cfg.borderAlpha}%", cfg.borderAlpha.toFloat(), 0f..80f) {
+                        onCfgChanged(cfg.copy(borderAlpha = it.toInt()))
+                    }
+                }
+            }
+        }
+
+        // Цвета фона, текста и акцента
+        item {
+            Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Цвета виджета", fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                    SwatchRow(p, "Цвет фона / стекла", BG_SWATCHES, cfg.bgColor) { col ->
+                        val isLightBg = col == 0xFFF4F3EEL
+                        onCfgChanged(
+                            cfg.copy(
+                                bgColor = col,
+                                textColor = if (isLightBg) 0xFF16181DL else cfg.textColor,
+                                mutedColor = if (isLightBg) 0xFF555D6EL else cfg.mutedColor,
+                            )
+                        )
+                    }
+                    SwatchRow(p, "Основной текст", TEXT_SWATCHES, cfg.textColor) { onCfgChanged(cfg.copy(textColor = it)) }
+                    SwatchRow(p, "Второстепенный текст", TEXT_SWATCHES, cfg.mutedColor) { onCfgChanged(cfg.copy(mutedColor = it)) }
+                    SwatchRow(p, "Акцент и заметки", TEXT_SWATCHES, cfg.accentColor) { onCfgChanged(cfg.copy(accentColor = it)) }
+                }
+            }
+        }
+
+        // Что показывать
+        item {
+            Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Содержимое виджета", fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                    BuilderToggle(p, "Преподаватель", cfg.showLecturer) { onCfgChanged(cfg.copy(showLecturer = it)) }
+                    BuilderToggle(p, "Тип занятия", cfg.showType) { onCfgChanged(cfg.copy(showType = it)) }
+                    BuilderToggle(p, "Аудитория", cfg.showRoom) { onCfgChanged(cfg.copy(showRoom = it)) }
+                    BuilderToggle(p, "Заметки и дедлайны", cfg.showNote) { onCfgChanged(cfg.copy(showNote = it)) }
+                    BuilderToggle(p, "Неделя (числ./знам.)", cfg.showWeek) { onCfgChanged(cfg.copy(showWeek = it)) }
+                    BuilderToggle(p, "Компактный режим", cfg.compact) { onCfgChanged(cfg.copy(compact = it)) }
+                    BuilderToggle(p, "Выравнивание по центру", cfg.alignCenter) { onCfgChanged(cfg.copy(alignCenter = it)) }
+                }
+            }
+        }
+
+        // Кнопки добавления на рабочий стол
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { requestPinWidget(context, NextLessonWidgetProvider::class.java) },
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(99.dp),
+                ) { Text("Добавить виджет «Ближайшая пара»") }
+
+                OutlinedButton(
+                    onClick = { requestPinWidget(context, DayScheduleWidgetProvider::class.java) },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(99.dp),
+                ) { Text("Добавить виджет «Пары на сегодня»") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SliderRow(p: AppPalette, label: String, valueText: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+    Column {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(label, fontSize = 13.sp, color = p.textMuted)
+            Text(valueText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+        }
+        Slider(value = value, onValueChange = onChange, valueRange = range)
+    }
+}
+
+@Composable
+private fun SwatchRow(p: AppPalette, label: String, swatches: List<Long>, selected: Long, onPick: (Long) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(label, fontSize = 13.sp, color = p.textMuted)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            swatches.forEach { hex ->
+                Box(
+                    Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(Color(hex))
+                        .border(if (hex == selected) 2.5.dp else 1.dp, if (hex == selected) p.accent else p.border, CircleShape)
+                        .clickable { onPick(hex) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BuilderToggle(p: AppPalette, label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, fontSize = 13.5.sp, color = p.textPrimary)
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+private fun requestPinWidget(context: Context, providerClass: Class<*>) {
+    val mgr = AppWidgetManager.getInstance(context)
+    val provider = ComponentName(context, providerClass)
+    if (mgr.isRequestPinAppWidgetSupported) mgr.requestPinAppWidget(provider, null, null)
+    else Toast.makeText(context, "Добавьте виджет через долгое нажатие на рабочий стол", Toast.LENGTH_LONG).show()
+}

@@ -16,7 +16,7 @@ data class UpdateInfo(
 )
 
 object AppUpdater {
-    const val CURRENT_VERSION = "3.2.0"
+    const val CURRENT_VERSION = "3.3.0"
     private const val REPO = "Wasyliy/PetrSU.Widgets"
     private const val API_URL = "https://api.github.com/repos/$REPO/releases/latest"
 

@@ -41,7 +41,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.petrsu.widgets.data.*
+import dev.petrsu.widgets.ui.AdminScreen
+import dev.petrsu.widgets.ui.AnnouncementsScreen
 import dev.petrsu.widgets.ui.IaisScreen
+import dev.petrsu.widgets.ui.OnboardingScreen
+import dev.petrsu.widgets.ui.TeacherReviewsScreen
+import dev.petrsu.widgets.ui.WidgetBuilderScreen
 import dev.petrsu.widgets.widget.DayScheduleWidgetProvider
 import dev.petrsu.widgets.widget.NextLessonWidgetProvider
 import dev.petrsu.widgets.widget.WidgetUpdater
@@ -73,36 +78,57 @@ data class AppPalette(
 private val APP_PALETTES = listOf(
     AppPalette(
         id = "graphite", label = "Графит", isDark = true,
-        bg = Color(0xFF101115), surface = Color(0xFF181A20), elevated = Color(0xFF21242D),
-        navBg = Color(0xFF15171D), hero = Color(0xFF243760), border = Color(0x16FFFFFF),
+        bg = Color(0xFF0F1014), surface = Color(0xFF171920), elevated = Color(0xFF20232D),
+        navBg = Color(0xFF14161C), hero = Color(0xFF243760), border = Color(0x18FFFFFF),
         accent = Color(0xFF8CB2FF), pillBg = Color(0xFFC5D4FF), pillInk = Color(0xFF0E1A36),
         textPrimary = Color(0xFFF2F3F6), textMuted = Color(0xFF939AA7),
     ),
     AppPalette(
-        id = "amoled", label = "AMOLED", isDark = true,
-        bg = Color(0xFF000000), surface = Color(0xFF111216), elevated = Color(0xFF1A1C22),
-        navBg = Color(0xFF0A0B0E), hero = Color(0xFF1E2F54), border = Color(0x1AFFFFFF),
-        accent = Color(0xFF8CB2FF), pillBg = Color(0xFFC5D4FF), pillInk = Color(0xFF0E1A36),
-        textPrimary = Color(0xFFFFFFFF), textMuted = Color(0xFF8C93A0),
+        id = "glass", label = "Стекло", isDark = true,
+        bg = Color(0xFF0C1322), surface = Color(0x28FFFFFF), elevated = Color(0x38FFFFFF),
+        navBg = Color(0xFF10192D), hero = Color(0x4560A5FA), border = Color(0x42FFFFFF),
+        accent = Color(0xFFA5D8FF), pillBg = Color(0xFFD0EBFF), pillInk = Color(0xFF0B1F3A),
+        textPrimary = Color(0xFFF8FAFC), textMuted = Color(0xFFBBD0E8),
+    ),
+    AppPalette(
+        id = "forest", label = "Карелия", isDark = true,
+        bg = Color(0xFF0C1411), surface = Color(0xFF14201B), elevated = Color(0xFF1C2D26),
+        navBg = Color(0xFF101A16), hero = Color(0xFF1B4332), border = Color(0x226EE7B7),
+        accent = Color(0xFF6EE7B7), pillBg = Color(0xFFA7F3D0), pillInk = Color(0xFF064E3B),
+        textPrimary = Color(0xFFECFDF5), textMuted = Color(0xFF93A89E),
     ),
     AppPalette(
         id = "midnight", label = "Полночь", isDark = true,
-        bg = Color(0xFF0B1120), surface = Color(0xFF131C31), elevated = Color(0xFF1B2742),
-        navBg = Color(0xFF0F172A), hero = Color(0xFF1E3A70), border = Color(0x1E93C5FD),
+        bg = Color(0xFF0A101F), surface = Color(0xFF121B30), elevated = Color(0xFF1B2844),
+        navBg = Color(0xFF0E1629), hero = Color(0xFF1E3A70), border = Color(0x2293C5FD),
         accent = Color(0xFF7DD3FC), pillBg = Color(0xFFBAE6FD), pillInk = Color(0xFF082F49),
         textPrimary = Color(0xFFF1F5F9), textMuted = Color(0xFF94A3B8),
     ),
     AppPalette(
-        id = "forest", label = "Лес", isDark = true,
-        bg = Color(0xFF0D1411), surface = Color(0xFF15201B), elevated = Color(0xFF1D2C25),
-        navBg = Color(0xFF111A16), hero = Color(0xFF1C3F30), border = Color(0x1C6EE7B7),
-        accent = Color(0xFF6EE7B7), pillBg = Color(0xFFA7F3D0), pillInk = Color(0xFF064E3B),
-        textPrimary = Color(0xFFECFDF5), textMuted = Color(0xFF94A89E),
+        id = "espresso", label = "Янтарь", isDark = true,
+        bg = Color(0xFF14110F), surface = Color(0xFF1E1916), elevated = Color(0xFF2A231E),
+        navBg = Color(0xFF181412), hero = Color(0xFF4A3118), border = Color(0x24F6C177),
+        accent = Color(0xFFF6C177), pillBg = Color(0xFFFDE6B8), pillInk = Color(0xFF2B1805),
+        textPrimary = Color(0xFFF5EFEA), textMuted = Color(0xFFA6988D),
     ),
     AppPalette(
-        id = "light", label = "Светлая", isDark = false,
-        bg = Color(0xFFF6F5F1), surface = Color(0xFFFFFFFF), elevated = Color(0xFFECEAE3),
-        navBg = Color(0xFFFFFFFF), hero = Color(0xFF243760), border = Color(0x17181514),
+        id = "slate", label = "Гранит", isDark = true,
+        bg = Color(0xFF121417), surface = Color(0xFF1B1E23), elevated = Color(0xFF252930),
+        navBg = Color(0xFF16181D), hero = Color(0xFF3B2824), border = Color(0x20FCA5A5),
+        accent = Color(0xFFE07A5F), pillBg = Color(0xFFFAD2C7), pillInk = Color(0xFF2E120B),
+        textPrimary = Color(0xFFF4F4F5), textMuted = Color(0xFF9CA3AF),
+    ),
+    AppPalette(
+        id = "amoled", label = "AMOLED", isDark = true,
+        bg = Color(0xFF000000), surface = Color(0xFF101115), elevated = Color(0xFF1A1C22),
+        navBg = Color(0xFF08090C), hero = Color(0xFF1E2F54), border = Color(0x1CFFFFFF),
+        accent = Color(0xFF8CB2FF), pillBg = Color(0xFFC5D4FF), pillInk = Color(0xFF0E1A36),
+        textPrimary = Color(0xFFFFFFFF), textMuted = Color(0xFF8C93A0),
+    ),
+    AppPalette(
+        id = "light", label = "Бумага", isDark = false,
+        bg = Color(0xFFF6F4EE), surface = Color(0xFFFFFFFF), elevated = Color(0xFFECE8DF),
+        navBg = Color(0xFFFFFFFF), hero = Color(0xFF243760), border = Color(0x18181514),
         accent = Color(0xFF2850A8), pillBg = Color(0xFF243760), pillInk = Color(0xFFFFFFFF),
         textPrimary = Color(0xFF16181D), textMuted = Color(0xFF606672),
     ),
@@ -148,7 +174,8 @@ fun PetrsuApp() {
     val p = remember(themeId) { APP_PALETTES.firstOrNull { it.id == themeId } ?: APP_PALETTES[0] }
 
     var group by remember { mutableStateOf(PetrsuRepository.getSelectedGroup(context)) }
-    var bundle by remember { mutableStateOf(PetrsuRepository.getCachedBundle(context, group)) }
+    var isAdmin by remember { mutableStateOf(IaisClient.isAdmin(context)) }
+    var bundle by remember { mutableStateOf(if (group.isNotBlank()) PetrsuRepository.getCachedBundle(context, group) else null) }
     var colors by remember { mutableStateOf(PetrsuRepository.getLessonColors(context)) }
     var widgetCfg by remember { mutableStateOf(PetrsuRepository.getWidgetConfig(context)) }
     var notes by remember { mutableStateOf(PetrsuRepository.getAllNotes(context)) }
@@ -157,7 +184,7 @@ fun PetrsuApp() {
     var sportTotal by remember { mutableIntStateOf(IaisClient.getCachedSportTotal(context)) }
     var sportGoal by remember { mutableIntStateOf(PetrsuRepository.getSportGoal(context)) }
     var customChallenges by remember { mutableStateOf(PetrsuRepository.getCustomChallenges(context)) }
-    var loading by remember { mutableStateOf(bundle == null) }
+    var loading by remember { mutableStateOf(group.isNotBlank() && bundle == null) }
     var error by remember { mutableStateOf<String?>(null) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
 
@@ -165,6 +192,7 @@ fun PetrsuApp() {
     var activeLessonSheet by remember { mutableStateOf<Pair<Lesson, String>?>(null) }
 
     fun reload(targetGroup: String = group) {
+        if (targetGroup.isBlank()) return
         scope.launch {
             loading = true
             error = null
@@ -181,8 +209,10 @@ fun PetrsuApp() {
     }
 
     LaunchedEffect(group) {
-        bundle = PetrsuRepository.getCachedBundle(context, group)
-        reload(group)
+        if (group.isNotBlank()) {
+            bundle = PetrsuRepository.getCachedBundle(context, group)
+            reload(group)
+        }
     }
 
     val colorScheme = if (p.isDark) {
@@ -200,64 +230,112 @@ fun PetrsuApp() {
     }
 
     MaterialTheme(colorScheme = colorScheme) {
+        if (group.isBlank()) {
+            OnboardingScreen(
+                p = p,
+                onCompleted = { pickedGroup, pickedSgs ->
+                    PetrsuRepository.setSelectedGroup(context, pickedGroup)
+                    for ((subj, sg) in pickedSgs) {
+                        PetrsuRepository.setSubjectSubgroup(context, subj, sg)
+                    }
+                    subgroups = PetrsuRepository.getSubjectSubgroups(context)
+                    group = pickedGroup
+                    WidgetUpdater.updateAllFromCache(context)
+                },
+            )
+            return@MaterialTheme
+        }
+
         ModalNavigationDrawer(
             drawerState = drawerState,
             drawerContent = {
                 ModalDrawerSheet(drawerContainerColor = p.surface, drawerContentColor = p.textPrimary) {
-                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("PetrSU.Widgets", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                        Text("Группа $group · v${AppUpdater.CURRENT_VERSION}", fontSize = 12.5.sp, color = p.textMuted)
+                    LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+                        item {
+                            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("PetrSU.Widgets", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                                Text("Группа $group · v${AppUpdater.CURRENT_VERSION}", fontSize = 12.5.sp, color = p.textMuted)
+                            }
+                            HorizontalDivider(color = p.border)
+                            Spacer(Modifier.height(6.dp))
+                        }
+                        item {
+                            NavigationDrawerItem(
+                                label = { Text("Сегодня") }, selected = tab == 0,
+                                onClick = { tab = 0; scope.launch { drawerState.close() } },
+                                icon = { Icon(Icons.Rounded.Today, null) },
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
+                            NavigationDrawerItem(
+                                label = { Text("Расписание") }, selected = tab == 1,
+                                onClick = { tab = 1; scope.launch { drawerState.close() } },
+                                icon = { Icon(Icons.Rounded.CalendarMonth, null) },
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
+                            NavigationDrawerItem(
+                                label = { Text("ИАИС (Спорт, уведомления, зачётка)") }, selected = tab == 2,
+                                onClick = { tab = 2; scope.launch { drawerState.close() } },
+                                icon = { Icon(Icons.Rounded.School, null) },
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            HorizontalDivider(color = p.border)
+                            Spacer(Modifier.height(6.dp))
+                            NavigationDrawerItem(
+                                label = { Text("Конструктор виджета") }, selected = tab == 5,
+                                onClick = { tab = 5; scope.launch { drawerState.close() } },
+                                icon = { Icon(Icons.Rounded.Widgets, null) },
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
+                            NavigationDrawerItem(
+                                label = { Text("Группа, подгруппы и дизайн") }, selected = tab == 4,
+                                onClick = { tab = 4; scope.launch { drawerState.close() } },
+                                icon = { Icon(Icons.Rounded.Tune, null) },
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
+                            NavigationDrawerItem(
+                                label = { Text("Статистика и челленджи") }, selected = tab == 3,
+                                onClick = { tab = 3; scope.launch { drawerState.close() } },
+                                icon = { Icon(Icons.Rounded.EmojiEvents, null) },
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
+                            NavigationDrawerItem(
+                                label = { Text("Преподаватели и отзывы") }, selected = tab == 6,
+                                onClick = { tab = 6; scope.launch { drawerState.close() } },
+                                icon = { Icon(Icons.Rounded.RateReview, null) },
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
+                            NavigationDrawerItem(
+                                label = { Text("Объявления") }, selected = tab == 7,
+                                onClick = { tab = 7; scope.launch { drawerState.close() } },
+                                icon = { Icon(Icons.Rounded.Campaign, null) },
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
+                            if (isAdmin) {
+                                Spacer(Modifier.height(6.dp))
+                                HorizontalDivider(color = p.border)
+                                Spacer(Modifier.height(6.dp))
+                                NavigationDrawerItem(
+                                    label = { Text("Админ-панель (2621142)") }, selected = tab == 8,
+                                    onClick = { tab = 8; scope.launch { drawerState.close() } },
+                                    icon = { Icon(Icons.Rounded.AdminPanelSettings, null, tint = Color(0xFF52D18A)) },
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                )
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            HorizontalDivider(color = p.border)
+                            Spacer(Modifier.height(6.dp))
+                            NavigationDrawerItem(
+                                label = { Text("Открыть Moodle 2") }, selected = false,
+                                onClick = {
+                                    scope.launch { drawerState.close() }
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://moodle2.petrsu.ru/my/courses.php"))) }
+                                },
+                                icon = { Icon(Icons.Rounded.OpenInNew, null) },
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
+                        }
                     }
-                    HorizontalDivider(color = p.border)
-                    Spacer(Modifier.height(8.dp))
-                    NavigationDrawerItem(
-                        label = { Text("Сегодня") },
-                        selected = tab == 0,
-                        onClick = { tab = 0; scope.launch { drawerState.close() } },
-                        icon = { Icon(Icons.Rounded.Today, null) },
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                    NavigationDrawerItem(
-                        label = { Text("Расписание") },
-                        selected = tab == 1,
-                        onClick = { tab = 1; scope.launch { drawerState.close() } },
-                        icon = { Icon(Icons.Rounded.CalendarMonth, null) },
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                    NavigationDrawerItem(
-                        label = { Text("ИАИС (Спорт, уведомления, зачётка)") },
-                        selected = tab == 2,
-                        onClick = { tab = 2; scope.launch { drawerState.close() } },
-                        icon = { Icon(Icons.Rounded.School, null) },
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    HorizontalDivider(color = p.border)
-                    Spacer(Modifier.height(6.dp))
-                    NavigationDrawerItem(
-                        label = { Text("Статистика и челленджи") },
-                        selected = tab == 3,
-                        onClick = { tab = 3; scope.launch { drawerState.close() } },
-                        icon = { Icon(Icons.Rounded.EmojiEvents, null) },
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                    NavigationDrawerItem(
-                        label = { Text("Настройки, подгруппы и виджеты") },
-                        selected = tab == 4,
-                        onClick = { tab = 4; scope.launch { drawerState.close() } },
-                        icon = { Icon(Icons.Rounded.Tune, null) },
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
-                    NavigationDrawerItem(
-                        label = { Text("Открыть Moodle 2") },
-                        selected = false,
-                        onClick = {
-                            scope.launch { drawerState.close() }
-                            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://moodle2.petrsu.ru/my/courses.php"))) }
-                        },
-                        icon = { Icon(Icons.Rounded.OpenInNew, null) },
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                    )
                 }
             },
         ) {
@@ -306,6 +384,7 @@ fun PetrsuApp() {
                                 PetrsuRepository.setSportGoal(context, g)
                             },
                             onSportUpdated = { sportTotal = it },
+                            onAuthChanged = { isAdmin = it },
                             onOpenDrawer = openDrawer,
                         )
                         3 -> StatsScreen(
@@ -324,6 +403,20 @@ fun PetrsuApp() {
                             },
                             onOpenDrawer = openDrawer,
                         )
+                        5 -> WidgetBuilderScreen(
+                            p = p,
+                            group = group,
+                            cfg = widgetCfg,
+                            onCfgChanged = { nextCfg ->
+                                widgetCfg = nextCfg
+                                PetrsuRepository.saveWidgetConfig(context, nextCfg)
+                                WidgetUpdater.updateAllFromCache(context)
+                            },
+                            onOpenDrawer = openDrawer,
+                        )
+                        6 -> TeacherReviewsScreen(p = p, bundle = bundle, onOpenDrawer = openDrawer)
+                        7 -> AnnouncementsScreen(p = p, isAdmin = isAdmin, onOpenAdmin = { tab = 8 }, onOpenDrawer = openDrawer)
+                        8 -> AdminScreen(p = p, onOpenDrawer = openDrawer)
                         else -> ProfileScreen(
                             p = p, currentGroup = group, bundle = bundle, themeId = themeId,
                             colors = colors, subgroups = subgroups, widgetCfg = widgetCfg,
@@ -344,11 +437,7 @@ fun PetrsuApp() {
                                 subgroups = PetrsuRepository.getSubjectSubgroups(context)
                                 WidgetUpdater.updateAllFromCache(context)
                             },
-                            onWidgetCfgChanged = { nextCfg ->
-                                widgetCfg = nextCfg
-                                PetrsuRepository.saveWidgetConfig(context, nextCfg)
-                                WidgetUpdater.updateAllFromCache(context)
-                            },
+                            onOpenWidgetBuilder = { tab = 5 },
                             onOpenDrawer = openDrawer,
                         )
                     }
@@ -1069,7 +1158,7 @@ fun ProfileScreen(
     onThemeChanged: (String) -> Unit,
     onColorsChanged: (LessonColors) -> Unit,
     onSubgroupChanged: (String, String?) -> Unit,
-    onWidgetCfgChanged: (WidgetConfig) -> Unit,
+    onOpenWidgetBuilder: () -> Unit,
     onOpenDrawer: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -1110,13 +1199,18 @@ fun ProfileScreen(
             }
         }
 
-        // Подгруппы по предметам (Языки программирования, Английский и т.д.)
-        if (multiSubgroupSubjects.isNotEmpty()) {
-            item {
-                Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Подгруппы по предметам", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
-                        Text("Выберите свою подгруппу для языков программирования, английского и других предметов — лишние пары скроются везде.", fontSize = 12.5.sp, color = p.textMuted)
+        // Подгруппы по предметам (всегда видимый раздел!)
+        item {
+            Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Подгруппы по предметам", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                    if (multiSubgroupSubjects.isEmpty()) {
+                        Text(
+                            "У группы $currentGroup в текущей неделе нет предметов с делением на подгруппы. Как только в расписании появятся подгруппы (английский, языки программирования и др.), они отобразятся здесь автоматически.",
+                            fontSize = 12.5.sp, color = p.textMuted, lineHeight = 18.sp,
+                        )
+                    } else {
+                        Text("Выберите свою подгруппу — лишние пары скроются и в расписании, и в виджетах.", fontSize = 12.5.sp, color = p.textMuted)
                         multiSubgroupSubjects.forEach { (subject, sgList) ->
                             val picked = subgroups[subject] ?: "all"
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1143,29 +1237,47 @@ fun ProfileScreen(
             }
         }
 
-        // Темы приложения (5 тем!)
+        // Темы приложения (8 авторских тем!)
         item {
             Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Тема приложения", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        APP_PALETTES.forEach { pal ->
-                            val selected = pal.id == themeId
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier.weight(1f).clickable { onThemeChanged(pal.id) },
-                            ) {
-                                Box(
-                                    Modifier.size(36.dp).clip(CircleShape).background(pal.bg)
-                                        .border(if (selected) 2.5.dp else 1.dp, if (selected) p.accent else p.border, CircleShape)
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Дизайн приложения", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                    APP_PALETTES.chunked(4).forEach { rowPalettes ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rowPalettes.forEach { pal ->
+                                val selected = pal.id == themeId
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    modifier = Modifier.weight(1f).clickable { onThemeChanged(pal.id) },
                                 ) {
-                                    Box(Modifier.size(14.dp).align(Alignment.Center).clip(CircleShape).background(pal.accent))
+                                    Box(
+                                        Modifier.size(38.dp).clip(CircleShape).background(pal.bg)
+                                            .border(if (selected) 2.5.dp else 1.dp, if (selected) p.accent else p.border, CircleShape)
+                                    ) {
+                                        Box(Modifier.size(14.dp).align(Alignment.Center).clip(CircleShape).background(pal.accent))
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(pal.label, fontSize = 10.5.sp, color = if (selected) p.textPrimary else p.textMuted, maxLines = 1)
                                 }
-                                Spacer(Modifier.height(4.dp))
-                                Text(pal.label, fontSize = 10.sp, color = if (selected) p.textPrimary else p.textMuted, maxLines = 1)
                             }
                         }
                     }
+                }
+            }
+        }
+
+        // Быстрый переход в Конструктор виджета
+        item {
+            Surface(
+                shape = RoundedCornerShape(18.dp), color = p.hero,
+                modifier = Modifier.fillMaxWidth().clickable { onOpenWidgetBuilder() },
+            ) {
+                Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Конструктор виджета", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        Text("Прозрачность, жидкое стекло, цвета текста и фона", fontSize = 12.5.sp, color = Color(0xFFD0DEFA))
+                    }
+                    Icon(Icons.Rounded.ChevronRight, null, tint = Color.White)
                 }
             }
         }
@@ -1179,46 +1291,6 @@ fun ProfileScreen(
                     ColorPickerRow(p, "Практика", colors.practice) { onColorsChanged(colors.copy(practice = it)) }
                     ColorPickerRow(p, "Лабораторная", colors.lab) { onColorsChanged(colors.copy(lab = it)) }
                     ColorPickerRow(p, "Зачёт / экзамен", colors.exam) { onColorsChanged(colors.copy(exam = it)) }
-                }
-            }
-        }
-
-        // Кастомизация виджетов
-        item {
-            Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Кастомизация виджетов", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
-                    val themes = listOf(
-                        "cobalt" to ("Кобальт" to Color(0xFF263861)),
-                        "graphite" to ("Графит" to Color(0xFF1B1D23)),
-                        "emerald" to ("Изумруд" to Color(0xFF1B3B2B)),
-                        "plum" to ("Слива" to Color(0xFF36213E)),
-                        "light" to ("Светлый" to Color(0xFFF4F5F8)),
-                    )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        themes.forEach { (id, pair) ->
-                            val sel = widgetCfg.theme == id
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f).clickable { onWidgetCfgChanged(widgetCfg.copy(theme = id)) }) {
-                                Box(Modifier.size(32.dp).clip(CircleShape).background(pair.second).border(if (sel) 2.5.dp else 1.dp, if (sel) p.accent else p.border, CircleShape))
-                                Spacer(Modifier.height(3.dp))
-                                Text(pair.first, fontSize = 10.sp, color = if (sel) p.textPrimary else p.textMuted, maxLines = 1)
-                            }
-                        }
-                    }
-                    WidgetToggle(p, "Преподаватель", widgetCfg.showLecturer) { onWidgetCfgChanged(widgetCfg.copy(showLecturer = it)) }
-                    WidgetToggle(p, "Тип занятия", widgetCfg.showType) { onWidgetCfgChanged(widgetCfg.copy(showType = it)) }
-                    WidgetToggle(p, "Аудитория", widgetCfg.showRoom) { onWidgetCfgChanged(widgetCfg.copy(showRoom = it)) }
-                    WidgetToggle(p, "Заметки / дедлайны", widgetCfg.showNote) { onWidgetCfgChanged(widgetCfg.copy(showNote = it)) }
-                    WidgetToggle(p, "Неделя (числ./знам.)", widgetCfg.showWeek) { onWidgetCfgChanged(widgetCfg.copy(showWeek = it)) }
-                    WidgetToggle(p, "Компактный режим", widgetCfg.compact) { onWidgetCfgChanged(widgetCfg.copy(compact = it)) }
-                    WidgetToggle(p, "Выравнивание по центру", widgetCfg.alignCenter) { onWidgetCfgChanged(widgetCfg.copy(alignCenter = it)) }
-
-                    Button(onClick = { pinWidget(context, NextLessonWidgetProvider::class.java) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(99.dp)) {
-                        Text("Добавить виджет «Ближайшая пара»")
-                    }
-                    OutlinedButton(onClick = { pinWidget(context, DayScheduleWidgetProvider::class.java) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(99.dp)) {
-                        Text("Добавить виджет «Пары на сегодня»")
-                    }
                 }
             }
         }
@@ -1334,7 +1406,7 @@ private fun GroupPickerSheet(p: AppPalette, currentGroup: String, onDismiss: () 
             Text("Выбор группы ПетрГУ", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             OutlinedTextField(
                 value = query, onValueChange = { query = it },
-                placeholder = { Text("Поиск группы (например 22105)...") },
+                placeholder = { Text("Поиск группы (например 11101)...") },
                 singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
             )
             if (loading) {

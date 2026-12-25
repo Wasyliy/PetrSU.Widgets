@@ -44,6 +44,7 @@ fun IaisScreen(
     sportGoal: Int,
     onSportGoalChanged: (Int) -> Unit,
     onSportUpdated: (Int) -> Unit,
+    onAuthChanged: (Boolean) -> Unit = {},
     onOpenDrawer: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -60,6 +61,7 @@ fun IaisScreen(
             val res = withContext(Dispatchers.IO) { IaisClient.fetchAll(context) }
             iaisData = res
             res.sport?.let { onSportUpdated(it.total) }
+            onAuthChanged(IaisClient.isAdmin(context))
             loading = false
         }
     }
@@ -96,6 +98,28 @@ fun IaisScreen(
                         webViewClient = object : WebViewClient() {
                             override fun onPageFinished(view: WebView?, url: String?) {
                                 super.onPageFinished(view, url)
+                                // Перехватываем ввод логина в форме Keycloak (если вход не через Google)
+                                view?.evaluateJavascript(
+                                    """(function(){
+                                        var u = document.getElementById('username') || document.querySelector('input[name="username"]');
+                                        if(u && !u.__petrsuHooked){
+                                            u.__petrsuHooked = true;
+                                            u.addEventListener('change', function(){ document.title = 'PETRSU_LOGIN:' + u.value; });
+                                            u.addEventListener('input', function(){ if(u.value && u.value.length >= 6) document.title = 'PETRSU_LOGIN:' + u.value; });
+                                        }
+                                        var t = document.body ? document.body.innerText : '';
+                                        var m = t.match(/\b(\d{6,9})@(?:[a-z0-9.-]+\.)?petrsu\.ru\b/i);
+                                        if(m) return m[1];
+                                        if(u && u.value) return u.value;
+                                        return '';
+                                    })();""".trimIndent()
+                                ) { value ->
+                                    val clean = value?.trim('"')?.trim() ?: ""
+                                    if (clean.length >= 6) {
+                                        IaisClient.saveStudentLogin(ctx, clean)
+                                        onAuthChanged(IaisClient.isAdmin(ctx))
+                                    }
+                                }
                                 if (url != null && url.startsWith("https://student.petrsu.ru") && !url.contains("auth")) {
                                     IaisClient.saveWebViewCookies(ctx)
                                     showWebLogin = false
@@ -130,6 +154,7 @@ fun IaisScreen(
                 if (iaisData.connected) {
                     TextButton(onClick = {
                         IaisClient.clearSession(context)
+                        onAuthChanged(false)
                         iaisData = IaisData(connected = false, sport = null, grades = emptyList(), notifications = emptyList())
                     }) { Text("Выйти", color = Color(0xFFF07B88)) }
                 }

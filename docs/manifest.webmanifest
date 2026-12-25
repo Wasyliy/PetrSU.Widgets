@@ -1,0 +1,19 @@
+{
+  "name": "PetrSU.Widgets",
+  "short_name": "ПетрГУ",
+  "description": "Расписание ПетрГУ, заметки, дедлайны, подгруппы, отзывы о преподавателях и статистика.",
+  "start_url": "/PetrSU.Widgets/app/",
+  "scope": "/PetrSU.Widgets/",
+  "display": "standalone",
+  "background_color": "#0F1014",
+  "theme_color": "#0F1014",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/PetrSU.Widgets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

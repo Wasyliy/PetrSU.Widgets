@@ -1,0 +1,844 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1" />
+  <title>PetrSU.Widgets — Веб-приложение</title>
+  <meta name="theme-color" content="#0F1014" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ПетрГУ" />
+  <link rel="manifest" href="../manifest.webmanifest" />
+  <link rel="icon" href="../icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="../icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0f1014; --surface: #171920; --elevated: #20232d; --nav: #14161c;
+      --hero: #243760; --border: rgba(255,255,255,0.09); --accent: #8cb2ff;
+      --pill-bg: #c5d4ff; --pill-ink: #0e1a36; --fg: #f2f3f6; --muted: #939aa7;
+      --danger: #f06a78; --success: #52d18a; --warn: #ffd88a; --purple: #c09bff;
+      --c-lecture: #8cb2ff; --c-practice: #e2b95b; --c-lab: #b794f6; --c-exam: #f07b88;
+    }
+    [data-theme="glass"] {
+      --bg: #0b1324; --surface: rgba(255,255,255,0.09); --elevated: rgba(255,255,255,0.14);
+      --nav: rgba(14,22,40,0.88); --hero: rgba(78,136,232,0.34); --border: rgba(255,255,255,0.22);
+      --accent: #a5d8ff; --pill-bg: #d0ebff; --pill-ink: #0b1f3a; --fg: #f8fafc; --muted: #bbd0e8;
+    }
+    [data-theme="forest"] {
+      --bg: #0c1411; --surface: #14201b; --elevated: #1c2d26; --nav: #101a16;
+      --hero: #1b4332; --border: rgba(110,231,183,0.14); --accent: #6ee7b7;
+      --pill-bg: #a7f3d0; --pill-ink: #064e3b; --fg: #ecfdf5; --muted: #93a89e;
+    }
+    [data-theme="midnight"] {
+      --bg: #0a101f; --surface: #121b30; --elevated: #1b2844; --nav: #0e1629;
+      --hero: #1e3a70; --border: rgba(147,197,253,0.14); --accent: #7dd3fc;
+      --pill-bg: #bae6fd; --pill-ink: #082f49; --fg: #f1f5f9; --muted: #94a3b8;
+    }
+    [data-theme="espresso"] {
+      --bg: #14110f; --surface: #1e1916; --elevated: #2a231e; --nav: #181412;
+      --hero: #4a3118; --border: rgba(246,193,119,0.16); --accent: #f6c177;
+      --pill-bg: #fde6b8; --pill-ink: #2b1805; --fg: #f5efea; --muted: #a6988d;
+    }
+    [data-theme="slate"] {
+      --bg: #121417; --surface: #1b1e23; --elevated: #252930; --nav: #16181d;
+      --hero: #3b2824; --border: rgba(252,165,165,0.14); --accent: #e07a5f;
+      --pill-bg: #fad2c7; --pill-ink: #2e120b; --fg: #f4f4f5; --muted: #9ca3af;
+    }
+    [data-theme="amoled"] {
+      --bg: #000000; --surface: #101115; --elevated: #1a1c22; --nav: #08090c;
+      --hero: #1e2f54; --border: rgba(255,255,255,0.12); --accent: #8cb2ff;
+    }
+    [data-theme="light"] {
+      --bg: #f6f4ee; --surface: #ffffff; --elevated: #ece8df; --nav: #ffffff;
+      --hero: #243760; --border: rgba(24,21,20,0.10); --accent: #2850a8;
+      --pill-bg: #243760; --pill-ink: #ffffff; --fg: #16181d; --muted: #606672;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body {
+      background: var(--bg); color: var(--fg);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 15px; line-height: 1.5;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(74px + env(safe-area-inset-bottom));
+      min-height: 100dvh;
+    }
+    .shell { max-width: 540px; margin: 0 auto; padding: 14px 16px 24px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 10px; }
+    .h1 { font-family: 'Space Grotesk', Inter, sans-serif; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+    .sub { font-size: 12.5px; color: var(--muted); }
+    .icon-btn {
+      width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--fg); display: grid; place-items: center; cursor: pointer;
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 16px;
+      margin-bottom: 12px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    }
+    .hero-card {
+      background: var(--hero); border-radius: 24px; padding: 20px; color: #fff; margin-bottom: 14px;
+      border: 1px solid rgba(255,255,255,0.16); cursor: pointer;
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .pill {
+      display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 99px;
+      background: var(--pill-bg); color: var(--pill-ink); font-size: 12.5px; font-weight: 600;
+    }
+    .btn {
+      height: 44px; padding: 0 18px; border-radius: 99px; border: none;
+      background: var(--accent); color: var(--pill-ink); font-weight: 600; font-size: 14px;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+    }
+    .btn-out {
+      background: transparent; color: var(--fg); border: 1px solid var(--border);
+    }
+    .input, textarea, select {
+      width: 100%; background: var(--elevated); color: var(--fg); border: 1px solid var(--border);
+      border-radius: 14px; padding: 11px 14px; font: inherit; outline: none;
+    }
+    .input:focus, textarea:focus { border-color: var(--accent); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      padding: 6px 12px; border-radius: 99px; font-size: 12.5px; cursor: pointer;
+      background: var(--elevated); color: var(--muted); border: 1px solid transparent;
+    }
+    .chip.active { background: var(--pill-bg); color: var(--pill-ink); font-weight: 600; }
+
+    /* Week strip */
+    .days-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 14px; }
+    .day-cell {
+      padding: 8px 2px; border-radius: 14px; text-align: center; cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .day-cell.active { background: var(--pill-bg); color: var(--pill-ink); }
+    .day-cell.has-dl:not(.active) { border-color: rgba(240,106,120,0.65); }
+    .day-dots { display: flex; justify-content: center; gap: 3px; height: 6px; margin-top: 3px; }
+    .day-dot { width: 4.5px; height: 4.5px; border-radius: 99px; }
+
+    /* Timeline lesson */
+    .lesson-row { display: grid; grid-template-columns: 46px 14px 1fr; gap: 10px; margin-bottom: 10px; }
+    .l-time { font-size: 13px; font-weight: 600; padding-top: 4px; }
+    .l-end { font-size: 11px; color: var(--muted); }
+    .l-line { display: flex; flex-direction: column; align-items: center; padding-top: 7px; }
+    .l-dot { width: 10px; height: 10px; border-radius: 99px; }
+    .l-bar { width: 2px; flex: 1; margin-top: 4px; opacity: 0.28; }
+    .l-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 13px 14px; cursor: pointer;
+    }
+    .l-card.dl { border-color: rgba(240,106,120,0.75); }
+    .note-tag {
+      display: inline-block; margin-top: 6px; padding: 3px 8px; border-radius: 8px;
+      font-size: 11.5px; font-weight: 600;
+    }
+
+    /* Bottom nav */
+    .bnav {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+      background: var(--nav); border-top: 1px solid var(--border);
+      padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
+      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+    }
+    .bnav-in { max-width: 540px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .bnav button {
+      background: none; border: none; color: var(--muted); font: inherit; font-size: 11.5px;
+      display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px;
+      border-radius: 12px; cursor: pointer;
+    }
+    .bnav button.active { color: var(--accent); background: rgba(140,178,255,0.12); font-weight: 600; }
+
+    /* Drawer */
+    .drawer-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 60; display: none;
+    }
+    .drawer-bg.open { display: block; }
+    .drawer {
+      position: fixed; top: 0; bottom: 0; left: 0; width: min(300px, 84vw); z-index: 61;
+      background: var(--surface); border-right: 1px solid var(--border);
+      padding: calc(18px + env(safe-area-inset-top)) 14px 24px;
+      transform: translateX(-100%); transition: transform 200ms cubic-bezier(0.2,0,0,1);
+      overflow-y: auto;
+    }
+    .drawer.open { transform: translateX(0); }
+    .d-item {
+      width: 100%; text-align: left; background: none; border: none; color: var(--fg);
+      padding: 11px 14px; border-radius: 12px; font: inherit; font-size: 14px; cursor: pointer;
+      display: flex; align-items: center; gap: 10px; margin-bottom: 4px;
+    }
+    .d-item.active, .d-item:hover { background: var(--elevated); color: var(--accent); }
+
+    /* Modal */
+    .modal-bg {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 70;
+      display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 540px; background: var(--surface); border-top: 1px solid var(--border);
+      border-radius: 24px 24px 0 0; padding: 20px 18px calc(24px + env(safe-area-inset-bottom));
+      max-height: 86dvh; overflow-y: auto;
+    }
+
+    .theme-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .theme-dot {
+      display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer;
+      font-size: 11px; color: var(--muted);
+    }
+    .theme-circle { width: 38px; height: 38px; border-radius: 99px; border: 2px solid var(--border); display: grid; place-items: center; }
+    .theme-dot.active .theme-circle { border-color: var(--accent); }
+    .theme-dot.active { color: var(--fg); font-weight: 600; }
+
+    .ios-tip {
+      background: rgba(140,178,255,0.12); border: 1px solid rgba(140,178,255,0.28);
+      border-radius: 16px; padding: 12px 14px; font-size: 13px; margin-bottom: 12px;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .bar-bg { height: 6px; border-radius: 99px; background: var(--elevated); overflow: hidden; margin-top: 6px; }
+    .bar-fill { height: 100%; border-radius: 99px; background: var(--accent); }
+  </style>
+</head>
+<body>
+  <div id="drawerBg" class="drawer-bg" onclick="toggleDrawer(false)"></div>
+  <aside id="drawer" class="drawer" aria-label="Меню">
+    <div style="padding: 6px 10px 14px; border-bottom: 1px solid var(--border); margin-bottom: 10px;">
+      <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px">PetrSU.Widgets</div>
+      <div id="drawerSub" class="sub">Веб-версия (PWA)</div>
+    </div>
+    <button class="d-item" onclick="goTab('today')">Сегодня</button>
+    <button class="d-item" onclick="goTab('schedule')">Расписание по неделям</button>
+    <button class="d-item" onclick="goTab('reviews')">Преподаватели и отзывы</button>
+    <button class="d-item" onclick="goTab('stats')">Статистика и челленджи</button>
+    <button class="d-item" onclick="goTab('announcements')">Объявления</button>
+    <button class="d-item" onclick="goTab('settings')">Группа, подгруппы и дизайн</button>
+    <div style="border-top:1px solid var(--border);margin:10px 0"></div>
+    <a class="d-item" href="https://student.petrsu.ru/auth?authclient=keycloak" target="_blank" rel="noopener">Открыть ИАИС ПетрГУ ↗</a>
+    <a class="d-item" href="https://moodle2.petrsu.ru/my/courses.php" target="_blank" rel="noopener">Открыть Moodle 2 ↗</a>
+    <a class="d-item" href="../">На главную страницу</a>
+  </aside>
+
+  <main id="app" class="shell"></main>
+
+  <nav id="bnav" class="bnav" style="display:none">
+    <div class="bnav-in">
+      <button id="bn-today" onclick="goTab('today')">Сегодня</button>
+      <button id="bn-schedule" onclick="goTab('schedule')">Пары</button>
+      <button id="bn-reviews" onclick="goTab('reviews')">Отзывы</button>
+      <button id="bn-settings" onclick="goTab('settings')">Меню</button>
+    </div>
+  </nav>
+
+  <div id="modalBg" class="modal-bg" onclick="if(event.target===this)closeModal()">
+    <div id="modalBody" class="modal"></div>
+  </div>
+
+  <script>
+    const API_PRIMARY = 'https://petrsu.egipti.com/api/v2';
+    const API_LOCAL = '../api';
+    const GH_REPO = 'Wasyliy/PetrSU.Widgets';
+    const BELLS = [['08:00','09:35'],['09:45','11:20'],['11:30','13:05'],['13:25','15:00'],['15:10','16:45'],['16:55','18:30'],['18:40','20:15']];
+    const DAYS_SHORT = ['пн','вт','ср','чт','пт','сб','вс'];
+    const MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+    const THEMES = [
+      { id:'graphite', label:'Графит', bg:'#0f1014', ac:'#8cb2ff' },
+      { id:'glass', label:'Стекло', bg:'#0b1324', ac:'#a5d8ff' },
+      { id:'forest', label:'Карелия', bg:'#0c1411', ac:'#6ee7b7' },
+      { id:'midnight', label:'Полночь', bg:'#0a101f', ac:'#7dd3fc' },
+      { id:'espresso', label:'Янтарь', bg:'#14110f', ac:'#f6c177' },
+      { id:'slate', label:'Гранит', bg:'#121417', ac:'#e07a5f' },
+      { id:'amoled', label:'AMOLED', bg:'#000000', ac:'#8cb2ff' },
+      { id:'light', label:'Бумага', bg:'#f6f4ee', ac:'#2850a8' },
+    ];
+
+    // Фильтр матов и оскорблений (идентичен Android-версии)
+    const LEET = {'0':'о','o':'о','a':'а','@':'а','e':'е','3':'з','c':'с','p':'р','x':'х','y':'у','k':'к','m':'м','t':'т','h':'н','b':'в','6':'б','1':'и','i':'и','ё':'е','u':'у','n':'п'};
+    const BANNED_RE = [
+      /(?:^|[^а-я])(?:ху[йяеиюё]|хер(?:о|а|н|ь|$)|пизд|бля(?:д|т|х|$|\s)|еб(?:а|у|и|л|н|т|ш)|ёб|наеб|заеб|уеб|проеб|отъеб|съеб|поеб|сук[аи]|сучк|мудак|мудил|пидор|пидар|педик|гандон|гондон|шлюх|шалав|мраз|твар[ьи]|урод|дебил|даун|идиот|кретин|тупиц|долбоеб|долбаеб|чмо|лох(?:и|а|о|$)|хуес|залуп|сран|говн|дерьм|жоп)/i,
+      /\b(?:fuck|shit|bitch|asshole|cunt|whore|bastard|idiot|moron|retard)\b/i
+    ];
+    function hasProfanity(txt) {
+      if (!txt) return false;
+      const mapped = [...txt.toLowerCase()].map((c) => LEET[c] || c).join('');
+      const collapsed = mapped.replace(/([а-я])[\s._\-*]+(?=[а-я](?:[\s._\-*]|$))/g, '$1').replace(/([а-я])\1{2,}/g, '$1$1');
+      const full = mapped + ' ' + collapsed;
+      return BANNED_RE.some((re) => re.test(full));
+    }
+
+    const store = {
+      get: (k, def) => { try { const v = localStorage.getItem('pw_' + k); return v ? JSON.parse(v) : def; } catch { return def; } },
+      set: (k, v) => { try { localStorage.setItem('pw_' + k, JSON.stringify(v)); } catch {} }
+    };
+
+    const state = {
+      group: store.get('group', ''),
+      theme: store.get('theme', 'graphite'),
+      subgroups: store.get('subgroups', {}),
+      notes: store.get('notes', {}),
+      attended: store.get('attended', {}),
+      challenges: store.get('challenges', []),
+      reviews: store.get('reviews', []),
+      announcements: store.get('announcements', []),
+      groupsList: [],
+      bundle: store.get('bundle', null),
+      tab: 'today',
+      weekOffset: 0,
+      selectedDay: (new Date().getDay() + 6) % 7,
+      onboardStep: 0,
+      onboardQuery: '',
+      reviewQuery: '',
+      iosTipDismissed: store.get('iosTip', false),
+    };
+
+    function applyTheme(id) {
+      state.theme = id;
+      store.set('theme', id);
+      document.documentElement.setAttribute('data-theme', id);
+      const t = THEMES.find((x) => x.id === id);
+      if (t) document.querySelector('meta[name="theme-color"]').setAttribute('content', t.bg);
+    }
+    applyTheme(state.theme);
+
+    async function fetchJsonMirrors(endpoint, localPath) {
+      const urls = [
+        `${API_LOCAL}/${localPath}`,
+        `${API_PRIMARY}/${endpoint}`,
+        `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(API_PRIMARY + '/' + endpoint)}`
+      ];
+      for (const u of urls) {
+        try {
+          const r = await fetch(u);
+          if (r.ok) return await r.json();
+        } catch {}
+      }
+      throw new Error('Источник недоступен');
+    }
+
+    async function loadGroups() {
+      if (state.groupsList.length) return state.groupsList;
+      try {
+        const obj = await fetchJsonMirrors('groups', 'groups.json');
+        state.groupsList = Object.entries(obj).sort((a, b) => a[0].localeCompare(b[0]));
+      } catch {}
+      return state.groupsList;
+    }
+
+    async function loadSchedule(group) {
+      if (!group) return null;
+      let week = 'numerator';
+      try {
+        const w = await fetchJsonMirrors('week', 'week.json');
+        if (w && w.week) week = w.week;
+      } catch {}
+      const raw = await fetchJsonMirrors(`schedule/${encodeURIComponent(group)}`, `schedule/${encodeURIComponent(group)}.json`);
+      const normWeek = (arr) => Array.from({ length: 7 }, (_, i) => ((arr && arr[i]) || []).map((o) => {
+        const num = Math.max(1, Math.min(BELLS.length, Number(o.number) || 1));
+        return {
+          number: num,
+          title: o.title || 'Занятие',
+          lecturer: o.lecturer || '',
+          classroom: o.classroom || '',
+          type: o.type || '',
+          startTime: o.start_time || BELLS[num - 1][0],
+          endTime: o.end_time || BELLS[num - 1][1],
+          date: o.date || '',
+          group: o.group || ''
+        };
+      }).sort((a, b) => a.startTime.localeCompare(b.startTime)));
+      const b = { group, week, numerator: normWeek(raw.numerator), denominator: normWeek(raw.denominator) };
+      state.bundle = b;
+      store.set('bundle', b);
+      return b;
+    }
+
+    async function loadCommunity() {
+      try {
+        const a = await fetch(`${API_LOCAL}/announcements.json?t=${Math.floor(Date.now()/60000)}`).then((r) => r.ok ? r.json() : []);
+        if (Array.isArray(a)) { state.announcements = a; store.set('announcements', a); }
+      } catch {}
+      try {
+        const merged = new Map(state.reviews.map((r) => [r.id, r]));
+        const pub = await fetch(`${API_LOCAL}/teacher-reviews.json`).then((r) => r.ok ? r.json() : []).catch(() => []);
+        for (const r of pub) if (r && !hasProfanity(r.text)) merged.set(r.id, r);
+        const gh = await fetch(`https://api.github.com/repos/${GH_REPO}/issues?labels=teacher-review&state=open&per_page=40`).then((r) => r.ok ? r.json() : []).catch(() => []);
+        for (const o of gh) {
+          if (!o || !o.body || hasProfanity(o.body)) continue;
+          const id = 'gh_' + o.number;
+          const m = o.body.match(/Оценка:\s*([1-5])/);
+          merged.set(id, {
+            id, teacher: (o.title || '').replace(/^\[Отзыв\]\s*/i, '').trim(),
+            rating: m ? Number(m[1]) : 5,
+            text: o.body.replace(/Оценка:\s*[1-5]\s*\/?\s*5?\s*/g, '').trim(),
+            date: (o.created_at || '').slice(0, 10),
+            author: 'Студент ПетрГУ'
+          });
+        }
+        state.reviews = [...merged.values()].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        store.set('reviews', state.reviews);
+      } catch {}
+    }
+
+    function baseTitle(l) { return l.title.replace(/\s*\([^)]*(?:подгр|п\/г|группа)\s*[^)]*\)/i, '').trim(); }
+    function sgTag(l) {
+      if (l.group && l.group.trim()) return l.group.trim();
+      const m = l.title.match(/\(([^)]*(?:подгр|п\/г|группа|\d)[^)]*)\)/i);
+      return m ? m[1].trim() : '';
+    }
+    function detectSubgroups(bundle) {
+      if (!bundle) return {};
+      const map = {};
+      for (const day of [...bundle.numerator, ...bundle.denominator]) {
+        for (const l of day) {
+          const t = sgTag(l);
+          if (t) (map[baseTitle(l)] = map[baseTitle(l)] || new Set()).add(t);
+        }
+        const bySlot = {};
+        for (const l of day) {
+          const k = l.startTime + '|' + baseTitle(l);
+          (bySlot[k] = bySlot[k] || []).push(l);
+        }
+        for (const arr of Object.values(bySlot)) {
+          if (arr.length > 1) {
+            const bt = baseTitle(arr[0]);
+            map[bt] = map[bt] || new Set();
+            for (const sl of arr) {
+              const t = sgTag(sl) || [sl.lecturer, sl.classroom].filter(Boolean).join(' · ');
+              if (t) map[bt].add(t);
+            }
+          }
+        }
+      }
+      const out = {};
+      for (const [k, s] of Object.entries(map)) if (s.size > 1) out[k] = [...s].sort();
+      return out;
+    }
+    function filterSubgroups(list) {
+      return list.filter((l) => {
+        const w = state.subgroups[baseTitle(l)] || state.subgroups[l.title];
+        if (!w || w === 'all') return true;
+        const tag = sgTag(l) || [l.lecturer, l.classroom].filter(Boolean).join(' · ');
+        return !tag || tag === w || (l.group && l.group.trim() === w);
+      });
+    }
+
+    function toMin(hhmm) { const [h, m] = (hhmm || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); }
+    function fmtDate(d) { return String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear(); }
+    function weekDates(offset) {
+      const now = new Date();
+      const dayIdx = (now.getDay() + 6) % 7;
+      const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayIdx + offset * 7);
+      return Array.from({ length: 7 }, (_, i) => new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i));
+    }
+    function activeWeekFor(offset) {
+      const base = (state.bundle && state.bundle.week) || 'numerator';
+      return Math.abs(offset) % 2 === 0 ? base : (base === 'numerator' ? 'denominator' : 'numerator');
+    }
+    function kindColor(type) {
+      const t = (type || '').toLowerCase();
+      if (t.includes('практ')) return 'var(--c-practice)';
+      if (t.includes('лабор')) return 'var(--c-lab)';
+      if (t.includes('экз') || t.includes('зач')) return 'var(--c-exam)';
+      return 'var(--c-lecture)';
+    }
+    function noteKey(l, dateStr) { return `${dateStr}|${l.startTime}|${l.title}`; }
+    function esc(s) { return String(s || '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+    function toggleDrawer(open) {
+      document.getElementById('drawer').classList.toggle('open', open);
+      document.getElementById('drawerBg').classList.toggle('open', open);
+    }
+    function closeModal() { document.getElementById('modalBg').classList.remove('open'); }
+    function openModal(html) {
+      document.getElementById('modalBody').innerHTML = html;
+      document.getElementById('modalBg').classList.add('open');
+    }
+    function goTab(t) {
+      state.tab = t;
+      toggleDrawer(false);
+      render();
+    }
+
+    function openLessonModal(lessonJson, dateStr) {
+      const l = JSON.parse(decodeURIComponent(lessonJson));
+      const k = noteKey(l, dateStr);
+      const ex = state.notes[k] || { text: '', tag: 'normal' };
+      const att = !!state.attended[k];
+      openModal(`
+        <div style="font-size:18px;font-weight:600;margin-bottom:4px">${esc(l.title)}</div>
+        <div class="sub" style="margin-bottom:12px">${esc(dateStr)} · ${esc(l.startTime)}–${esc(l.endTime)} · ауд. ${esc(l.classroom || '—')}</div>
+        <button class="btn ${att ? '' : 'btn-out'}" style="margin-bottom:12px" onclick="toggleAttend('${esc(k)}','${encodeURIComponent(JSON.stringify(l))}','${esc(dateStr)}')">
+          ${att ? 'Отмечено: был на паре ✓' : 'Отметить посещение пары'}
+        </button>
+        <div class="sub" style="margin-bottom:6px">Метка</div>
+        <div class="chips" style="margin-bottom:10px" id="tagChips">
+          ${[['normal','Заметка'],['deadline','Дедлайн'],['exam','Контрольная'],['important','Важно']].map(([id,lb]) =>
+            `<span class="chip ${ex.tag===id?'active':''}" onclick="pickTag('${id}',this)">${lb}</span>`
+          ).join('')}
+        </div>
+        <textarea id="noteDraft" rows="3" placeholder="Сдать лабу, принести конспект...">${esc(ex.text)}</textarea>
+        <div style="display:flex;gap:8px;margin-top:12px">
+          ${ex.text ? `<button class="btn btn-out" style="color:var(--danger)" onclick="saveNote('${esc(k)}','')">Удалить</button>` : ''}
+          <button class="btn" onclick="saveNote('${esc(k)}', document.getElementById('noteDraft').value)">Сохранить</button>
+        </div>
+      `);
+      window.__pickedTag = ex.tag;
+    }
+    window.pickTag = (id, el) => {
+      window.__pickedTag = id;
+      document.querySelectorAll('#tagChips .chip').forEach((c) => c.classList.remove('active'));
+      el.classList.add('active');
+    };
+    window.saveNote = (k, txt) => {
+      if (!txt.trim()) delete state.notes[k];
+      else state.notes[k] = { text: txt.trim(), tag: window.__pickedTag || 'normal' };
+      store.set('notes', state.notes);
+      closeModal(); render();
+    };
+    window.toggleAttend = (k, lj, ds) => {
+      if (state.attended[k]) delete state.attended[k]; else state.attended[k] = true;
+      store.set('attended', state.attended);
+      openLessonModal(lj, ds); render();
+    };
+
+    function renderHeader(title, sub, rightHtml = '') {
+      return `
+        <div class="topbar">
+          <div style="display:flex;align-items:center;gap:10px">
+            <button class="icon-btn" aria-label="Меню" onclick="toggleDrawer(true)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
+            <div><div class="h1">${title}</div><div class="sub">${sub}</div></div>
+          </div>
+          <div>${rightHtml}</div>
+        </div>
+      `;
+    }
+
+    function renderLessonItem(l, dateStr, showLine) {
+      const k = noteKey(l, dateStr);
+      const nt = state.notes[k];
+      const att = !!state.attended[k];
+      const c = kindColor(l.type);
+      const tagColors = { deadline: 'var(--danger)', exam: 'var(--purple)', important: 'var(--success)', normal: 'var(--warn)' };
+      const tagNames = { deadline: 'ДЕДЛАЙН', exam: 'КОНТРОЛЬНАЯ', important: 'ВАЖНО', normal: 'ЗАМЕТКА' };
+      return `
+        <div class="lesson-row">
+          <div><div class="l-time">${esc(l.startTime)}</div><div class="l-end">${esc(l.endTime)}</div></div>
+          <div class="l-line">
+            <div class="l-dot" style="background:${nt && nt.tag==='deadline' ? 'var(--danger)' : c}"></div>
+            ${showLine ? `<div class="l-bar" style="background:${c}"></div>` : ''}
+          </div>
+          <div class="l-card ${nt && (nt.tag==='deadline'||nt.tag==='exam') ? 'dl' : ''}" onclick="openLessonModal('${encodeURIComponent(JSON.stringify(l))}','${esc(dateStr)}')">
+            <div class="row">
+              <div style="font-weight:600;font-size:15px">${esc(l.title)}</div>
+              ${att ? `<span style="color:var(--success);font-weight:700">✓</span>` : ''}
+            </div>
+            <div class="sub">${esc([l.type, l.lecturer].filter(Boolean).join(' · '))}</div>
+            <div style="font-size:12.5px;color:${c};font-weight:500;margin-top:3px">ауд. ${esc(l.classroom || '—')}</div>
+            ${nt ? `<span class="note-tag" style="background:rgba(255,255,255,0.08);color:${tagColors[nt.tag]}">${tagNames[nt.tag]}: ${esc(nt.text)}</span>` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOnboarding() {
+      document.getElementById('bnav').style.display = 'none';
+      const el = document.getElementById('app');
+      if (state.onboardStep === 0) {
+        const q = state.onboardQuery.trim().toLowerCase();
+        const list = (q ? state.groupsList.filter(([c, t]) => c.toLowerCase().includes(q) || t.toLowerCase().includes(q)) : state.groupsList).slice(0, 50);
+        el.innerHTML = `
+          <div style="padding-top:14px">
+            <div class="h1" style="margin-bottom:6px">Добро пожаловать в PetrSU.Widgets</div>
+            <div class="sub" style="margin-bottom:16px">Выберите вашу группу ПетрГУ — сразу загрузим расписание и подгруппы.</div>
+            <input id="obSearch" class="input" placeholder="Поиск группы (например 11101)..." value="${esc(state.onboardQuery)}" oninput="state.onboardQuery=this.value;renderOnboarding()" />
+            <div style="margin-top:12px;display:grid;gap:8px">
+              ${q.length >= 4 && !list.some(([c]) => c.toLowerCase() === q) ? `
+                <div class="card" style="background:var(--hero);color:#fff;cursor:pointer;margin:0" onclick="pickOnboardGroup('${esc(state.onboardQuery.trim())}')">
+                  <strong>Использовать группу «${esc(state.onboardQuery.trim())}»</strong>
+                </div>` : ''}
+              ${list.length ? list.map(([c, t]) => `
+                <div class="card" style="margin:0;cursor:pointer;padding:13px 16px" onclick="pickOnboardGroup('${esc(c)}')">
+                  <div class="row"><strong>${esc(c)}</strong><span class="sub">${esc(t)}</span></div>
+                </div>`).join('') : '<div class="sub" style="padding:20px;text-align:center">Загружаем список групп...</div>'}
+            </div>
+          </div>
+        `;
+        const inp = document.getElementById('obSearch');
+        if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      } else {
+        const sgs = detectSubgroups(state.bundle);
+        const keys = Object.keys(sgs);
+        el.innerHTML = `
+          <div style="padding-top:14px">
+            <div class="h1" style="margin-bottom:4px">Выбор подгрупп</div>
+            <div class="sub" style="margin-bottom:16px">Группа ${esc(state.group)}</div>
+            ${keys.length ? keys.map((subj) => `
+              <div class="card">
+                <div style="font-weight:600;margin-bottom:8px">${esc(subj)}</div>
+                <div class="chips">
+                  <span class="chip ${!state.subgroups[subj] ? 'active' : ''}" onclick="setSg('${esc(subj)}','')">Все</span>
+                  ${sgs[subj].map((sg) => `<span class="chip ${state.subgroups[subj]===sg ? 'active' : ''}" onclick="setSg('${esc(subj)}','${esc(sg)}')">${esc(sg.replace(/^\d+\s*/,''))}</span>`).join('')}
+                </div>
+              </div>
+            `).join('') : `<div class="card"><div class="sub">В текущей неделе разделения на подгруппы не найдено — при необходимости их можно настроить позже в «Меню».</div></div>`}
+            <button class="btn" style="margin-top:12px" onclick="finishOnboarding()">Начать работу</button>
+          </div>
+        `;
+      }
+    }
+
+    window.pickOnboardGroup = async (code) => {
+      state.group = code;
+      store.set('group', code);
+      state.onboardStep = 1;
+      document.getElementById('app').innerHTML = `<div style="padding:40px;text-align:center" class="sub">Загружаем расписание группы ${esc(code)}...</div>`;
+      try { await loadSchedule(code); } catch {}
+      renderOnboarding();
+    };
+    window.setSg = (subj, sg) => {
+      if (!sg) delete state.subgroups[subj]; else state.subgroups[subj] = sg;
+      store.set('subgroups', state.subgroups);
+      if (state.onboardStep === 1 && !store.get('onboardDone', false)) renderOnboarding(); else render();
+    };
+    window.finishOnboarding = () => {
+      store.set('onboardDone', true);
+      render();
+    };
+
+    function render() {
+      if (!state.group || !store.get('onboardDone', false)) {
+        loadGroups().then(() => { if (!state.group) renderOnboarding(); });
+        renderOnboarding();
+        return;
+      }
+      document.getElementById('bnav').style.display = 'block';
+      document.getElementById('drawerSub').textContent = `Группа ${state.group} · v3.3.0`;
+      ['today','schedule','reviews','settings'].forEach((t) => {
+        const b = document.getElementById('bn-' + t);
+        if (b) b.classList.toggle('active', state.tab === t);
+      });
+
+      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) && !window.navigator.standalone;
+      const iosBanner = (isIOS && !state.iosTipDismissed) ? `
+        <div class="ios-tip">
+          <span>На iPhone нажмите <strong>«Поделиться» -> «На экран Домой»</strong>, чтобы поставить иконку.</span>
+          <button style="background:none;border:none;color:var(--accent);font-weight:600;cursor:pointer" onclick="state.iosTipDismissed=true;store.set('iosTip',true);render()">✕</button>
+        </div>` : '';
+
+      const el = document.getElementById('app');
+      const now = new Date();
+      const todayStr = fmtDate(now);
+      const todayIdx = (now.getDay() + 6) % 7;
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+
+      if (state.tab === 'today') {
+        const wk = activeWeekFor(0);
+        const todayList = state.bundle ? filterSubgroups((state.bundle[wk] && state.bundle[wk][todayIdx]) || []) : [];
+        let hero = todayList.find((l) => nowMin >= toMin(l.startTime) && nowMin <= toMin(l.endTime));
+        let isNow = !!hero;
+        if (!hero) hero = todayList.find((l) => toMin(l.startTime) > nowMin);
+        const pct = hero && isNow ? Math.max(0.06, Math.min(1, (nowMin - toMin(hero.startTime)) / Math.max(1, toMin(hero.endTime) - toMin(hero.startTime)))) : 0.1;
+        const left = hero ? (isNow ? toMin(hero.endTime) - nowMin : toMin(hero.startTime) - nowMin) : 0;
+
+        el.innerHTML = iosBanner + renderHeader('Сегодня', `Группа ${state.group} · ${wk==='denominator'?'Знаменатель':'Числитель'}`,
+          `<button class="icon-btn" onclick="refreshAll()" aria-label="Обновить">↻</button>`) +
+          (hero ? `
+            <div class="hero-card" onclick="openLessonModal('${encodeURIComponent(JSON.stringify(hero))}','${todayStr}')">
+              <div class="row" style="font-size:12px;color:#d0defa;margin-bottom:6px">
+                <span>${isNow ? 'Сейчас' : 'Ближайшая пара'}</span>
+                <span>${isNow ? 'ещё ' + left + ' мин' : 'через ' + left + ' мин'}</span>
+              </div>
+              <div style="font-family:'Space Grotesk',sans-serif;font-size:20px;font-weight:600;margin-bottom:4px">${esc(hero.title)}</div>
+              <div style="font-size:13px;color:#c0d0f2;margin-bottom:12px">${esc([hero.type, hero.lecturer].filter(Boolean).join(' · '))}</div>
+              <div class="row" style="margin-bottom:12px">
+                <span style="font-family:'Space Grotesk',sans-serif;font-size:32px;font-weight:700">${esc(hero.classroom || '—')}</span>
+                <span class="pill">${esc(hero.startTime)}–${esc(hero.endTime)}</span>
+              </div>
+              <svg viewBox="0 0 300 18" width="100%" height="18"><line x1="${Math.round(pct*290)}" y1="9" x2="296" y2="9" stroke="rgba(184,203,250,0.35)" stroke-width="3.5" stroke-linecap="round"/><path d="M4 9 Q 16 2, 28 9 T 52 9 T 76 9 T 100 9 T 124 9 T 148 9 T 172 9 T 196 9 T 220 9 T 244 9 T 268 9 T 292 9" fill="none" stroke="#c5d4ff" stroke-width="3.8" stroke-linecap="round" stroke-dasharray="${Math.round(pct*320)} 400"/></svg>
+            </div>` : '') +
+          `<div class="row" style="margin:6px 0 10px"><strong>Пары на сегодня</strong><span class="sub">${todayList.length} шт.</span></div>` +
+          (todayList.length ? todayList.map((l, i) => renderLessonItem(l, todayStr, i < todayList.length - 1)).join('') :
+            `<div class="card" style="text-align:center;padding:24px"><div style="font-weight:600">Сегодня пар нет</div><div class="sub">Листайте будущие недели во вкладке «Пары»</div></div>`);
+      } else if (state.tab === 'schedule') {
+        const wk = activeWeekFor(state.weekOffset);
+        const dates = weekDates(state.weekOffset);
+        const selDate = dates[state.selectedDay];
+        const selStr = fmtDate(selDate);
+        const lessons = state.bundle ? filterSubgroups((state.bundle[wk] && state.bundle[wk][state.selectedDay]) || []) : [];
+
+        el.innerHTML = renderHeader(
+          MONTHS[selDate.getMonth()],
+          `${wk==='denominator'?'Знаменатель':'Числитель'} · гр. ${state.group}` + (state.weekOffset ? ` · ${state.weekOffset>0?'+':''}${state.weekOffset} нед.` : ''),
+          `<div style="display:flex;gap:6px">
+            ${state.weekOffset ? `<button class="icon-btn" style="width:auto;padding:0 10px;font-size:12px" onclick="state.weekOffset=0;state.selectedDay=${todayIdx};render()">Сег.</button>` : ''}
+            <button class="icon-btn" onclick="state.weekOffset--;render()">‹</button>
+            <button class="icon-btn" onclick="state.weekOffset++;render()">›</button>
+          </div>`
+        ) +
+        `<div class="days-grid">
+          ${DAYS_SHORT.map((lb, idx) => {
+            const dStr = fmtDate(dates[idx]);
+            const dList = state.bundle ? filterSubgroups((state.bundle[wk] && state.bundle[wk][idx]) || []) : [];
+            const hasDl = dList.some((l) => { const n = state.notes[noteKey(l, dStr)]; return n && (n.tag==='deadline'||n.tag==='exam'); });
+            return `<div class="day-cell ${idx===state.selectedDay?'active':''} ${hasDl?'has-dl':''}" onclick="state.selectedDay=${idx};render()">
+              <div style="font-size:11px;opacity:0.75">${lb}</div>
+              <div style="font-size:16px;font-weight:600">${dates[idx].getDate()}</div>
+              <div class="day-dots">
+                ${hasDl ? `<span class="day-dot" style="background:var(--danger)"></span>` : ''}
+                ${dList.slice(0, 3).map((l) => `<span class="day-dot" style="background:${idx===state.selectedDay?'var(--pill-ink)':kindColor(l.type)}"></span>`).join('')}
+              </div>
+            </div>`;
+          }).join('')}
+        </div>` +
+        (lessons.length ? lessons.map((l, i) => renderLessonItem(l, selStr, i < lessons.length - 1)).join('') :
+          `<div class="card" style="text-align:center;padding:24px"><div style="font-weight:600">В этот день пар нет</div></div>`);
+      } else if (state.tab === 'reviews') {
+        const teachers = state.bundle ? [...new Set([...state.bundle.numerator.flat(), ...state.bundle.denominator.flat()].map((l) => l.lecturer.trim()).filter((x) => x.length > 3))].sort() : [];
+        const q = state.reviewQuery.trim().toLowerCase();
+        const filtered = q ? state.reviews.filter((r) => r.teacher.toLowerCase().includes(q) || r.text.toLowerCase().includes(q)) : state.reviews;
+        el.innerHTML = renderHeader('Преподаватели', 'Отзывы с фильтром мата и оскорблений',
+          `<button class="icon-btn" style="width:auto;padding:0 12px;font-size:12.5px;color:var(--accent)" onclick="openAddReviewModal()">+ Отзыв</button>`) +
+          `<input class="input" style="margin-bottom:10px" placeholder="Поиск преподавателя..." value="${esc(state.reviewQuery)}" oninput="state.reviewQuery=this.value;render()" />` +
+          (teachers.length && !q ? `<div class="chips" style="margin-bottom:12px">${teachers.slice(0, 4).map((t) => `<span class="chip" onclick="openAddReviewModal('${esc(t)}')">${esc(t.split(' ')[0])}</span>`).join('')}</div>` : '') +
+          (filtered.length ? filtered.map((r) => `
+            <div class="card">
+              <div class="row" style="margin-bottom:4px"><strong>${esc(r.teacher)}</strong><span style="color:var(--warn);font-weight:700">★ ${r.rating}/5</span></div>
+              <div style="font-size:14px;color:var(--muted);margin-bottom:6px">${esc(hasProfanity(r.text) ? '[Скрыто фильтром]' : r.text)}</div>
+              <div class="sub">${esc(r.author || 'Студент ПетрГУ')} · ${esc(r.date || '')}</div>
+            </div>`).join('') :
+            `<div class="card" style="text-align:center;padding:22px"><div class="sub">Отзывов пока нет. Нажмите «+ Отзыв», чтобы добавить первый.</div></div>`);
+      } else if (state.tab === 'announcements') {
+        el.innerHTML = renderHeader('Объявления', 'Новости от разработчика', `<button class="icon-btn" onclick="loadCommunity().then(render)">↻</button>`) +
+          (state.announcements.length ? state.announcements.map((a) => `
+            <div class="card">
+              <div class="row" style="margin-bottom:6px">
+                <span class="chip active" style="font-size:11px">${a.pinned ? '📌 ' : ''}${a.level==='important'?'ВАЖНО':a.level==='update'?'ОБНОВЛЕНИЕ':'ИНФО'}</span>
+                <span class="sub">${esc(a.date)}</span>
+              </div>
+              <div style="font-weight:600;font-size:16px;margin-bottom:4px">${esc(a.title)}</div>
+              <div class="sub" style="font-size:13.5px">${esc(a.body)}</div>
+            </div>`).join('') : '<div class="card"><div class="sub">Объявлений пока нет.</div></div>');
+      } else if (state.tab === 'stats') {
+        const num = state.bundle ? state.bundle.numerator.flatMap((d) => filterSubgroups(d)) : [];
+        const den = state.bundle ? state.bundle.denominator.flatMap((d) => filterSubgroups(d)) : [];
+        const avg = (num.length + den.length) / 2;
+        const early = [...num, ...den].filter((l) => l.startTime.startsWith('08:')).length;
+        const attCount = Object.keys(state.attended).length;
+        const notesCount = Object.keys(state.notes).length;
+        el.innerHTML = renderHeader('Статистика', `Группа ${state.group} · челленджи`,
+          `<button class="icon-btn" style="width:auto;padding:0 12px;font-size:12px;color:var(--accent)" onclick="openAddChallengeModal()">+ Цель</button>`) +
+          `<div class="stat-grid">
+            <div class="card" style="margin:0"><div class="sub">Пар в неделю</div><div class="h1">${avg.toFixed(1)}</div><div class="sub">${num.length} числ. / ${den.length} знам.</div></div>
+            <div class="card" style="margin:0"><div class="sub">Часов учёбы</div><div class="h1">${Math.round(avg*1.5)} ч</div><div class="sub">в среднем за неделю</div></div>
+            <div class="card" style="margin:0"><div class="sub">К 08:00</div><div class="h1">${early}</div><div class="sub">ранних пар за 2 нед.</div></div>
+            <div class="card" style="margin:0"><div class="sub">Посещено / заметок</div><div class="h1">${attCount} / ${notesCount}</div><div class="sub">ваша активность</div></div>
+          </div>` +
+          `<div style="font-weight:600;margin:8px 0">Челленджи</div>` +
+          [...state.challenges,
+            { id:'c1', title:'Учебный марафон', sub:'Отметить 15 посещённых пар', cur:attCount, tgt:15 },
+            { id:'c2', title:'Охотник за дедлайнами', sub:'Добавить 3 заметки', cur:notesCount, tgt:3 }
+          ].map((c) => {
+            const pct = Math.min(100, Math.round((c.cur / Math.max(1, c.tgt)) * 100));
+            return `<div class="card">
+              <div class="row"><strong>${esc(c.title)}</strong><span style="color:var(--accent);font-weight:600">${c.cur}/${c.tgt}</span></div>
+              <div class="sub">${esc(c.sub)}</div>
+              <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
+            </div>`;
+          }).join('');
+      } else {
+        // Settings: Group, Subgroups, 8 Themes
+        const sgs = detectSubgroups(state.bundle);
+        const sgKeys = Object.keys(sgs);
+        el.innerHTML = renderHeader('Настройки', 'Группа, подгруппы и дизайн') +
+          `<div class="card" style="cursor:pointer" onclick="state.onboardStep=0;store.set('onboardDone',false);loadGroups().then(renderOnboarding)">
+            <div class="row"><div><div class="sub">Учебная группа</div><div class="h1">${esc(state.group)}</div></div><span class="pill">Сменить</span></div>
+          </div>` +
+          `<div class="card">
+            <div style="font-weight:600;margin-bottom:6px">Подгруппы по предметам</div>
+            ${sgKeys.length ? sgKeys.map((subj) => `
+              <div style="margin-top:8px">
+                <div style="font-size:13.5px;margin-bottom:5px">${esc(subj)}</div>
+                <div class="chips">
+                  <span class="chip ${!state.subgroups[subj]?'active':''}" onclick="setSg('${esc(subj)}','')">Все</span>
+                  ${sgs[subj].map((sg) => `<span class="chip ${state.subgroups[subj]===sg?'active':''}" onclick="setSg('${esc(subj)}','${esc(sg)}')">${esc(sg.replace(/^\d+\s*/,''))}</span>`).join('')}
+                </div>
+              </div>`).join('') : '<div class="sub">У текущей группы нет деления на подгруппы в этой неделе.</div>'}
+          </div>` +
+          `<div class="card">
+            <div style="font-weight:600;margin-bottom:12px">Дизайн приложения (8 тем)</div>
+            <div class="theme-grid">
+              ${THEMES.map((t) => `
+                <div class="theme-dot ${state.theme===t.id?'active':''}" onclick="applyTheme('${t.id}');render()">
+                  <div class="theme-circle" style="background:${t.bg}"><span style="width:14px;height:14px;border-radius:99px;background:${t.ac}"></span></div>
+                  <span>${t.label}</span>
+                </div>`).join('')}
+            </div>
+          </div>` +
+          `<div class="card">
+            <div style="font-weight:600;margin-bottom:6px">Нативное приложение Android</div>
+            <div class="sub" style="margin-bottom:10px">Виджеты на рабочий стол с «Жидким стеклом», встроенный ИАИС и автообновление.</div>
+            <a class="btn btn-out" href="https://github.com/Wasyliy/PetrSU.Widgets/releases/latest">Скачать Android APK v3.3.0</a>
+          </div>`;
+      }
+    }
+
+    window.openAddReviewModal = (presetTeacher = '') => {
+      window.__revRating = 5;
+      openModal(`
+        <div style="font-size:18px;font-weight:600;margin-bottom:4px">Новый отзыв о преподавателе</div>
+        <div class="sub" style="margin-bottom:12px">Мат и оскорбления автоматически блокируются фильтром.</div>
+        <input id="rvTeacher" class="input" style="margin-bottom:10px" placeholder="ФИО преподавателя" value="${esc(presetTeacher)}" />
+        <div class="chips" style="margin-bottom:10px" id="rvStars">
+          ${[1,2,3,4,5].map((n) => `<span class="chip ${n===5?'active':''}" onclick="window.__revRating=${n};document.querySelectorAll('#rvStars .chip').forEach(c=>c.classList.remove('active'));this.classList.add('active')">${n} ★</span>`).join('')}
+        </div>
+        <textarea id="rvText" rows="3" placeholder="Как объясняет, как принимает зачёты..."></textarea>
+        <div id="rvErr" style="color:var(--danger);font-size:12.5px;margin:8px 0"></div>
+        <button class="btn" onclick="submitReview()">Опубликовать отзыв</button>
+      `);
+    };
+    window.submitReview = () => {
+      const teacher = document.getElementById('rvTeacher').value.trim();
+      const text = document.getElementById('rvText').value.trim();
+      const err = document.getElementById('rvErr');
+      if (!teacher) { err.textContent = 'Укажите преподавателя'; return; }
+      if (text.length < 4) { err.textContent = 'Слишком короткий отзыв'; return; }
+      if (hasProfanity(text) || hasProfanity(teacher)) {
+        err.textContent = 'Комментарий отклонён: запрещены мат и оскорбления.';
+        return;
+      }
+      state.reviews.unshift({
+        id: 'loc_' + Date.now(), teacher, rating: window.__revRating || 5, text,
+        date: new Date().toISOString().slice(0, 10), author: 'Студент ПетрГУ'
+      });
+      store.set('reviews', state.reviews);
+      closeModal(); render();
+    };
+    window.openAddChallengeModal = () => {
+      openModal(`
+        <div style="font-size:18px;font-weight:600;margin-bottom:10px">Новый челлендж</div>
+        <input id="chTitle" class="input" style="margin-bottom:8px" placeholder="Название (напр. Не прогулять лекции)" />
+        <input id="chTgt" class="input" type="number" style="margin-bottom:12px" value="10" placeholder="Цель" />
+        <button class="btn" onclick="const t=document.getElementById('chTitle').value.trim();if(t){state.challenges.unshift({id:'u_'+Date.now(),title:t,sub:'Личная цель',cur:0,tgt:Number(document.getElementById('chTgt').value)||10});store.set('challenges',state.challenges);closeModal();render();}">Создать</button>
+      `);
+    };
+
+    window.refreshAll = async () => {
+      try { await loadSchedule(state.group); } catch {}
+      await loadCommunity();
+      render();
+    };
+
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
+    if (state.group) {
+      if (!store.get('onboardDone', false)) store.set('onboardDone', true);
+      refreshAll();
+    } else {
+      loadGroups().then(render);
+      loadCommunity();
+    }
+    render();
+  </script>
+</body>
+</html>
