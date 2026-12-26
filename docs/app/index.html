@@ -356,29 +356,34 @@
       return b;
     }
 
+    const NTFY_REVIEWS_TOPIC = 'petrsu_widgets_reviews_v1_8f3a92c4e1b7';
     async function loadCommunity() {
       try {
-        const a = await fetch(`${API_LOCAL}/announcements.json?t=${Math.floor(Date.now()/60000)}`).then((r) => r.ok ? r.json() : []);
+        const a = await fetch(`${API_LOCAL}/announcements.json?t=${Math.floor(Date.now()/20000)}`, { cache: 'no-store' }).then((r) => r.ok ? r.json() : []);
         if (Array.isArray(a)) { state.announcements = a; store.set('announcements', a); }
       } catch {}
       try {
-        const merged = new Map(state.reviews.map((r) => [r.id, r]));
-        const pub = await fetch(`${API_LOCAL}/teacher-reviews.json`).then((r) => r.ok ? r.json() : []).catch(() => []);
-        for (const r of pub) if (r && !hasProfanity(r.text)) merged.set(r.id, r);
-        const gh = await fetch(`https://api.github.com/repos/${GH_REPO}/issues?labels=teacher-review&state=open&per_page=40`).then((r) => r.ok ? r.json() : []).catch(() => []);
-        for (const o of gh) {
-          if (!o || !o.body || hasProfanity(o.body)) continue;
-          const id = 'gh_' + o.number;
-          const m = o.body.match(/Оценка:\s*([1-5])/);
-          merged.set(id, {
-            id, teacher: (o.title || '').replace(/^\[Отзыв\]\s*/i, '').trim(),
-            rating: m ? Number(m[1]) : 5,
-            text: o.body.replace(/Оценка:\s*[1-5]\s*\/?\s*5?\s*/g, '').trim(),
-            date: (o.created_at || '').slice(0, 10),
-            author: 'Студент ПетрГУ'
-          });
+        const delIds = new Set(await fetch(`${API_LOCAL}/deleted-reviews.json?t=${Math.floor(Date.now()/20000)}`, { cache: 'no-store' }).then((r) => r.ok ? r.json() : []).catch(() => []));
+        const pub = await fetch(`${API_LOCAL}/teacher-reviews.json?t=${Math.floor(Date.now()/20000)}`, { cache: 'no-store' }).then((r) => r.ok ? r.json() : []).catch(() => []);
+        const ntfyTxt = await fetch(`https://ntfy.sh/${NTFY_REVIEWS_TOPIC}/json?poll=1&since=all`, { cache: 'no-store' }).then((r) => r.ok ? r.text() : '').catch(() => '');
+        const live = [];
+        for (const line of ntfyTxt.split('\n')) {
+          if (!line.trim()) continue;
+          try {
+            const env = JSON.parse(line);
+            if (env.event === 'message' && env.message && env.message.startsWith('{')) live.push(JSON.parse(env.message));
+          } catch {}
         }
-        state.reviews = [...merged.values()].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        const seen = new Set();
+        const out = [];
+        for (const r of [...live.reverse(), ...pub]) {
+          if (!r || !r.teacher || !r.text || delIds.has(r.id) || hasProfanity(r.text) || hasProfanity(r.teacher)) continue;
+          const sig = `${r.teacher.trim().toLowerCase()}|${r.text.trim().toLowerCase()}`;
+          if (seen.has(sig)) continue;
+          seen.add(sig);
+          out.push(r);
+        }
+        state.reviews = out.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
         store.set('reviews', state.reviews);
       } catch {}
     }
@@ -810,7 +815,7 @@
       const matches = (window.__allTeachers || []).filter((t) => t.toLowerCase().includes(q) && t.toLowerCase() !== q).slice(0, 4);
       box.innerHTML = matches.map((m) => `<div style="padding:7px 11px;border-radius:10px;background:var(--elevated);color:var(--accent);font-size:13px;cursor:pointer" onclick="document.getElementById('rvTeacher').value='${esc(m)}';document.getElementById('rvSugs').innerHTML=''">${esc(m)}</div>`).join('');
     };
-    window.submitReview = () => {
+    window.submitReview = async () => {
       const teacher = document.getElementById('rvTeacher').value.trim();
       const text = document.getElementById('rvText').value.trim();
       const err = document.getElementById('rvErr');
@@ -820,12 +825,24 @@
         err.textContent = 'Комментарий отклонён: запрещены мат и оскорбления.';
         return;
       }
-      state.reviews.unshift({
-        id: 'loc_' + Date.now(), teacher, rating: window.__revRating || 5, text,
+      const item = {
+        id: 'rev_' + Date.now() + '_' + Math.floor(1000 + Math.random() * 9000),
+        teacher, rating: window.__revRating || 5, text,
         date: new Date().toISOString().slice(0, 10), author: 'Студент ПетрГУ'
-      });
-      store.set('reviews', state.reviews);
-      closeModal(); render();
+      };
+      try {
+        const res = await fetch(`https://ntfy.sh/${NTFY_REVIEWS_TOPIC}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain; charset=UTF-8', Title: 'PetrSU Review' },
+          body: JSON.stringify(item),
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        state.reviews.unshift(item);
+        store.set('reviews', state.reviews);
+        closeModal(); render();
+      } catch (e) {
+        err.textContent = 'Не удалось отправить отзыв в облако, проверьте интернет';
+      }
     };
     window.openAddChallengeModal = () => {
       openModal(`

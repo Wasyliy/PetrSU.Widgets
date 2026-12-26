@@ -1,6 +1,7 @@
-// Отзывы студентов о преподавателях — синхронизированы с общим облаком PetrSU.Widgets и зеркалом wasy.is-a.dev
-const API_BASE = 'https://wasy.duckdns.org:9443/petrsu-api';
-const MIRROR_URL = 'https://wasy.is-a.dev/petrsu-api/teacher-reviews.json';
+// Отзывы студентов о преподавателях — бессерверная синхронизация через wasy.is-a.dev + HTTPS-443 шину ntfy.sh
+const ARCHIVE_URL = 'https://wasy.is-a.dev/PetrSU.Widgets/api/teacher-reviews.json';
+const DELETED_URL = 'https://wasy.is-a.dev/PetrSU.Widgets/api/deleted-reviews.json';
+const NTFY_TOPIC = 'petrsu_widgets_reviews_v1_8f3a92c4e1b7';
 
 function norm(name) {
   return String(name || '').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -12,16 +13,51 @@ function avg(reviews) {
 }
 
 async function fetchAllRemoteReviews() {
-  for (const url of [`${API_BASE}/reviews`, MIRROR_URL]) {
-    try {
-      const res = await fetch(url, { cache: 'no-store' });
-      if (res.ok) {
-        const arr = await res.json();
-        if (Array.isArray(arr)) return arr;
+  const deleted = new Set();
+  try {
+    const delRes = await fetch(DELETED_URL, { cache: 'no-store' });
+    if (delRes.ok) {
+      const ids = await delRes.json();
+      if (Array.isArray(ids)) ids.forEach((x) => deleted.add(String(x)));
+    }
+  } catch (_) {}
+
+  const archive = [];
+  try {
+    const res = await fetch(ARCHIVE_URL, { cache: 'no-store' });
+    if (res.ok) {
+      const arr = await res.json();
+      if (Array.isArray(arr)) archive.push(...arr);
+    }
+  } catch (_) {}
+
+  const live = [];
+  try {
+    const nRes = await fetch(`https://ntfy.sh/${NTFY_TOPIC}/json?poll=1&since=all`, { cache: 'no-store' });
+    if (nRes.ok) {
+      const txt = await nRes.text();
+      for (const line of txt.split('\n')) {
+        if (!line.trim()) continue;
+        try {
+          const env = JSON.parse(line);
+          if (env.event === 'message' && env.message && env.message.startsWith('{')) {
+            live.push(JSON.parse(env.message));
+          }
+        } catch (_) {}
       }
-    } catch (_) {}
+    }
+  } catch (_) {}
+
+  const seen = new Set();
+  const out = [];
+  for (const r of [...live.reverse(), ...archive]) {
+    const id = String(r.id || '');
+    const sig = `${norm(r.teacher)}|${String(r.text || '').trim().toLowerCase()}`;
+    if (!r.teacher || !r.text || deleted.has(id) || seen.has(sig)) continue;
+    seen.add(sig);
+    out.push(r);
   }
-  return [];
+  return out;
 }
 
 export async function GET(req) {
@@ -75,19 +111,27 @@ export async function POST(req) {
   if (text.length < 4) {
     return Response.json({ ok: false, error: 'Отзыв слишком короткий' }, { status: 400 });
   }
+  const payload = JSON.stringify({
+    id: `rev_${Date.now()}_${Math.floor(1000 + Math.random() * 9000)}`,
+    teacher,
+    rating: Math.round(rating),
+    text,
+    date: new Date().toISOString().slice(0, 10),
+    author: 'Студент ПетрГУ (Web)',
+  });
   try {
-    const upstream = await fetch(`${API_BASE}/reviews`, {
+    const upstream = await fetch(`https://ntfy.sh/${NTFY_TOPIC}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ teacher, rating: Math.round(rating), text, author: 'Студент ПетрГУ (Web)' }),
+      headers: { 'Content-Type': 'text/plain; charset=UTF-8', Title: 'PetrSU Review' },
+      body: payload,
     });
-    const data = await upstream.json().catch(() => ({}));
     if (!upstream.ok) {
-      return Response.json({ ok: false, error: data?.error || 'Отзыв отклонён' }, { status: upstream.status });
+      return Response.json({ ok: false, error: 'Не удалось отправить отзыв' }, { status: upstream.status });
     }
-    const matching = (data?.reviews || []).filter((r) => norm(r.teacher) === norm(teacher));
+    const all = await fetchAllRemoteReviews();
+    const matching = all.filter((r) => norm(r.teacher) === norm(teacher));
     return Response.json({ ok: true, count: matching.length, rating: avg(matching) });
   } catch (_) {
-    return Response.json({ ok: false, error: 'Сервер отзывов временно недоступен' }, { status: 502 });
+    return Response.json({ ok: false, error: 'Шина отзывов временно недоступна' }, { status: 502 });
   }
 }

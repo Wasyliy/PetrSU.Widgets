@@ -1,0 +1,211 @@
+name: Sync PetrSU Schedules & Community Reviews (is-a.dev mirror)
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+    inputs:
+      force_schedules:
+        description: 'Force full 872-group schedule mirror sync'
+        required: false
+        default: 'true'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Harvest live reviews & sync PetrSU schedules
+        env:
+          FORCE_SCHEDULES: ${{ github.event.inputs.force_schedules || 'false' }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          python3 - <<'PY'
+          import concurrent.futures
+          import datetime
+          import json
+          import os
+          import re
+          import ssl
+          import urllib.parse
+          import urllib.request
+
+          API_DIR = "docs/api"
+          SCHED_DIR = os.path.join(API_DIR, "schedule")
+          os.makedirs(SCHED_DIR, exist_ok=True)
+          NTFY_TOPIC = "petrsu_widgets_reviews_v1_8f3a92c4e1b7"
+
+          LEET_MAP = {
+              '0': 'о', 'o': 'о', 'a': 'а', '@': 'а', 'e': 'е', '3': 'з',
+              'c': 'с', 'p': 'р', 'x': 'х', 'y': 'у', 'k': 'к', 'm': 'м',
+              't': 'т', 'h': 'н', 'b': 'в', '6': 'б', '1': 'и', 'i': 'и',
+              'ё': 'е', 'u': 'у', 'n': 'п',
+          }
+          BANNED_RU = re.compile(
+              r'(?:^|[^а-я])(?:ху[йяеиюё]|хер(?:о|а|н|ь|$)|пизд|бля(?:д|т|х|$|\s)|'
+              r'еб(?:а|у|и|л|н|т|ш)|ёб|наеб|заеб|уеб|проеб|отъеб|съеб|поеб|'
+              r'сук[аи]|сучк|мудак|мудил|пидор|пидар|педик|гандон|гондон|шлюх|шалав|'
+              r'мраз|твар[ьи]|урод|дебил|даун|идиот|кретин|тупиц|долбоеб|долбаеб|'
+              r'чмо|лох(?:и|а|о|$)|хуес|залуп|сран|говн|дерьм|жоп)',
+              re.IGNORECASE,
+          )
+          BANNED_EN = re.compile(
+              r'\b(?:fuck|shit|bitch|asshole|cunt|whore|bastard|idiot|moron|retard)\b',
+              re.IGNORECASE,
+          )
+
+          def has_profanity(text: str) -> bool:
+              if not text or not text.strip():
+                  return False
+              mapped = "".join(LEET_MAP.get(ch, ch) for ch in text.lower())
+              collapsed = re.sub(r'([а-я])[\s._\-*]+(?=[а-я](?:[\s._\-*]|$))', r'\1', mapped)
+              collapsed = re.sub(r'([а-я])\1{2,}', r'\1\1', collapsed)
+              s = mapped + " " + collapsed
+              return bool(BANNED_RU.search(s) or BANNED_EN.search(s))
+
+          def read_json_file(path, default):
+              if not os.path.exists(path):
+                  return default
+              try:
+                  with open(path, "r", encoding="utf-8") as f:
+                      return json.load(f)
+              except Exception:
+                  return default
+
+          # 1. Harvest student reviews from ntfy.sh buffer into docs/api/teacher-reviews.json
+          rev_path = os.path.join(API_DIR, "teacher-reviews.json")
+          del_path = os.path.join(API_DIR, "deleted-reviews.json")
+          existing_reviews = read_json_file(rev_path, [])
+          deleted_ids = set(read_json_file(del_path, []))
+
+          by_id = {}
+          seen_sigs = set()
+          for r in existing_reviews:
+              rid = str(r.get("id") or "").strip()
+              teacher = str(r.get("teacher") or "").strip()
+              text = str(r.get("text") or "").strip()
+              if not rid or rid in deleted_ids or not teacher or not text or has_profanity(text) or has_profanity(teacher):
+                  continue
+              sig = f"{teacher.lower()}|{text.lower()}"
+              if sig in seen_sigs:
+                  continue
+              seen_sigs.add(sig)
+              by_id[rid] = {
+                  "id": rid,
+                  "teacher": teacher,
+                  "rating": max(1, min(5, int(r.get("rating", 5)))),
+                  "text": text,
+                  "date": str(r.get("date") or ""),
+                  "author": str(r.get("author") or "Студент ПетрГУ"),
+              }
+
+          try:
+              req = urllib.request.Request(
+                  f"https://ntfy.sh/{NTFY_TOPIC}/json?poll=1&since=all",
+                  headers={"User-Agent": "PetrSU-GitHub-Sync/3.5.1"},
+              )
+              with urllib.request.urlopen(req, timeout=15) as resp:
+                  lines = resp.read().decode("utf-8", errors="ignore").splitlines()
+              for line in lines:
+                  line = line.strip()
+                  if not line:
+                      continue
+                  try:
+                      env = json.loads(line)
+                      if env.get("event") != "message":
+                          continue
+                      msg = json.loads(env.get("message") or "{}")
+                      rid = str(msg.get("id") or f"ntfy_{env.get('id')}").strip()
+                      teacher = re.sub(r"\s+", " ", str(msg.get("teacher") or "")).strip()
+                      text = str(msg.get("text") or "").strip()
+                      author = re.sub(r"\s+", " ", str(msg.get("author") or "Студент ПетрГУ")).strip()[:48] or "Студент ПетрГУ"
+                      rating = max(1, min(5, int(msg.get("rating", 5))))
+                      date_str = str(msg.get("date") or datetime.datetime.utcfromtimestamp(env.get("time", 0)).strftime("%Y-%m-%d"))[:10]
+                      if rid in deleted_ids or len(teacher) < 3 or len(teacher) > 120 or len(text) < 4 or len(text) > 900:
+                          continue
+                      if has_profanity(teacher) or has_profanity(text) or has_profanity(author):
+                          continue
+                      sig = f"{teacher.lower()}|{text.lower()}"
+                      if rid in by_id or sig in seen_sigs:
+                          continue
+                      seen_sigs.add(sig)
+                      by_id[rid] = {
+                          "id": rid,
+                          "teacher": teacher,
+                          "rating": rating,
+                          "text": text,
+                          "date": date_str,
+                          "author": author,
+                      }
+                  except Exception:
+                      continue
+          except Exception as e:
+              print("ntfy harvest warning:", e)
+
+          merged_reviews = sorted(by_id.values(), key=lambda x: (x.get("date", ""), x.get("id", "")), reverse=True)
+          with open(rev_path, "w", encoding="utf-8") as f:
+              json.dump(merged_reviews, f, ensure_ascii=False, indent=2)
+              f.write("\n")
+          print(f"Reviews count: {len(merged_reviews)}")
+
+          # 2. Sync all 872 group schedules every 3 hours (or on manual run)
+          now_utc = datetime.datetime.utcnow()
+          should_sync_sched = (
+              os.environ.get("EVENT_NAME") == "workflow_dispatch"
+              or os.environ.get("FORCE_SCHEDULES") == "true"
+              or (now_utc.hour % 3 == 0 and now_utc.minute < 30)
+          )
+          if should_sync_sched:
+              ctx = ssl.create_default_context()
+              def fetch(url):
+                  r = urllib.request.Request(url, headers={"User-Agent": "PetrSU-GitHub-Mirror/3.5.1"})
+                  with urllib.request.urlopen(r, timeout=12, context=ctx) as resp:
+                      return resp.read().decode("utf-8")
+
+              try:
+                  week_txt = fetch("https://petrsu.egipti.com/api/v2/week").strip()
+                  groups_txt = fetch("https://petrsu.egipti.com/api/v2/groups").strip()
+                  groups = json.loads(groups_txt)
+                  with open(os.path.join(API_DIR, "week.json"), "w", encoding="utf-8") as f:
+                      f.write(week_txt + "\n")
+                  with open(os.path.join(API_DIR, "groups.json"), "w", encoding="utf-8") as f:
+                      f.write(groups_txt + "\n")
+
+                  def sync_group(g):
+                      u = "https://petrsu.egipti.com/api/v2/schedule/" + urllib.parse.quote(g, safe="")
+                      for _ in range(2):
+                          try:
+                              t = fetch(u).strip()
+                              if t.startswith("{"):
+                                  c = json.dumps(json.loads(t), ensure_ascii=False, separators=(",", ":"))
+                                  with open(os.path.join(SCHED_DIR, f"{g}.json"), "w", encoding="utf-8") as f:
+                                      f.write(c)
+                                  return True
+                          except Exception:
+                              pass
+                      return False
+
+                  with concurrent.futures.ThreadPoolExecutor(max_workers=20) as ex:
+                      ok = sum(1 for x in ex.map(sync_group, sorted(groups.keys())) if x)
+                  print(f"Schedule mirror synced: {ok}/{len(groups)} groups")
+              except Exception as e:
+                  print("Schedule sync warning:", e)
+          PY
+
+      - name: Commit and push updates to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/api/
+          if git diff --staged --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "chore(api): auto-sync reviews and schedules mirror"
+            git pull --rebase origin main
+            git push origin main
+          fi

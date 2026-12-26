@@ -535,19 +535,24 @@ fun PetrsuApp() {
                                     customChallenges = PetrsuRepository.addCustomChallenge(context, title, sub, tgt)
                                 },
                                 onAddGlobalChallenge = { title, sub, tgt, metric ->
-                                    scope.launch {
-                                        val res = withContext(Dispatchers.IO) {
-                                            CommunityRepository.publishGlobalChallenge(context, title, sub, tgt, metric)
+                                    if (!CommunityRepository.hasAdminToken(context)) {
+                                        tab = 8
+                                        Toast.makeText(context, "Подключите GitHub в 1 нажатие в Админ-панели", Toast.LENGTH_LONG).show()
+                                    } else {
+                                        scope.launch {
+                                            val res = withContext(Dispatchers.IO) {
+                                                CommunityRepository.publishGlobalChallenge(context, title, sub, tgt, metric)
+                                            }
+                                            res.fold(
+                                                onSuccess = {
+                                                    globalChallenges = it
+                                                    Toast.makeText(context, "Челлендж опубликован для всех!", Toast.LENGTH_SHORT).show()
+                                                },
+                                                onFailure = { e ->
+                                                    Toast.makeText(context, "Ошибка публикации: ${e.message}", Toast.LENGTH_LONG).show()
+                                                },
+                                            )
                                         }
-                                        res.fold(
-                                            onSuccess = {
-                                                globalChallenges = it
-                                                Toast.makeText(context, "Челлендж опубликован для всех", Toast.LENGTH_SHORT).show()
-                                            },
-                                            onFailure = { e ->
-                                                Toast.makeText(context, "Ошибка публикации: ${e.message}", Toast.LENGTH_LONG).show()
-                                            },
-                                        )
                                     }
                                 },
                                 onStepChallenge = { id, delta, isGlobalItem ->

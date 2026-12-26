@@ -1,10 +1,13 @@
 package dev.petrsu.widgets.data
 
 import android.content.Context
+import android.util.Base64
 import org.json.JSONArray
 import org.json.JSONObject
-import java.time.LocalDateTime
+import java.net.URLEncoder
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
+import kotlin.random.Random
 
 data class AnnouncementItem(
     val id: String,
@@ -31,6 +34,13 @@ data class GlobalChallengeDef(
     val target: Int,
     val metric: String = "manual", // manual | attended | lecture | early | notes | sport
     val date: String = "",
+)
+
+data class GitHubDeviceFlowSession(
+    val deviceCode: String,
+    val userCode: String,
+    val verificationUri: String,
+    val intervalSec: Int,
 )
 
 /**
@@ -72,67 +82,152 @@ object ProfanityFilter {
     }
 }
 
+/**
+ * Полностью бесплатное облачное хранилище без собственного VPS:
+ * - Постоянная база объявлений, глобальных челленджей и архива отзывов хостится на
+ *   https://wasy.is-a.dev/PetrSU.Widgets/api/ (GitHub Pages + мгновенное чтение через GitHub Contents API).
+ * - Новые отзывы студентов мгновенно отправляются по HTTPS 443 в публичную append-only шину ntfy.sh
+ *   (видны всем пользователям за 0.1 сек) и каждые 30 минут автоматически архивируются GitHub Actions в wasy.is-a.dev.
+ * - Публикация объявлений и челленджей админом работает через 1-клик вход GitHub Device Flow прямо из приложения.
+ */
 object CommunityRepository {
     private const val PREFS = "petrsu_community_v1"
     private const val ADMIN_PREFS = "petrsu_admin_secret_v1"
     private const val GLOBAL_CH_PROGRESS_PREFS = "petrsu_global_ch_progress_v1"
 
-    private const val DEFAULT_API_BASE = "https://wasy.duckdns.org:9443/petrsu-api"
-    private const val CONFIG_IS_A_DEV = "https://wasy.is-a.dev/petrsu-api/config.json"
+    private const val REPO = "Wasyliy/PetrSU.Widgets"
+    private const val PAGES_BASE = "https://wasy.is-a.dev/PetrSU.Widgets/api"
+    private const val RAW_BASE = "https://raw.githubusercontent.com/$REPO/main/docs/api"
+    private const val NTFY_REVIEWS_TOPIC = "petrsu_widgets_reviews_v1_8f3a92c4e1b7"
+    private const val GH_DEVICE_CLIENT_ID = "178c6fc778ccc68e1d6a"
 
-    private val ANN_MIRRORS = listOf(
-        "https://wasy.is-a.dev/petrsu-api/announcements.json",
-        "https://wasy.is-a.dev/PetrSU.Widgets/api/announcements.json",
-        "https://raw.githubusercontent.com/Wasyliy/Wasyliy.github.io/main/petrsu-api/announcements.json",
-        "https://raw.githubusercontent.com/Wasyliy/PetrSU.Widgets/main/docs/api/announcements.json",
-    )
-    private val REVIEWS_MIRRORS = listOf(
-        "https://wasy.is-a.dev/petrsu-api/teacher-reviews.json",
-        "https://wasy.is-a.dev/PetrSU.Widgets/api/teacher-reviews.json",
-        "https://raw.githubusercontent.com/Wasyliy/Wasyliy.github.io/main/petrsu-api/teacher-reviews.json",
-        "https://raw.githubusercontent.com/Wasyliy/PetrSU.Widgets/main/docs/api/teacher-reviews.json",
-    )
-    private val CHALLENGES_MIRRORS = listOf(
-        "https://wasy.is-a.dev/petrsu-api/challenges.json",
-        "https://wasy.is-a.dev/PetrSU.Widgets/api/challenges.json",
-        "https://raw.githubusercontent.com/Wasyliy/Wasyliy.github.io/main/petrsu-api/challenges.json",
-        "https://raw.githubusercontent.com/Wasyliy/PetrSU.Widgets/main/docs/api/challenges.json",
-    )
+    class NeedGitHubAuthException : IllegalStateException("Подключите GitHub в 1 нажатие в Админ-панели для публикации")
 
-    private fun resolveApiBase(context: Context): String {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val lastCheck = prefs.getLong("cfg_ts", 0L)
-        val cached = prefs.getString("api_base", DEFAULT_API_BASE) ?: DEFAULT_API_BASE
-        if (System.currentTimeMillis() - lastCheck < 3_600_000L) return cached
-        val remote = runCatching {
-            val txt = DirectNetwork.getTextBypassVpn(context, CONFIG_IS_A_DEV, timeoutMs = 3500).first
-            JSONObject(txt).optString("apiBase", "").trim().removeSuffix("/")
-        }.getOrNull()
-        val chosen = if (!remote.isNullOrBlank() && remote.startsWith("https://")) remote else cached
-        prefs.edit().putString("api_base", chosen).putLong("cfg_ts", System.currentTimeMillis()).apply()
-        return chosen
-    }
-
-    private fun adminHeaders(context: Context): Map<String, String> {
-        val out = mutableMapOf<String, String>()
-        val key = getAdminToken(context).trim()
-        if (key.isNotBlank()) {
-            out["X-Admin-Key"] = key
-            out["X-Admin-Token"] = key
-        }
-        val cookie = runCatching { IaisClient.restoreCookiesIfNeeded(context) }.getOrDefault("")
-        if (cookie.isNotBlank()) {
-            out["X-Iais-Cookie"] = cookie
-        }
-        return out
-    }
-
-    // ---------- Админ-ключ (опционален, если выполнен вход в ИАИС 2621142) ----------
+    // ---------- Токен GitHub админа + вход в 1 клик (GitHub Device Flow) ----------
     fun getAdminToken(context: Context): String =
-        context.getSharedPreferences(ADMIN_PREFS, Context.MODE_PRIVATE).getString("gh_pat", "") ?: ""
+        context.getSharedPreferences(ADMIN_PREFS, Context.MODE_PRIVATE).getString("gh_pat", "")?.trim() ?: ""
+
+    fun hasAdminToken(context: Context): Boolean = getAdminToken(context).isNotBlank()
 
     fun saveAdminToken(context: Context, token: String) {
         context.getSharedPreferences(ADMIN_PREFS, Context.MODE_PRIVATE).edit().putString("gh_pat", token.trim()).apply()
+    }
+
+    fun startGitHubDeviceFlow(context: Context): Result<GitHubDeviceFlowSession> = runCatching {
+        val body = "client_id=$GH_DEVICE_CLIENT_ID&scope=public_repo"
+        val resp = DirectNetwork.requestCloud(
+            context = context,
+            method = "POST",
+            urlStr = "https://github.com/login/device/code",
+            body = body,
+            contentType = "application/x-www-form-urlencoded",
+            headers = mapOf("Accept" to "application/json"),
+            timeoutMs = 10000,
+        )
+        val j = JSONObject(resp)
+        val deviceCode = j.optString("device_code", "")
+        val userCode = j.optString("user_code", "")
+        val uri = j.optString("verification_uri", "https://github.com/login/device")
+        val interval = j.optInt("interval", 5).coerceIn(4, 15)
+        if (deviceCode.isBlank() || userCode.isBlank()) {
+            throw IllegalStateException("Не удалось получить код авторизации GitHub")
+        }
+        GitHubDeviceFlowSession(deviceCode, userCode, uri, interval)
+    }
+
+    /**
+     * Возвращает:
+     * - непустой токен при успешном подтверждении в браузере,
+     * - null если пользователь ещё не нажал Authorize (authorization_pending / slow_down),
+     * - выбрасывает исключение если код истёк или отклонён.
+     */
+    fun pollGitHubDeviceTokenOnce(context: Context, deviceCode: String): String? {
+        val body = "client_id=$GH_DEVICE_CLIENT_ID" +
+            "&device_code=${URLEncoder.encode(deviceCode, "UTF-8")}" +
+            "&grant_type=urn:ietf:params:oauth:grant-type:device_code"
+        val resp = DirectNetwork.requestCloud(
+            context = context,
+            method = "POST",
+            urlStr = "https://github.com/login/oauth/access_token",
+            body = body,
+            contentType = "application/x-www-form-urlencoded",
+            headers = mapOf("Accept" to "application/json"),
+            timeoutMs = 10000,
+        )
+        val j = JSONObject(resp)
+        val token = j.optString("access_token", "").trim()
+        if (token.isNotBlank()) {
+            saveAdminToken(context, token)
+            return token
+        }
+        when (val err = j.optString("error", "")) {
+            "", "authorization_pending", "slow_down" -> return null
+            "expired_token" -> throw IllegalStateException("Время кода истекло, нажмите «Подключить GitHub» ещё раз")
+            "access_denied" -> throw IllegalStateException("Авторизация отклонена")
+            else -> throw IllegalStateException("Ошибка GitHub OAuth: $err")
+        }
+    }
+
+    // ---------- Чтение и запись JSON-файлов в docs/api (wasy.is-a.dev + GitHub Contents API) ----------
+    private fun fetchRepoJsonArray(context: Context, fileName: String): String? {
+        val token = getAdminToken(context)
+        val apiHeaders = mutableMapOf(
+            "Accept" to "application/vnd.github.raw+json",
+            "Cache-Control" to "no-cache",
+        )
+        if (token.isNotBlank()) apiHeaders["Authorization"] = "Bearer $token"
+
+        val ts = System.currentTimeMillis() / 20_000L
+        val candidates = listOf(
+            "https://api.github.com/repos/$REPO/contents/docs/api/$fileName?ref=main" to apiHeaders,
+            "$PAGES_BASE/$fileName?t=$ts" to mapOf("Cache-Control" to "no-cache"),
+            "$RAW_BASE/$fileName?t=$ts" to emptyMap(),
+        )
+        for ((url, hdrs) in candidates) {
+            val txt = runCatching { DirectNetwork.getTextCloud(context, url, hdrs, timeoutMs = 6500).first.trim() }.getOrNull()
+            if (txt != null && txt.startsWith("[")) return txt
+        }
+        return null
+    }
+
+    private fun putRepoJsonFile(context: Context, fileName: String, jsonContent: String, commitMsg: String) {
+        if (!IaisClient.isAdmin(context)) throw SecurityException("Доступ только для администратора")
+        val token = getAdminToken(context)
+        if (token.isBlank()) throw NeedGitHubAuthException()
+
+        val apiUrl = "https://api.github.com/repos/$REPO/contents/docs/api/$fileName"
+        val authHeaders = mapOf(
+            "Authorization" to "Bearer $token",
+            "Accept" to "application/vnd.github+json",
+        )
+
+        var sha: String? = null
+        runCatching {
+            val metaTxt = DirectNetwork.getTextCloud(context, "$apiUrl?ref=main", authHeaders, timeoutMs = 8000).first
+            sha = JSONObject(metaTxt).optString("sha", "").ifBlank { null }
+        }
+
+        val b64 = Base64.encodeToString((jsonContent.trim() + "\n").toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+        val payload = JSONObject()
+            .put("message", commitMsg)
+            .put("content", b64)
+        if (sha != null) payload.put("sha", sha)
+
+        try {
+            DirectNetwork.requestCloud(
+                context = context,
+                method = "PUT",
+                urlStr = apiUrl,
+                body = payload.toString(),
+                headers = authHeaders,
+                timeoutMs = 12000,
+            )
+        } catch (e: DirectNetwork.ApiHttpException) {
+            if (e.code == 401) {
+                throw IllegalStateException("Токен GitHub устарел — нажмите «Переподключить GitHub»")
+            }
+            throw e
+        }
     }
 
     // ---------- Объявления ----------
@@ -142,50 +237,30 @@ object CommunityRepository {
     }
 
     fun fetchAnnouncements(context: Context): List<AnnouncementItem> {
-        val base = resolveApiBase(context)
-        val candidates = listOf("$base/announcements") + ANN_MIRRORS.map { "$it?t=${System.currentTimeMillis() / 30000}" }
-        for (url in candidates) {
-            val res = runCatching { DirectNetwork.getTextBypassVpn(context, url, timeoutMs = 5500).first.trim() }.getOrNull()
-            if (res != null && res.startsWith("[")) {
-                val parsed = parseAnnouncements(res)
-                saveAnnouncementsCache(context, parsed)
-                return parsed
-            }
+        val raw = fetchRepoJsonArray(context, "announcements.json")
+        if (raw != null) {
+            val parsed = parseAnnouncements(raw)
+            saveAnnouncementsCache(context, parsed)
+            return parsed
         }
         return getCachedAnnouncements(context)
     }
 
-    fun publishAnnouncement(context: Context, item: AnnouncementItem): Result<List<AnnouncementItem>> {
-        if (!IaisClient.isAdmin(context)) return Result.failure(SecurityException("Доступ только для администратора"))
-        return runCatching {
-            val base = resolveApiBase(context)
-            val payload = JSONObject()
-                .put("id", item.id)
-                .put("title", item.title)
-                .put("body", item.body)
-                .put("level", item.level)
-                .put("date", item.date)
-                .put("pinned", item.pinned)
-                .toString()
-            val resp = DirectNetwork.postJsonWithFallback(context, "$base/announcements", payload, adminHeaders(context), 9000)
-            val arr = JSONObject(resp).optJSONArray("announcements")
-            val updated = if (arr != null) parseAnnouncements(arr.toString()) else (listOf(item) + getCachedAnnouncements(context))
-            saveAnnouncementsCache(context, updated)
-            updated
-        }
+    fun publishAnnouncement(context: Context, item: AnnouncementItem): Result<List<AnnouncementItem>> = runCatching {
+        val current = fetchAnnouncements(context)
+        val updated = (listOf(item) + current.filterNot { it.id == item.id })
+            .sortedWith(compareByDescending<AnnouncementItem> { it.pinned }.thenByDescending { it.id })
+        putRepoJsonFile(context, "announcements.json", serializeAnnouncements(updated), "admin: publish announcement")
+        saveAnnouncementsCache(context, updated)
+        updated
     }
 
-    fun deleteAnnouncementRemote(context: Context, id: String): Result<List<AnnouncementItem>> {
-        if (!IaisClient.isAdmin(context)) return Result.failure(SecurityException("Доступ только для администратора"))
-        return runCatching {
-            val base = resolveApiBase(context)
-            val payload = JSONObject().put("id", id).toString()
-            val resp = DirectNetwork.postJsonWithFallback(context, "$base/announcements/delete", payload, adminHeaders(context), 9000)
-            val arr = JSONObject(resp).optJSONArray("announcements")
-            val updated = if (arr != null) parseAnnouncements(arr.toString()) else getCachedAnnouncements(context).filterNot { it.id == id }
-            saveAnnouncementsCache(context, updated)
-            updated
-        }
+    fun deleteAnnouncementRemote(context: Context, id: String): Result<List<AnnouncementItem>> = runCatching {
+        val current = fetchAnnouncements(context)
+        val updated = current.filterNot { it.id == id }
+        putRepoJsonFile(context, "announcements.json", serializeAnnouncements(updated), "admin: delete announcement")
+        saveAnnouncementsCache(context, updated)
+        updated
     }
 
     private fun saveAnnouncementsCache(context: Context, list: List<AnnouncementItem>) {
@@ -228,59 +303,107 @@ object CommunityRepository {
         }.sortedWith(compareByDescending<AnnouncementItem> { it.pinned }.thenByDescending { it.id })
     }.getOrDefault(emptyList())
 
-    // ---------- Отзывы о преподавателях (публичные для всех пользователей) ----------
+    // ---------- Отзывы о преподавателях (публичные для всех без регистрации) ----------
     fun getCachedReviews(context: Context): List<TeacherReview> {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("reviews_json", "[]") ?: "[]"
         return parseReviews(raw)
     }
 
-    private fun getPendingLocalReviews(context: Context): List<TeacherReview> {
-        val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("reviews_pending_json", "[]") ?: "[]"
-        return parseReviews(raw)
+    private fun fetchDeletedReviewIds(context: Context): Set<String> {
+        val raw = fetchRepoJsonArray(context, "deleted-reviews.json") ?: return emptySet()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { arr.optString(it, "").takeIf { s -> s.isNotBlank() } }.toSet()
+        }.getOrDefault(emptySet())
     }
 
-    private fun savePendingLocalReviews(context: Context, list: List<TeacherReview>) {
-        val arr = JSONArray()
-        for (r in list) {
-            arr.put(JSONObject().put("id", r.id).put("teacher", r.teacher).put("rating", r.rating).put("text", r.text).put("date", r.date).put("author", r.author))
+    private fun fetchLiveNtfyReviews(context: Context): List<TeacherReview> {
+        val url = "https://ntfy.sh/$NTFY_REVIEWS_TOPIC/json?poll=1&since=all"
+        val txt = runCatching { DirectNetwork.getTextCloud(context, url, timeoutMs = 6500).first }.getOrNull() ?: return emptyList()
+        val out = mutableListOf<TeacherReview>()
+        for (line in txt.lineSequence()) {
+            val trimmed = line.trim()
+            if (trimmed.isEmpty()) continue
+            runCatching {
+                val env = JSONObject(trimmed)
+                if (env.optString("event") == "message") {
+                    val msgStr = env.optString("message", "")
+                    if (msgStr.startsWith("{")) {
+                        val o = JSONObject(msgStr)
+                        val teacher = o.optString("teacher", "").trim()
+                        val text = o.optString("text", "").trim()
+                        if (teacher.length >= 3 && text.length >= 4 &&
+                            !ProfanityFilter.containsProfanity(teacher) &&
+                            !ProfanityFilter.containsProfanity(text)
+                        ) {
+                            out.add(
+                                TeacherReview(
+                                    id = o.optString("id", "ntfy_${env.optString("id")}"),
+                                    teacher = teacher,
+                                    rating = o.optInt("rating", 5).coerceIn(1, 5),
+                                    text = text,
+                                    date = o.optString("date", ""),
+                                    author = o.optString("author", "Студент ПетрГУ"),
+                                )
+                            )
+                        }
+                    }
+                }
+            }
         }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("reviews_pending_json", arr.toString()).apply()
+        return out
     }
 
     fun fetchReviews(context: Context): List<TeacherReview> {
-        val base = resolveApiBase(context)
-
-        // Если были офлайн-отзывы (или старые локальные loc_*), досылаем их на сервер
+        // Если с прошлых версий остались локальные loc_* отзывы, досылаем их в общую шину
         val oldLocals = getCachedReviews(context).filter { it.id.startsWith("loc_") }
-        val pending = (getPendingLocalReviews(context) + oldLocals).distinctBy { "${it.teacher.lowercase()}|${it.text.lowercase()}" }
-        if (pending.isNotEmpty()) {
-            val stillPending = mutableListOf<TeacherReview>()
-            for (p in pending) {
-                val ok = runCatching {
-                    val payload = JSONObject().put("teacher", p.teacher).put("rating", p.rating).put("text", p.text).put("author", p.author).toString()
-                    DirectNetwork.postJsonWithFallback(context, "$base/reviews", payload, timeoutMs = 6000)
-                    true
-                }.getOrDefault(false)
-                if (!ok) stillPending.add(p)
+        for (loc in oldLocals) {
+            runCatching {
+                val newId = "rev_${System.currentTimeMillis()}_${Random.nextInt(100, 999)}"
+                val payload = JSONObject()
+                    .put("id", newId)
+                    .put("teacher", loc.teacher)
+                    .put("rating", loc.rating)
+                    .put("text", loc.text)
+                    .put("date", loc.date)
+                    .put("author", loc.author)
+                    .toString()
+                DirectNetwork.requestCloud(
+                    context = context,
+                    method = "POST",
+                    urlStr = "https://ntfy.sh/$NTFY_REVIEWS_TOPIC",
+                    body = payload,
+                    contentType = "text/plain; charset=UTF-8",
+                    timeoutMs = 5000,
+                )
             }
-            savePendingLocalReviews(context, stillPending)
         }
 
-        val candidates = listOf("$base/reviews") + REVIEWS_MIRRORS.map { "$it?t=${System.currentTimeMillis() / 30000}" }
-        for (url in candidates) {
-            val res = runCatching { DirectNetwork.getTextBypassVpn(context, url, timeoutMs = 5500).first.trim() }.getOrNull()
-            if (res != null && res.startsWith("[")) {
-                val remote = parseReviews(res)
-                val merged = (getPendingLocalReviews(context) + remote).distinctBy { "${it.teacher.lowercase()}|${it.text.lowercase()}" }
-                saveReviews(context, merged)
-                return merged
-            }
+        val deletedIds = fetchDeletedReviewIds(context)
+        val archiveRaw = fetchRepoJsonArray(context, "teacher-reviews.json")
+        val archiveList = if (archiveRaw != null) parseReviews(archiveRaw) else emptyList()
+        val liveList = fetchLiveNtfyReviews(context)
+
+        if (archiveRaw == null && liveList.isEmpty()) {
+            return getCachedReviews(context).filterNot { it.id in deletedIds }
         }
-        return getCachedReviews(context)
+
+        val merged = linkedMapOf<String, TeacherReview>()
+        val seenContent = mutableSetOf<String>()
+        for (r in (liveList.asReversed() + archiveList)) {
+            if (r.id in deletedIds || r.id.startsWith("loc_")) continue
+            val sig = "${r.teacher.trim().lowercase()}|${r.text.trim().lowercase()}"
+            if (merged.containsKey(r.id) || !seenContent.add(sig)) continue
+            merged[r.id] = r
+        }
+
+        val sorted = merged.values.sortedWith(compareByDescending<TeacherReview> { it.date }.thenByDescending { it.id })
+        saveReviews(context, sorted)
+        return sorted
     }
 
     fun submitReview(context: Context, teacher: String, rating: Int, text: String): Result<List<TeacherReview>> {
-        val cleanTeacher = teacher.trim()
+        val cleanTeacher = teacher.trim().replace(Regex("""\s+"""), " ")
         val cleanText = text.trim()
         if (cleanTeacher.length < 3) return Result.failure(IllegalArgumentException("Выберите преподавателя"))
         if (cleanText.length < 4) return Result.failure(IllegalArgumentException("Слишком короткий комментарий"))
@@ -288,44 +411,70 @@ object CommunityRepository {
             return Result.failure(IllegalArgumentException("Комментарий отклонён: запрещены мат и оскорбления"))
         }
 
-        val base = resolveApiBase(context)
+        val now = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+        val item = TeacherReview(
+            id = "rev_${System.currentTimeMillis()}_${Random.nextInt(1000, 9999)}",
+            teacher = cleanTeacher,
+            rating = rating.coerceIn(1, 5),
+            text = cleanText,
+            date = now,
+            author = "Студент ПетрГУ",
+        )
         val payload = JSONObject()
-            .put("teacher", cleanTeacher)
-            .put("rating", rating.coerceIn(1, 5))
-            .put("text", cleanText)
-            .put("author", "Студент ПетрГУ")
+            .put("id", item.id)
+            .put("teacher", item.teacher)
+            .put("rating", item.rating)
+            .put("text", item.text)
+            .put("date", item.date)
+            .put("author", item.author)
             .toString()
 
-        return try {
-            val resp = DirectNetwork.postJsonWithFallback(context, "$base/reviews", payload, timeoutMs = 8500)
-            val arr = JSONObject(resp).optJSONArray("reviews")
-            val updated = if (arr != null) parseReviews(arr.toString()) else fetchReviews(context)
-            saveReviews(context, updated)
-            Result.success(updated)
-        } catch (e: DirectNetwork.ApiHttpException) {
-            Result.failure(IllegalArgumentException(e.message ?: "Отзыв отклонён сервером"))
-        } catch (_: Exception) {
-            // Офлайн-резерв: сохраняем в очередь и отправим автоматически при появлении сети
-            val now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
-            val item = TeacherReview("loc_${System.currentTimeMillis()}", cleanTeacher, rating.coerceIn(1, 5), cleanText, now)
-            savePendingLocalReviews(context, listOf(item) + getPendingLocalReviews(context))
-            val next = listOf(item) + getCachedReviews(context)
+        return runCatching {
+            DirectNetwork.requestCloud(
+                context = context,
+                method = "POST",
+                urlStr = "https://ntfy.sh/$NTFY_REVIEWS_TOPIC",
+                body = payload,
+                contentType = "text/plain; charset=UTF-8",
+                headers = mapOf("Title" to "PetrSU Review"),
+                timeoutMs = 9000,
+            )
+            val next = (listOf(item) + getCachedReviews(context).filterNot { it.id.startsWith("loc_") })
+                .distinctBy { "${it.teacher.lowercase()}|${it.text.lowercase()}" }
             saveReviews(context, next)
-            Result.success(next)
+            next
+        }.recoverCatching { e ->
+            throw IllegalStateException("Не удалось отправить отзыв в облако: проверьте интернет (${e.message})")
         }
     }
 
-    fun deleteReviewRemote(context: Context, id: String): Result<List<TeacherReview>> {
-        if (!IaisClient.isAdmin(context)) return Result.failure(SecurityException("Доступ только для администратора"))
-        return runCatching {
-            val base = resolveApiBase(context)
-            val payload = JSONObject().put("id", id).toString()
-            val resp = DirectNetwork.postJsonWithFallback(context, "$base/reviews/delete", payload, adminHeaders(context), 8500)
-            val arr = JSONObject(resp).optJSONArray("reviews")
-            val next = if (arr != null) parseReviews(arr.toString()) else getCachedReviews(context).filterNot { it.id == id }
-            saveReviews(context, next)
-            next
+    fun deleteReviewRemote(context: Context, id: String): Result<List<TeacherReview>> = runCatching {
+        val current = fetchReviews(context).filterNot { it.id == id }
+        val deletedIds = (fetchDeletedReviewIds(context) + id).toList()
+
+        val delArr = JSONArray()
+        deletedIds.forEach { delArr.put(it) }
+        putRepoJsonFile(context, "deleted-reviews.json", delArr.toString(2), "admin: block deleted review")
+        putRepoJsonFile(context, "teacher-reviews.json", serializeReviews(current), "admin: moderate teacher reviews")
+
+        saveReviews(context, current)
+        current
+    }
+
+    private fun serializeReviews(list: List<TeacherReview>): String {
+        val arr = JSONArray()
+        for (r in list) {
+            arr.put(
+                JSONObject()
+                    .put("id", r.id)
+                    .put("teacher", r.teacher)
+                    .put("rating", r.rating)
+                    .put("text", r.text)
+                    .put("date", r.date)
+                    .put("author", r.author)
+            )
         }
+        return arr.toString(2)
     }
 
     private fun parseReviews(raw: String): List<TeacherReview> = runCatching {
@@ -333,10 +482,13 @@ object CommunityRepository {
         (0 until arr.length()).mapNotNull { i ->
             val o = arr.optJSONObject(i) ?: return@mapNotNull null
             val text = o.optString("text", "").trim()
-            if (text.isBlank() || ProfanityFilter.containsProfanity(text)) return@mapNotNull null
+            val teacher = o.optString("teacher", "").trim()
+            if (text.isBlank() || teacher.isBlank() || ProfanityFilter.containsProfanity(text) || ProfanityFilter.containsProfanity(teacher)) {
+                return@mapNotNull null
+            }
             TeacherReview(
                 id = o.optString("id", "r_$i"),
-                teacher = o.optString("teacher", ""),
+                teacher = teacher,
                 rating = o.optInt("rating", 5).coerceIn(1, 5),
                 text = text,
                 date = o.optString("date", ""),
@@ -346,33 +498,23 @@ object CommunityRepository {
     }.getOrDefault(emptyList())
 
     private fun saveReviews(context: Context, list: List<TeacherReview>) {
-        val arr = JSONArray()
-        for (r in list) {
-            arr.put(
-                JSONObject()
-                    .put("id", r.id).put("teacher", r.teacher).put("rating", r.rating)
-                    .put("text", r.text).put("date", r.date).put("author", r.author)
-            )
-        }
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("reviews_json", arr.toString()).apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString("reviews_json", serializeReviews(list))
+            .apply()
     }
 
-    // ---------- Глобальные челленджи от админа (для всех пользователей) ----------
+    // ---------- Глобальные челленджи от админа (wasy.is-a.dev) ----------
     fun getCachedGlobalChallenges(context: Context): List<GlobalChallengeDef> {
         val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("global_challenges_json", "[]") ?: "[]"
         return parseGlobalChallenges(raw)
     }
 
     fun fetchGlobalChallenges(context: Context): List<GlobalChallengeDef> {
-        val base = resolveApiBase(context)
-        val candidates = listOf("$base/challenges") + CHALLENGES_MIRRORS.map { "$it?t=${System.currentTimeMillis() / 30000}" }
-        for (url in candidates) {
-            val res = runCatching { DirectNetwork.getTextBypassVpn(context, url, timeoutMs = 5500).first.trim() }.getOrNull()
-            if (res != null && res.startsWith("[")) {
-                val parsed = parseGlobalChallenges(res)
-                saveGlobalChallengesCache(context, parsed)
-                return parsed
-            }
+        val raw = fetchRepoJsonArray(context, "challenges.json")
+        if (raw != null) {
+            val parsed = parseGlobalChallenges(raw)
+            saveGlobalChallengesCache(context, parsed)
+            return parsed
         }
         return getCachedGlobalChallenges(context)
     }
@@ -383,35 +525,27 @@ object CommunityRepository {
         subtitle: String,
         target: Int,
         metric: String = "manual",
-    ): Result<List<GlobalChallengeDef>> {
-        if (!IaisClient.isAdmin(context)) return Result.failure(SecurityException("Доступ только для администратора"))
-        return runCatching {
-            val base = resolveApiBase(context)
-            val payload = JSONObject()
-                .put("title", title.trim())
-                .put("subtitle", subtitle.trim().ifBlank { "Общий челлендж ПетрГУ" })
-                .put("target", target.coerceIn(1, 1000))
-                .put("metric", metric)
-                .toString()
-            val resp = DirectNetwork.postJsonWithFallback(context, "$base/challenges", payload, adminHeaders(context), 8500)
-            val arr = JSONObject(resp).optJSONArray("challenges")
-            val next = if (arr != null) parseGlobalChallenges(arr.toString()) else fetchGlobalChallenges(context)
-            saveGlobalChallengesCache(context, next)
-            next
-        }
+    ): Result<List<GlobalChallengeDef>> = runCatching {
+        val current = fetchGlobalChallenges(context)
+        val item = GlobalChallengeDef(
+            id = "gch_${System.currentTimeMillis()}",
+            title = title.trim(),
+            subtitle = subtitle.trim().ifBlank { "Общий челлендж ПетрГУ" },
+            target = target.coerceIn(1, 1000),
+            metric = metric,
+            date = LocalDate.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy")),
+        )
+        val updated = listOf(item) + current
+        putRepoJsonFile(context, "challenges.json", serializeGlobalChallenges(updated), "admin: publish global challenge")
+        saveGlobalChallengesCache(context, updated)
+        updated
     }
 
-    fun deleteGlobalChallengeRemote(context: Context, id: String): Result<List<GlobalChallengeDef>> {
-        if (!IaisClient.isAdmin(context)) return Result.failure(SecurityException("Доступ только для администратора"))
-        return runCatching {
-            val base = resolveApiBase(context)
-            val payload = JSONObject().put("id", id).toString()
-            val resp = DirectNetwork.postJsonWithFallback(context, "$base/challenges/delete", payload, adminHeaders(context), 8500)
-            val arr = JSONObject(resp).optJSONArray("challenges")
-            val next = if (arr != null) parseGlobalChallenges(arr.toString()) else getCachedGlobalChallenges(context).filterNot { it.id == id }
-            saveGlobalChallengesCache(context, next)
-            next
-        }
+    fun deleteGlobalChallengeRemote(context: Context, id: String): Result<List<GlobalChallengeDef>> = runCatching {
+        val updated = fetchGlobalChallenges(context).filterNot { it.id == id }
+        putRepoJsonFile(context, "challenges.json", serializeGlobalChallenges(updated), "admin: delete global challenge")
+        saveGlobalChallengesCache(context, updated)
+        updated
     }
 
     fun getGlobalChallengeProgressMap(context: Context): Map<String, Int> {
@@ -424,6 +558,22 @@ object CommunityRepository {
         val cur = prefs.getInt(id, 0)
         prefs.edit().putInt(id, (cur + delta).coerceIn(0, maxVal)).apply()
         return getGlobalChallengeProgressMap(context)
+    }
+
+    private fun serializeGlobalChallenges(list: List<GlobalChallengeDef>): String {
+        val arr = JSONArray()
+        for (c in list) {
+            arr.put(
+                JSONObject()
+                    .put("id", c.id)
+                    .put("title", c.title)
+                    .put("subtitle", c.subtitle)
+                    .put("target", c.target)
+                    .put("metric", c.metric)
+                    .put("date", c.date)
+            )
+        }
+        return arr.toString(2)
     }
 
     private fun parseGlobalChallenges(raw: String): List<GlobalChallengeDef> = runCatching {
@@ -444,20 +594,8 @@ object CommunityRepository {
     }.getOrDefault(emptyList())
 
     private fun saveGlobalChallengesCache(context: Context, list: List<GlobalChallengeDef>) {
-        val arr = JSONArray()
-        for (c in list) {
-            arr.put(
-                JSONObject()
-                    .put("id", c.id)
-                    .put("title", c.title)
-                    .put("subtitle", c.subtitle)
-                    .put("target", c.target)
-                    .put("metric", c.metric)
-                    .put("date", c.date)
-            )
-        }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString("global_challenges_json", arr.toString())
+            .putString("global_challenges_json", serializeGlobalChallenges(list))
             .apply()
     }
 
@@ -470,26 +608,32 @@ object CommunityRepository {
             .remove("ann_json")
             .remove("reviews_json")
             .remove("global_challenges_json")
-            .remove("cfg_ts")
             .apply()
     }
 
     fun checkMirrorsHealth(context: Context): List<Pair<String, String>> {
-        val base = resolveApiBase(context)
-        val targets = listOf(
-            "ПетрГУ API (egipti)" to "https://petrsu.egipti.com/api/v2/week",
-            "Облако отзывов и челленджей" to "$base/health",
-            "Зеркало wasy.is-a.dev" to "https://wasy.is-a.dev/petrsu-api/config.json",
-            "Расписание wasy.is-a.dev" to "https://wasy.is-a.dev/PetrSU.Widgets/api/week.json",
+        val vpnStatus = if (DirectNetwork.isVpnActive(context)) "активен" else "выключен"
+        val result = mutableListOf("Статус VPN на устройстве" to vpnStatus)
+
+        val t0 = System.currentTimeMillis()
+        val petrsuOk = runCatching {
+            DirectNetwork.getTextBypassVpn(context, "https://petrsu.egipti.com/api/v2/week", timeoutMs = 4000).first.contains("{")
+        }.getOrDefault(false)
+        result.add("ПетрГУ напрямую (обход VPN)" to if (petrsuOk) "OK (${System.currentTimeMillis() - t0} мс)" else "Закрыт VPN -> зеркало")
+
+        val cloudTargets = listOf(
+            "Зеркало расписаний is-a.dev" to "$PAGES_BASE/week.json",
+            "Объявления is-a.dev" to "$PAGES_BASE/announcements.json",
+            "Шина отзывов (HTTPS 443)" to "https://ntfy.sh/$NTFY_REVIEWS_TOPIC/json?poll=1&since=1m",
         )
-        return targets.map { (name, url) ->
-            val t0 = System.currentTimeMillis()
+        for ((name, url) in cloudTargets) {
+            val st = System.currentTimeMillis()
             val ok = runCatching {
-                val txt = DirectNetwork.getTextBypassVpn(context, url, timeoutMs = 4500).first
-                txt.contains("{") || txt.contains("[")
+                DirectNetwork.getTextCloud(context, url, timeoutMs = 5000)
+                true
             }.getOrDefault(false)
-            val ms = System.currentTimeMillis() - t0
-            name to if (ok) "OK (${ms} мс)" else "Недоступно"
+            result.add(name to if (ok) "OK (${System.currentTimeMillis() - st} мс)" else "Недоступно")
         }
+        return result
     }
 }

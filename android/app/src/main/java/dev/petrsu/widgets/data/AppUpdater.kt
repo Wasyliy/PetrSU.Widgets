@@ -16,7 +16,7 @@ data class UpdateInfo(
 )
 
 object AppUpdater {
-    const val CURRENT_VERSION = "3.5.0"
+    const val CURRENT_VERSION = "3.5.1"
     private const val REPO = "Wasyliy/PetrSU.Widgets"
     private const val API_URL = "https://api.github.com/repos/$REPO/releases/latest"
     private const val PREFS = "petrsu_updater_v1"
@@ -36,11 +36,11 @@ object AppUpdater {
     }
 
     fun checkForUpdate(context: Context): UpdateInfo {
-        val (body, _) = DirectNetwork.getTextBypassVpn(
+        val (body, _) = DirectNetwork.getTextCloud(
             context = context,
             urlStr = API_URL,
             headers = mapOf("Accept" to "application/vnd.github+json"),
-            timeoutMs = 9000,
+            timeoutMs = 8000,
         )
         val json = JSONObject(body)
         val tag = json.optString("tag_name", CURRENT_VERSION).removePrefix("v").trim()

@@ -712,7 +712,7 @@ object PetrsuRepository {
             wJson.optString("week", "numerator").ifBlank { "numerator" }
         }.getOrElse { prefs.getString(KEY_WEEK, "numerator") ?: "numerator" }
 
-        val encoded = URLEncoder.encode(group, "UTF-8")
+        val encoded = URLEncoder.encode(group, "UTF-8").replace("+", "%20")
         val schedRaw = httpGetWithMirrors(context, "schedule/$encoded")
         prefs.edit()
             .putString(KEY_WEEK, week)
@@ -978,17 +978,22 @@ object PetrsuRepository {
             endpoint.startsWith("schedule/") -> "${endpoint}.json"
             else -> "$endpoint.json"
         }
-        val candidates = listOf(
-            primaryUrl,
-            "$MIRROR_GH/$mirrorPath",
-            "$MIRROR_PAGES/$mirrorPath",
-            "https://api.codetabs.com/v1/proxy?quest=${URLEncoder.encode(primaryUrl, "UTF-8")}",
-            "https://api.allorigins.win/raw?url=${URLEncoder.encode(primaryUrl, "UTF-8")}",
-        )
+        val tsBucket = System.currentTimeMillis() / 300_000L
+        val pagesUrl = "$MIRROR_PAGES/$mirrorPath?t=$tsBucket"
+        val rawUrl = "$MIRROR_GH/$mirrorPath?t=$tsBucket"
+
+        // 1) Прямой запрос к ПетрГУ в обход VPN через физический интерфейс Wi-Fi / 4G
+        val directRes = runCatching {
+            val text = DirectNetwork.getTextBypassVpn(context, primaryUrl, timeoutMs = 4500).first.trim()
+            if (text.startsWith("{") || text.startsWith("[")) text else null
+        }.getOrNull()
+        if (directRes != null) return directRes
+
+        // 2) Полное зеркало всех 872 групп на wasy.is-a.dev и GitHub Raw (работает через любой VPN по HTTPS 443)
         var lastErr: Exception? = null
-        for (url in candidates) {
+        for (url in listOf(pagesUrl, rawUrl)) {
             try {
-                val text = DirectNetwork.getTextBypassVpn(context, url, timeoutMs = 6500).first.trim()
+                val text = DirectNetwork.getTextCloud(context, url, timeoutMs = 7000).first.trim()
                 if (text.startsWith("{") || text.startsWith("[")) return text
             } catch (e: Exception) {
                 lastErr = e

@@ -3,6 +3,8 @@ package dev.petrsu.widgets.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -29,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import dev.petrsu.widgets.AppPalette
 import dev.petrsu.widgets.data.*
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
@@ -82,7 +85,7 @@ fun AnnouncementsScreen(
         if (list.isEmpty()) {
             item {
                 Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
-                    Text("Объявлений пока нет.", color = p.textMuted, modifier = Modifier.padding(20.dp))
+                    Text(if (loading) "Загружаем объявления..." else "Объявлений пока нет.", color = p.textMuted, modifier = Modifier.padding(20.dp))
                 }
             }
         } else {
@@ -169,11 +172,57 @@ fun AdminScreen(
     var chMetric by remember { mutableStateOf("manual") }
 
     var token by remember { mutableStateOf(CommunityRepository.getAdminToken(context)) }
-    var showTokenBox by remember { mutableStateOf(false) }
+    var showManualTokenBox by remember { mutableStateOf(false) }
+    var deviceSession by remember { mutableStateOf<GitHubDeviceFlowSession?>(null) }
+    var connectingGitHub by remember { mutableStateOf(false) }
+
     var publishing by remember { mutableStateOf(false) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
     var health by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var checkingHealth by remember { mutableStateOf(false) }
+
+    fun launchOneTapGitHubLogin(afterConnected: (suspend () -> Unit)? = null) {
+        if (connectingGitHub) return
+        scope.launch {
+            connectingGitHub = true
+            statusMsg = "Запрашиваем код входа GitHub..."
+            val startRes = withContext(Dispatchers.IO) { CommunityRepository.startGitHubDeviceFlow(context) }
+            val session = startRes.getOrElse { e ->
+                connectingGitHub = false
+                statusMsg = "Ошибка подключения GitHub: ${e.message}"
+                Toast.makeText(context, "Ошибка: ${e.message}", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            deviceSession = session
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            cm.setPrimaryClip(ClipData.newPlainText("GitHub Code", session.userCode))
+            Toast.makeText(context, "Код ${session.userCode} скопирован! Вставьте его в браузере", Toast.LENGTH_LONG).show()
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(session.verificationUri))) }
+
+            // Ждём подтверждения в браузере до 5 минут
+            val deadline = System.currentTimeMillis() + 300_000L
+            var receivedToken: String? = null
+            while (System.currentTimeMillis() < deadline && receivedToken == null) {
+                delay((session.intervalSec + 1) * 1000L)
+                val pollRes = withContext(Dispatchers.IO) {
+                    runCatching { CommunityRepository.pollGitHubDeviceTokenOnce(context, session.deviceCode) }
+                }
+                if (pollRes.isFailure) {
+                    statusMsg = pollRes.exceptionOrNull()?.message
+                    break
+                }
+                receivedToken = pollRes.getOrNull()
+            }
+            connectingGitHub = false
+            deviceSession = null
+            if (!receivedToken.isNullOrBlank()) {
+                token = receivedToken
+                statusMsg = "GitHub подключён! Публикация на wasy.is-a.dev работает в 1 клик."
+                Toast.makeText(context, "GitHub успешно подключён!", Toast.LENGTH_SHORT).show()
+                afterConnected?.invoke()
+            }
+        }
+    }
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) {
@@ -196,24 +245,91 @@ fun AdminScreen(
                     IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.Menu, "Меню", tint = p.textPrimary) }
                     Column {
                         Text("Админ-панель", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
-                        Text("ИАИС 2621142 · синхронизация wasy.is-a.dev", fontSize = 12.sp, color = Color(0xFF52D18A))
+                        Text(
+                            if (token.isNotBlank()) "GitHub подключён · хостинг wasy.is-a.dev" else "Требуется 1-клик вход в GitHub",
+                            fontSize = 12.sp,
+                            color = if (token.isNotBlank()) Color(0xFF52D18A) else Color(0xFFFFD88A),
+                        )
                     }
                 }
-                IconButton(onClick = { showTokenBox = !showTokenBox }) {
-                    Icon(Icons.Rounded.Key, "Ключ админа", tint = if (token.isNotBlank()) Color(0xFF52D18A) else p.textMuted)
+                IconButton(onClick = { showManualTokenBox = !showManualTokenBox }) {
+                    Icon(Icons.Rounded.Key, "Токен GitHub", tint = if (token.isNotBlank()) Color(0xFF52D18A) else p.textMuted)
+                }
+            }
+        }
+
+        // Карточка подключения GitHub в 1 нажатие (показывается пока GitHub не подключён или идёт ввод кода)
+        if (token.isBlank() || deviceSession != null) {
+            item {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = p.surface,
+                    border = BorderStroke(1.2.dp, Color(0xFF52D18A).copy(alpha = 0.6f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("Подключение GitHub (1 раз, без VPS)", fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                        val activeSess = deviceSession
+                        if (activeSess != null) {
+                            Text(
+                                "Код уже скопирован в буфер обмена. Вставьте его на открывшейся странице GitHub и нажмите Authorize:",
+                                fontSize = 12.5.sp, color = p.textMuted,
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = p.elevated,
+                                modifier = Modifier.fillMaxWidth().clickable {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    cm.setPrimaryClip(ClipData.newPlainText("GitHub Code", activeSess.userCode))
+                                    Toast.makeText(context, "Код ${activeSess.userCode} скопирован", Toast.LENGTH_SHORT).show()
+                                },
+                            ) {
+                                Text(
+                                    activeSess.userCode,
+                                    fontSize = 24.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFF52D18A),
+                                    modifier = Modifier.padding(vertical = 12.dp, horizontal = 16.dp),
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(activeSess.verificationUri))) }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(99.dp),
+                            ) { Text("Открыть github.com/login/device") }
+                        } else {
+                            Text(
+                                "Объявления, глобальные челленджи и модерация отзывов публикуются бесплатно напрямую на wasy.is-a.dev.",
+                                fontSize = 12.5.sp, color = p.textMuted,
+                            )
+                            Button(
+                                onClick = { launchOneTapGitHubLogin() },
+                                enabled = !connectingGitHub,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(99.dp),
+                            ) { Text("Подключить GitHub в 1 нажатие") }
+                        }
+                    }
                 }
             }
         }
 
         item {
-            AnimatedVisibility(visible = showTokenBox, enter = fadeIn(), exit = fadeOut()) {
+            AnimatedVisibility(visible = showManualTokenBox, enter = fadeIn(), exit = fadeOut()) {
                 Surface(shape = RoundedCornerShape(16.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Резервный ключ админа (необязательно при активной сессии ИАИС 2621142)", fontSize = 12.sp, color = p.textMuted)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Токен GitHub (сохранён только на устройстве)", fontSize = 12.sp, color = p.textMuted)
+                            TextButton(onClick = { showManualTokenBox = false; launchOneTapGitHubLogin() }) {
+                                Text("Войти через браузер", fontSize = 12.sp, color = p.accent)
+                            }
+                        }
                         OutlinedTextField(
                             value = token,
                             onValueChange = { token = it; CommunityRepository.saveAdminToken(context, it) },
-                            label = { Text("Admin Key или GitHub PAT") },
+                            label = { Text("GitHub Token (gho_ / ghp_)") },
                             visualTransformation = PasswordVisualTransformation(),
                             singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
                         )
@@ -238,7 +354,7 @@ fun AdminScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     FilterChip(selected = adminTab == 2, onClick = { adminTab = 2 }, label = { Text("Отзывы (${reviews.size})", fontSize = 12.sp) }, modifier = Modifier.weight(1f))
-                    FilterChip(selected = adminTab == 3, onClick = { adminTab = 3 }, label = { Text("Сеть и кэш", fontSize = 12.sp) }, modifier = Modifier.weight(1f))
+                    FilterChip(selected = adminTab == 3, onClick = { adminTab = 3 }, label = { Text("Сеть и VPN", fontSize = 12.sp) }, modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -265,52 +381,55 @@ fun AdminScreen(
                                 Text("Закрепить сверху", fontSize = 13.5.sp, color = p.textPrimary)
                                 Switch(checked = pinned, onCheckedChange = { pinned = it })
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = {
-                                        if (title.isBlank() || body.isBlank()) {
-                                            Toast.makeText(context, "Заполните заголовок и текст", Toast.LENGTH_SHORT).show()
-                                            return@Button
-                                        }
-                                        val now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
-                                        val item = AnnouncementItem(
-                                            id = "ann_${System.currentTimeMillis()}",
-                                            title = title.trim(),
-                                            body = body.trim(),
-                                            level = level,
-                                            date = now,
-                                            pinned = pinned,
+                            Button(
+                                onClick = {
+                                    if (title.isBlank() || body.isBlank()) {
+                                        Toast.makeText(context, "Заполните заголовок и текст", Toast.LENGTH_SHORT).show()
+                                        return@Button
+                                    }
+                                    val now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
+                                    val item = AnnouncementItem(
+                                        id = "ann_${System.currentTimeMillis()}",
+                                        title = title.trim(),
+                                        body = body.trim(),
+                                        level = level,
+                                        date = now,
+                                        pinned = pinned,
+                                    )
+                                    suspend fun doPublish() {
+                                        publishing = true
+                                        statusMsg = "Публикуем на wasy.is-a.dev..."
+                                        val res = withContext(Dispatchers.IO) { CommunityRepository.publishAnnouncement(context, item) }
+                                        publishing = false
+                                        res.fold(
+                                            onSuccess = { updated ->
+                                                list = updated
+                                                title = ""; body = ""; pinned = false
+                                                statusMsg = "Опубликовано для всех пользователей!"
+                                                Toast.makeText(context, "Объявление опубликовано для всех!", Toast.LENGTH_SHORT).show()
+                                            },
+                                            onFailure = { e ->
+                                                statusMsg = "Ошибка: ${e.message}"
+                                                Toast.makeText(context, "Ошибка: ${e.message}", Toast.LENGTH_LONG).show()
+                                            },
                                         )
-                                        scope.launch {
-                                            publishing = true
-                                            statusMsg = "Публикуем для всех пользователей..."
-                                            val res = withContext(Dispatchers.IO) { CommunityRepository.publishAnnouncement(context, item) }
-                                            publishing = false
-                                            res.fold(
-                                                onSuccess = { updated ->
-                                                    list = updated
-                                                    title = ""; body = ""; pinned = false
-                                                    statusMsg = "Опубликовано для всех (сервер + wasy.is-a.dev)"
-                                                },
-                                                onFailure = { e ->
-                                                    statusMsg = "Ошибка публикации: ${e.message}"
-                                                    if (e.message?.contains("авторизация", ignoreCase = true) == true) showTokenBox = true
-                                                },
-                                            )
-                                        }
-                                    },
-                                    enabled = !publishing,
-                                    modifier = Modifier.weight(1f), shape = RoundedCornerShape(99.dp),
-                                ) { Text(if (publishing) "Публикуем..." else "Опубликовать для всех") }
-
-                                OutlinedButton(
-                                    onClick = {
-                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                        cm.setPrimaryClip(ClipData.newPlainText("announcements.json", CommunityRepository.serializeAnnouncements(list)))
-                                        Toast.makeText(context, "JSON скопирован", Toast.LENGTH_SHORT).show()
-                                    },
-                                    shape = RoundedCornerShape(99.dp),
-                                ) { Text("JSON") }
+                                    }
+                                    if (token.isBlank()) {
+                                        launchOneTapGitHubLogin(afterConnected = { doPublish() })
+                                    } else {
+                                        scope.launch { doPublish() }
+                                    }
+                                },
+                                enabled = !publishing && !connectingGitHub,
+                                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(99.dp),
+                            ) {
+                                Text(
+                                    when {
+                                        publishing -> "Публикуем..."
+                                        token.isBlank() -> "Подключить GitHub и опубликовать"
+                                        else -> "Опубликовать для всех"
+                                    }
+                                )
                             }
                         }
                     }
@@ -326,13 +445,24 @@ fun AdminScreen(
                             IconButton(
                                 enabled = !publishing,
                                 onClick = {
+                                    if (token.isBlank()) {
+                                        launchOneTapGitHubLogin()
+                                        return@IconButton
+                                    }
                                     scope.launch {
                                         publishing = true
                                         val res = withContext(Dispatchers.IO) { CommunityRepository.deleteAnnouncementRemote(context, a.id) }
                                         publishing = false
                                         res.fold(
-                                            onSuccess = { list = it; statusMsg = "Объявление удалено у всех пользователей" },
-                                            onFailure = { statusMsg = "Ошибка удаления: ${it.message}" },
+                                            onSuccess = {
+                                                list = it
+                                                statusMsg = "Объявление удалено у всех пользователей"
+                                                Toast.makeText(context, "Удалено для всех", Toast.LENGTH_SHORT).show()
+                                            },
+                                            onFailure = {
+                                                statusMsg = "Ошибка удаления: ${it.message}"
+                                                Toast.makeText(context, "Ошибка: ${it.message}", Toast.LENGTH_LONG).show()
+                                            },
                                         )
                                     }
                                 },
@@ -370,9 +500,9 @@ fun AdminScreen(
                                         Toast.makeText(context, "Введите название челленджа", Toast.LENGTH_SHORT).show()
                                         return@Button
                                     }
-                                    scope.launch {
+                                    suspend fun doPublishChallenge() {
                                         publishing = true
-                                        statusMsg = "Публикуем челлендж для всех..."
+                                        statusMsg = "Публикуем челлендж на wasy.is-a.dev..."
                                         val res = withContext(Dispatchers.IO) {
                                             CommunityRepository.publishGlobalChallenge(
                                                 context = context,
@@ -388,18 +518,32 @@ fun AdminScreen(
                                                 globalChallenges = next
                                                 onGlobalChallengesChanged(next)
                                                 chTitle = ""; chSub = ""
-                                                statusMsg = "Челлендж опубликован для всех пользователей"
+                                                statusMsg = "Челлендж опубликован для всех!"
+                                                Toast.makeText(context, "Челлендж опубликован для всех!", Toast.LENGTH_SHORT).show()
                                             },
                                             onFailure = { e ->
                                                 statusMsg = "Ошибка: ${e.message}"
-                                                if (e.message?.contains("авторизация", ignoreCase = true) == true) showTokenBox = true
+                                                Toast.makeText(context, "Ошибка: ${e.message}", Toast.LENGTH_LONG).show()
                                             },
                                         )
                                     }
+                                    if (token.isBlank()) {
+                                        launchOneTapGitHubLogin(afterConnected = { doPublishChallenge() })
+                                    } else {
+                                        scope.launch { doPublishChallenge() }
+                                    }
                                 },
-                                enabled = !publishing,
+                                enabled = !publishing && !connectingGitHub,
                                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(99.dp),
-                            ) { Text(if (publishing) "Публикуем..." else "Опубликовать челлендж для всех") }
+                            ) {
+                                Text(
+                                    when {
+                                        publishing -> "Публикуем..."
+                                        token.isBlank() -> "Подключить GitHub и опубликовать"
+                                        else -> "Опубликовать челлендж для всех"
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -421,6 +565,10 @@ fun AdminScreen(
                                 IconButton(
                                     enabled = !publishing,
                                     onClick = {
+                                        if (token.isBlank()) {
+                                            launchOneTapGitHubLogin()
+                                            return@IconButton
+                                        }
                                         scope.launch {
                                             publishing = true
                                             val res = withContext(Dispatchers.IO) { CommunityRepository.deleteGlobalChallengeRemote(context, gch.id) }
@@ -430,8 +578,12 @@ fun AdminScreen(
                                                     globalChallenges = next
                                                     onGlobalChallengesChanged(next)
                                                     statusMsg = "Челлендж удалён у всех пользователей"
+                                                    Toast.makeText(context, "Удалено для всех", Toast.LENGTH_SHORT).show()
                                                 },
-                                                onFailure = { statusMsg = "Ошибка: ${it.message}" },
+                                                onFailure = {
+                                                    statusMsg = "Ошибка: ${it.message}"
+                                                    Toast.makeText(context, "Ошибка: ${it.message}", Toast.LENGTH_LONG).show()
+                                                },
                                             )
                                         }
                                     },
@@ -461,13 +613,24 @@ fun AdminScreen(
                                 IconButton(
                                     enabled = !publishing,
                                     onClick = {
+                                        if (token.isBlank()) {
+                                            launchOneTapGitHubLogin()
+                                            return@IconButton
+                                        }
                                         scope.launch {
                                             publishing = true
                                             val res = withContext(Dispatchers.IO) { CommunityRepository.deleteReviewRemote(context, r.id) }
                                             publishing = false
                                             res.fold(
-                                                onSuccess = { reviews = it; statusMsg = "Отзыв удалён глобально" },
-                                                onFailure = { statusMsg = "Ошибка удаления: ${it.message}" },
+                                                onSuccess = {
+                                                    reviews = it
+                                                    statusMsg = "Отзыв скрыт и удалён глобально"
+                                                    Toast.makeText(context, "Отзыв удалён для всех", Toast.LENGTH_SHORT).show()
+                                                },
+                                                onFailure = {
+                                                    statusMsg = "Ошибка удаления: ${it.message}"
+                                                    Toast.makeText(context, "Ошибка: ${it.message}", Toast.LENGTH_LONG).show()
+                                                },
                                             )
                                         }
                                     },
@@ -482,11 +645,12 @@ fun AdminScreen(
                 item {
                     Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Диагностика серверов и зеркал", fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                            Text("Диагностика VPN-обхода и зеркал is-a.dev", fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
                             health.forEach { (name, st) ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(name, fontSize = 13.sp, color = p.textPrimary)
-                                    Text(st, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (st.startsWith("OK")) Color(0xFF52D18A) else Color(0xFFF06A78))
+                                    val good = st.startsWith("OK") || st == "активен" || st == "выключен" || st.contains("зеркало")
+                                    Text(st, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (good) Color(0xFF52D18A) else Color(0xFFF06A78))
                                 }
                             }
                             Button(
@@ -499,7 +663,7 @@ fun AdminScreen(
                                 },
                                 enabled = !checkingHealth,
                                 modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(99.dp),
-                            ) { Text(if (checkingHealth) "Проверяем..." else "Проверить доступность серверов") }
+                            ) { Text(if (checkingHealth) "Проверяем..." else "Проверить связь и VPN-обход") }
 
                             OutlinedButton(
                                 onClick = {
@@ -662,11 +826,7 @@ fun TeacherReviewsScreen(
                             Text("★ ${r.rating}/5", color = Color(0xFFFFD88A), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                         Text(ProfanityFilter.sanitize(r.text), color = p.textMuted, fontSize = 13.5.sp, lineHeight = 19.sp)
-                        Text(
-                            "${r.author} · ${r.date}" + if (r.id.startsWith("loc_")) " · ожидает сети" else "",
-                            color = p.textMuted.copy(alpha = 0.7f),
-                            fontSize = 11.sp,
-                        )
+                        Text("${r.author} · ${r.date}", color = p.textMuted.copy(alpha = 0.7f), fontSize = 11.sp)
                     }
                 }
             }
@@ -689,7 +849,7 @@ fun TeacherReviewsScreen(
         ModalBottomSheet(onDismissRequest = { if (!submitting) showAddSheet = false }, containerColor = p.surface, contentColor = p.textPrimary) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Новый отзыв о преподавателе", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text("Отзыв увидят все пользователи приложения. Мат и оскорбления блокируются.", fontSize = 12.sp, color = p.textMuted)
+                Text("Отзыв сразу увидят все пользователи приложения. Мат и оскорбления блокируются.", fontSize = 12.sp, color = p.textMuted)
                 OutlinedTextField(
                     value = teacherDraft,
                     onValueChange = { teacherDraft = it; errMsg = null },
@@ -739,7 +899,7 @@ fun TeacherReviewsScreen(
                                 onSuccess = { next ->
                                     reviews = next
                                     showAddSheet = false
-                                    Toast.makeText(context, "Отзыв опубликован для всех", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, "Отзыв опубликован для всех!", Toast.LENGTH_SHORT).show()
                                 },
                                 onFailure = { e -> errMsg = e.message },
                             )

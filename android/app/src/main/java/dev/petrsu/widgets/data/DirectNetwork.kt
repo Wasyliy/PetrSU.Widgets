@@ -4,96 +4,194 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import org.json.JSONObject
 import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Сетевой клиент с автоматическим обходом VPN для сервисов ПетрГУ и облачной синхронизации.
- * Если на телефоне включён VPN, Android сохраняет физический интерфейс (Wi-Fi / 4G)
- * без флага NET_CAPABILITY_VPN — мы пробуем маршрут и при ошибке откатываемся на альтернативный.
+ * Двухрежимный сетевой клиент:
+ * 1) getTextBypassVpn — для серверов ПетрГУ (petrsu.egipti.com, student.petrsu.ru):
+ *    при включённом VPN запрашивает физический интерфейс (Wi-Fi / 4G с NET_CAPABILITY_NOT_VPN)
+ *    с коротким таймаутом, чтобы обойти зарубежный IP VPN и не зависать при строгом kill-switch.
+ * 2) getTextCloud / requestCloud — для глобальных HTTPS-443 сервисов (wasy.is-a.dev, GitHub, ntfy.sh):
+ *    идёт в первую очередь через активный маршрут (включая VPN!), а при сбое пробует физическую сеть.
  */
 object DirectNetwork {
+    class ApiHttpException(val code: Int, message: String) : IllegalStateException(message)
+
+    @Volatile
+    private var requestedDirectNetwork: Network? = null
+    private val callbackRegistered = AtomicBoolean(false)
+
+    fun isVpnActive(context: Context?): Boolean {
+        if (context == null) return false
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val activeCaps = runCatching { cm.getNetworkCapabilities(cm.activeNetwork) }.getOrNull()
+        if (activeCaps?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) return true
+        @Suppress("DEPRECATION")
+        return runCatching {
+            cm.allNetworks.any { net ->
+                cm.getNetworkCapabilities(net)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+            }
+        }.getOrDefault(false)
+    }
+
+    private fun ensureDirectNetworkCallback(context: Context) {
+        if (!callbackRegistered.compareAndSet(false, true)) return
+        val cm = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        runCatching {
+            val req = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                .build()
+            cm.requestNetwork(
+                req,
+                object : ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(network: Network) {
+                        requestedDirectNetwork = network
+                    }
+
+                    override fun onLost(network: Network) {
+                        if (requestedDirectNetwork == network) requestedDirectNetwork = null
+                    }
+                },
+            )
+        }
+    }
+
     private fun findNonVpnNetwork(context: Context?): Network? {
         if (context == null) return null
+        ensureDirectNetworkCallback(context)
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return null
+
+        val reqNet = requestedDirectNetwork
+        if (reqNet != null) {
+            val caps = runCatching { cm.getNetworkCapabilities(reqNet) }.getOrNull()
+            if (caps != null &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            ) {
+                return reqNet
+            }
+        }
+
         @Suppress("DEPRECATION")
-        val networks = cm.allNetworks
-        var cellular: Network? = null
+        val networks = runCatching { cm.allNetworks }.getOrNull() ?: return null
+        var validatedCell: Network? = null
+        var fallbackNet: Network? = null
         for (net in networks) {
             val caps = cm.getNetworkCapabilities(net) ?: continue
             val hasInternet = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             val notVpn = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            val validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
             if (hasInternet && notVpn) {
-                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return net
-                if (caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) cellular = net
+                if (validated && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return net
+                if (validated && caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) validatedCell = net
+                if (fallbackNet == null && (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR))) {
+                    fallbackNet = net
+                }
             }
         }
-        return cellular
+        return validatedCell ?: fallbackNet
     }
 
-    fun openConnection(context: Context?, urlStr: String): HttpURLConnection {
-        val url = URL(urlStr)
-        val directNet = findNonVpnNetwork(context)
-        if (directNet != null) {
-            val directConn = runCatching { directNet.openConnection(url) as HttpURLConnection }.getOrNull()
-            if (directConn != null) return directConn
-        }
-        return url.openConnection() as HttpURLConnection
-    }
-
+    /**
+     * Для серверов ПетрГУ: при активном VPN пробует физический интерфейс в обход VPN с быстрым таймаутом.
+     */
     fun getTextBypassVpn(
         context: Context?,
         urlStr: String,
         headers: Map<String, String> = emptyMap(),
-        timeoutMs: Int = 10000,
+        timeoutMs: Int = 8000,
     ): Pair<String, List<String>> {
-        val directNet = findNonVpnNetwork(context)
-        if (directNet != null) {
-            val res = runCatching { executeGet(directNet.openConnection(URL(urlStr)) as HttpURLConnection, headers, timeoutMs) }.getOrNull()
-            if (res != null) return res
+        val url = URL(urlStr)
+        val vpnOn = isVpnActive(context)
+        if (vpnOn) {
+            val directNet = findNonVpnNetwork(context)
+            if (directNet != null) {
+                val fastConnect = minOf(timeoutMs, 2400)
+                val fastRead = minOf(timeoutMs, 4500)
+                val res = runCatching {
+                    executeGet(directNet.openConnection(url) as HttpURLConnection, headers, fastConnect, fastRead)
+                }.getOrNull()
+                if (res != null) return res
+            }
+            val vpnConnect = minOf(timeoutMs, 3000)
+            return executeGet(url.openConnection() as HttpURLConnection, headers, vpnConnect, minOf(timeoutMs, 4500))
         }
-        return executeGet(URL(urlStr).openConnection() as HttpURLConnection, headers, timeoutMs)
+        return executeGet(url.openConnection() as HttpURLConnection, headers, timeoutMs, timeoutMs)
     }
 
-    fun postJsonWithFallback(
+    /**
+     * Для облачных зеркал (wasy.is-a.dev, GitHub API/Raw, ntfy.sh):
+     * сначала идёт через активную сеть (включая VPN!), а при сетевой ошибке пробует физический интерфейс.
+     */
+    fun getTextCloud(
         context: Context?,
         urlStr: String,
-        jsonBody: String,
+        headers: Map<String, String> = emptyMap(),
+        timeoutMs: Int = 8000,
+    ): Pair<String, List<String>> {
+        val url = URL(urlStr)
+        val first = runCatching {
+            executeGet(url.openConnection() as HttpURLConnection, headers, timeoutMs, timeoutMs)
+        }
+        if (first.isSuccess) return first.getOrThrow()
+        val ex = first.exceptionOrNull()
+        if (ex is ApiHttpException) throw ex
+
+        val directNet = findNonVpnNetwork(context)
+        if (directNet != null) {
+            return executeGet(directNet.openConnection(url) as HttpURLConnection, headers, minOf(timeoutMs, 3500), timeoutMs)
+        }
+        throw ex ?: IllegalStateException("Нет соединения с облаком")
+    }
+
+    /**
+     * Отправка POST / PUT запросов в облачные сервисы (ntfy.sh, GitHub Device OAuth, GitHub Contents API)
+     * по стандартному HTTPS порту 443.
+     */
+    fun requestCloud(
+        context: Context?,
+        method: String,
+        urlStr: String,
+        body: String? = null,
+        contentType: String = "application/json; charset=UTF-8",
         headers: Map<String, String> = emptyMap(),
         timeoutMs: Int = 10000,
     ): String {
         val url = URL(urlStr)
-        val firstAttempt = runCatching {
-            executePostJson(url.openConnection() as HttpURLConnection, jsonBody, headers, timeoutMs)
+        val first = runCatching {
+            executeWrite(url.openConnection() as HttpURLConnection, method, body, contentType, headers, timeoutMs)
         }
-        if (firstAttempt.isSuccess) return firstAttempt.getOrThrow()
-        val firstEx = firstAttempt.exceptionOrNull()
-        // Если сервер ответил осмысленной HTTP-ошибкой (400/403/429), не дублируем запрос
-        if (firstEx is ApiHttpException) throw firstEx
+        if (first.isSuccess) return first.getOrThrow()
+        val ex = first.exceptionOrNull()
+        if (ex is ApiHttpException) throw ex
 
         val directNet = findNonVpnNetwork(context)
         if (directNet != null) {
-            return executePostJson(directNet.openConnection(url) as HttpURLConnection, jsonBody, headers, timeoutMs)
+            return executeWrite(directNet.openConnection(url) as HttpURLConnection, method, body, contentType, headers, timeoutMs)
         }
-        throw firstEx ?: IllegalStateException("Сервер недоступен")
+        throw ex ?: IllegalStateException("Сервер временно недоступен")
     }
-
-    class ApiHttpException(val code: Int, message: String) : IllegalStateException(message)
 
     private fun executeGet(
         conn: HttpURLConnection,
         headers: Map<String, String>,
-        timeoutMs: Int,
+        connectTimeoutMs: Int,
+        readTimeoutMs: Int,
     ): Pair<String, List<String>> {
         conn.apply {
             requestMethod = "GET"
-            connectTimeout = timeoutMs
-            readTimeout = timeoutMs
+            connectTimeout = connectTimeoutMs
+            readTimeout = readTimeoutMs
             instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) PetrSUWidgets/3.5")
-            for ((k, v) in headers) setRequestProperty(k, v)
+            useCaches = false
+            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) PetrSUWidgets/3.5.1")
+            for ((k, v) in headers) if (v.isNotBlank()) setRequestProperty(k, v)
         }
         try {
             val code = conn.responseCode
@@ -106,31 +204,39 @@ object DirectNetwork {
         }
     }
 
-    private fun executePostJson(
+    private fun executeWrite(
         conn: HttpURLConnection,
-        jsonBody: String,
+        method: String,
+        body: String?,
+        contentType: String,
         headers: Map<String, String>,
         timeoutMs: Int,
     ): String {
         conn.apply {
-            requestMethod = "POST"
-            doOutput = true
+            requestMethod = method
             connectTimeout = timeoutMs
             readTimeout = timeoutMs
-            setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-            setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) PetrSUWidgets/3.5")
+            useCaches = false
+            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) PetrSUWidgets/3.5.1")
             for ((k, v) in headers) if (v.isNotBlank()) setRequestProperty(k, v)
+            if (body != null) {
+                doOutput = true
+                setRequestProperty("Content-Type", contentType)
+            }
         }
         try {
-            OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(jsonBody) }
+            if (body != null) {
+                OutputStreamWriter(conn.outputStream, Charsets.UTF_8).use { it.write(body) }
+            }
             val code = conn.responseCode
             if (code in 200..299) {
                 return conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             }
             val errRaw = conn.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-            val cleanErr = runCatching { JSONObject(errRaw).optString("error", "") }.getOrDefault("")
-                .ifBlank { "Ошибка сервера ($code)" }
+            val cleanErr = runCatching {
+                val j = JSONObject(errRaw)
+                j.optString("error", "").ifBlank { j.optString("message", "") }
+            }.getOrDefault("").ifBlank { "HTTP $code" }
             throw ApiHttpException(code, cleanErr)
         } finally {
             conn.disconnect()
