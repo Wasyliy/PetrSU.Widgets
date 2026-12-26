@@ -15,11 +15,27 @@ import dev.petrsu.widgets.data.*
 
 object WidgetUpdater {
     const val ACTION_REFRESH = "dev.petrsu.widgets.ACTION_REFRESH"
+    const val ACTION_APPLY_STYLE = "dev.petrsu.widgets.ACTION_APPLY_STYLE"
+
+    fun activeWidgetsCount(context: Context): Int {
+        val mgr = AppWidgetManager.getInstance(context)
+        val n1 = mgr.getAppWidgetIds(ComponentName(context, NextLessonWidgetProvider::class.java)).size
+        val n2 = mgr.getAppWidgetIds(ComponentName(context, DayScheduleWidgetProvider::class.java)).size
+        return n1 + n2
+    }
 
     fun updateAllFromCache(context: Context) {
         val group = PetrsuRepository.getSelectedGroup(context)
         val bundle = if (group.isNotBlank()) PetrsuRepository.getCachedBundle(context, group) else null
         renderAll(context, group, bundle)
+    }
+
+    fun forcePushStyleToLauncher(context: Context) {
+        updateAllFromCache(context)
+        for (cls in listOf(NextLessonWidgetProvider::class.java, DayScheduleWidgetProvider::class.java)) {
+            val intent = Intent(context, cls).apply { action = ACTION_APPLY_STYLE }
+            context.sendBroadcast(intent)
+        }
     }
 
     fun refreshAllFromNetwork(context: Context) {
@@ -31,6 +47,23 @@ object WidgetUpdater {
         renderAll(context, group, bundle)
     }
 
+    private fun resolveWidgetDimensionsPx(
+        context: Context,
+        mgr: AppWidgetManager,
+        widgetId: Int,
+        defaultW: Int,
+        defaultH: Int,
+    ): Pair<Int, Int> {
+        val density = context.resources.displayMetrics.density.coerceIn(1.5f, 4f)
+        val opts = runCatching { mgr.getAppWidgetOptions(widgetId) }.getOrNull() ?: return defaultW to defaultH
+        val wDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+        val hDp = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+        if (wDp <= 40 || hDp <= 40) return defaultW to defaultH
+        val wPx = (wDp * density).toInt().coerceIn(320, 960)
+        val hPx = (hDp * density).toInt().coerceIn(180, 960)
+        return wPx to hPx
+    }
+
     private fun renderAll(context: Context, group: String, bundle: ScheduleBundle?) {
         val mgr = AppWidgetManager.getInstance(context)
         val cfg = PetrsuRepository.getWidgetConfig(context)
@@ -38,75 +71,111 @@ object WidgetUpdater {
 
         val nextIds = mgr.getAppWidgetIds(ComponentName(context, NextLessonWidgetProvider::class.java))
         for (id in nextIds) {
-            mgr.updateAppWidget(id, buildNextLessonViews(context, group, bundle, cfg, subgroups))
+            val (w, h) = resolveWidgetDimensionsPx(context, mgr, id, 560, 310)
+            mgr.updateAppWidget(id, buildNextLessonViews(context, group, bundle, cfg, subgroups, w, h))
         }
 
         val dayIds = mgr.getAppWidgetIds(ComponentName(context, DayScheduleWidgetProvider::class.java))
         for (id in dayIds) {
-            mgr.updateAppWidget(id, buildDayScheduleViews(context, group, bundle, cfg, subgroups))
+            val (w, h) = resolveWidgetDimensionsPx(context, mgr, id, 560, 430)
+            mgr.updateAppWidget(id, buildDayScheduleViews(context, group, bundle, cfg, subgroups, w, h))
         }
     }
 
-    /**
-     * Генерирует фон виджета: сплошной, прозрачный, градиентный или «Жидкое стекло» (Liquid Glass)
-     * с полупрозрачным стеклом, верхним световым бликом и тонкой кромкой.
-     */
-    private fun renderWidgetBackgroundBitmap(cfg: WidgetConfig, widthPx: Int = 520, heightPx: Int = 300): Bitmap {
+    fun pillInkColorFor(accentColorInt: Int): Int {
+        val r = Color.red(accentColorInt)
+        val g = Color.green(accentColorInt)
+        val b = Color.blue(accentColorInt)
+        val lum = 0.299 * r + 0.587 * g + 0.114 * b
+        return if (lum > 145.0) Color.rgb(14, 26, 54) else Color.WHITE
+    }
+
+    fun renderPillBitmap(accentColorInt: Int, widthPx: Int = 256, heightPx: Int = 74): Bitmap {
         val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
-        val r = (cfg.cornerRadius * 2.2f).coerceIn(12f, 72f)
-        val rect = RectF(2f, 2f, widthPx - 2f, heightPx - 2f)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = Color.argb(255, Color.red(accentColorInt), Color.green(accentColorInt), Color.blue(accentColorInt))
+        }
+        val radius = heightPx / 2f
+        canvas.drawRoundRect(RectF(0f, 0f, widthPx.toFloat(), heightPx.toFloat()), radius, radius, paint)
+        return bmp
+    }
+
+    /**
+     * Единый генератор фона виджета для рабочего стола Android и Live-превью в Конструкторе (100% WYSIWYG).
+     * Точно соблюдает заданную пользователем непрозрачность (bgAlpha 0..100%) без скрытого зажатия ползунка.
+     */
+    fun renderWidgetBackgroundBitmap(
+        cfg: WidgetConfig,
+        widthPx: Int = 560,
+        heightPx: Int = 310,
+        densityScale: Float = 2.4f,
+    ): Bitmap {
+        val bmp = Bitmap.createBitmap(widthPx, heightPx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        val r = (cfg.cornerRadius * densityScale).coerceIn(12f, minOf(widthPx, heightPx) * 0.42f)
+        val inset = 2.5f
+        val rect = RectF(inset, inset, widthPx - inset, heightPx - inset)
 
         val baseInt = cfg.bgColor.toInt()
-        val effectiveAlpha = when (cfg.style) {
-            "transparent" -> (cfg.bgAlpha.coerceAtMost(30) * 255 / 100)
-            "glass" -> (cfg.bgAlpha.coerceIn(14, 65) * 255 / 100)
-            else -> (cfg.bgAlpha * 255 / 100)
-        }.coerceIn(0, 255)
+        val accentInt = cfg.accentColor.toInt()
+        val effectiveAlpha = (cfg.bgAlpha.coerceIn(0, 100) * 255 / 100).coerceIn(0, 255)
 
         val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
         when (cfg.style) {
             "glass" -> {
-                // Liquid Glass: сложный световой градиент + внутренний блик
-                val topColor = Color.argb(
-                    (effectiveAlpha + 36).coerceAtMost(230),
-                    (Color.red(baseInt) + 38).coerceAtMost(255),
-                    (Color.green(baseInt) + 42).coerceAtMost(255),
-                    (Color.blue(baseInt) + 52).coerceAtMost(255),
-                )
-                val botColor = Color.argb(
-                    effectiveAlpha,
-                    Color.red(baseInt),
-                    Color.green(baseInt),
-                    Color.blue(baseInt),
-                )
-                fillPaint.shader = LinearGradient(0f, 0f, widthPx.toFloat() * 0.4f, heightPx.toFloat(), topColor, botColor, Shader.TileMode.CLAMP)
-                canvas.drawRoundRect(rect, r, r, fillPaint)
+                if (effectiveAlpha > 0) {
+                    val topColor = Color.argb(
+                        (effectiveAlpha + 34).coerceAtMost(242),
+                        (Color.red(baseInt) + 40).coerceAtMost(255),
+                        (Color.green(baseInt) + 38).coerceAtMost(255),
+                        (Color.blue(baseInt) + 46).coerceAtMost(255),
+                    )
+                    val botColor = Color.argb(
+                        effectiveAlpha,
+                        Color.red(baseInt),
+                        Color.green(baseInt),
+                        Color.blue(baseInt),
+                    )
+                    fillPaint.shader = LinearGradient(
+                        0f, 0f, widthPx * 0.45f, heightPx.toFloat(),
+                        topColor, botColor, Shader.TileMode.CLAMP,
+                    )
+                    canvas.drawRoundRect(rect, r, r, fillPaint)
+                }
 
-                // Верхний стеклянный блик
-                val sheen = Paint(Paint.ANTI_ALIAS_FLAG)
-                sheen.shader = LinearGradient(
-                    0f, 0f, 0f, heightPx * 0.46f,
-                    Color.argb(58, 255, 255, 255),
-                    Color.argb(0, 255, 255, 255),
-                    Shader.TileMode.CLAMP,
-                )
+                // Стеклянный верхний блик с лёгким оттенком выбранного фона/акцента
+                val sheenAlpha = if (effectiveAlpha == 0) 28 else 54
+                val tintR = ((255 * 3 + Color.red(baseInt)) / 4).coerceIn(0, 255)
+                val tintG = ((255 * 3 + Color.green(baseInt)) / 4).coerceIn(0, 255)
+                val tintB = ((255 * 3 + Color.blue(baseInt)) / 4).coerceIn(0, 255)
+                val sheen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = LinearGradient(
+                        0f, 0f, 0f, heightPx * 0.48f,
+                        Color.argb(sheenAlpha, tintR, tintG, tintB),
+                        Color.argb(0, tintR, tintG, tintB),
+                        Shader.TileMode.CLAMP,
+                    )
+                }
                 canvas.save()
                 val clipPath = Path().apply { addRoundRect(rect, r, r, Path.Direction.CW) }
                 canvas.clipPath(clipPath)
-                canvas.drawRect(0f, 0f, widthPx.toFloat(), heightPx * 0.46f, sheen)
+                canvas.drawRect(0f, 0f, widthPx.toFloat(), heightPx * 0.48f, sheen)
                 canvas.restore()
             }
             "gradient" -> {
-                val c1 = Color.argb(effectiveAlpha, Color.red(baseInt), Color.green(baseInt), Color.blue(baseInt))
-                val c2 = Color.argb(
-                    effectiveAlpha,
-                    (Color.red(baseInt) * 0.62f).toInt(),
-                    (Color.green(baseInt) * 0.62f).toInt(),
-                    (Color.blue(baseInt) * 0.72f).toInt(),
-                )
-                fillPaint.shader = LinearGradient(0f, 0f, widthPx.toFloat(), heightPx.toFloat(), c1, c2, Shader.TileMode.CLAMP)
-                canvas.drawRoundRect(rect, r, r, fillPaint)
+                if (effectiveAlpha > 0) {
+                    val c1 = Color.argb(effectiveAlpha, Color.red(baseInt), Color.green(baseInt), Color.blue(baseInt))
+                    val c2 = Color.argb(
+                        effectiveAlpha,
+                        ((Color.red(baseInt) * 0.58f) + (Color.red(accentInt) * 0.16f)).toInt().coerceIn(0, 255),
+                        ((Color.green(baseInt) * 0.58f) + (Color.green(accentInt) * 0.16f)).toInt().coerceIn(0, 255),
+                        ((Color.blue(baseInt) * 0.64f) + (Color.blue(accentInt) * 0.16f)).toInt().coerceIn(0, 255),
+                    )
+                    fillPaint.shader = LinearGradient(0f, 0f, widthPx.toFloat(), heightPx.toFloat(), c1, c2, Shader.TileMode.CLAMP)
+                    canvas.drawRoundRect(rect, r, r, fillPaint)
+                }
             }
             else -> {
                 if (effectiveAlpha > 0) {
@@ -116,19 +185,19 @@ object WidgetUpdater {
             }
         }
 
-        // Тонкая стеклянная/контурная рамка
-        val borderA = when (cfg.style) {
-            "glass" -> ((cfg.borderAlpha.coerceAtLeast(35)) * 255 / 100).coerceIn(0, 220)
-            else -> (cfg.borderAlpha * 255 / 100).coerceIn(0, 220)
-        }
-        if (borderA > 6) {
+        // Стеклянная / контурная рамка (слегка подкрашенная акцентом при включённой рамке)
+        val borderA = (cfg.borderAlpha.coerceIn(0, 80) * 255 / 100).coerceIn(0, 230)
+        if (borderA > 5) {
+            val rimR = ((255 * 2 + Color.red(accentInt)) / 3).coerceIn(0, 255)
+            val rimG = ((255 * 2 + Color.green(accentInt)) / 3).coerceIn(0, 255)
+            val rimB = ((255 * 2 + Color.blue(accentInt)) / 3).coerceIn(0, 255)
             val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                strokeWidth = if (cfg.style == "glass") 3.2f else 2.2f
+                strokeWidth = if (cfg.style == "glass") 3.0f else 2.2f
                 shader = LinearGradient(
                     0f, 0f, widthPx.toFloat(), heightPx.toFloat(),
-                    Color.argb(borderA, 255, 255, 255),
-                    Color.argb((borderA * 0.35f).toInt(), 255, 255, 255),
+                    Color.argb(borderA, rimR, rimG, rimB),
+                    Color.argb((borderA * 0.35f).toInt(), rimR, rimG, rimB),
                     Shader.TileMode.CLAMP,
                 )
             }
@@ -143,23 +212,29 @@ object WidgetUpdater {
         bundle: ScheduleBundle?,
         cfg: WidgetConfig,
         subgroups: Map<String, String>,
+        widthPx: Int,
+        heightPx: Int,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_next_lesson)
-        views.setImageViewBitmap(R.id.w_bg_img, renderWidgetBackgroundBitmap(cfg, 540, 310))
+        val density = context.resources.displayMetrics.density.coerceIn(1.5f, 4f)
+        views.setImageViewBitmap(R.id.w_bg_img, renderWidgetBackgroundBitmap(cfg, widthPx, heightPx, density))
         views.setOnClickPendingIntent(R.id.widget_root, openAppIntent(context))
         views.setOnClickPendingIntent(R.id.w_delta, refreshIntent(context, NextLessonWidgetProvider::class.java))
 
         val fgPrimary = cfg.textColor.toInt()
         val fgMuted = cfg.mutedColor.toInt()
-        val noteColor = cfg.accentColor.toInt()
+        val accentInt = cfg.accentColor.toInt()
+        val pillInk = pillInkColorFor(accentInt)
         val gravity = if (cfg.alignCenter) Gravity.CENTER_HORIZONTAL else Gravity.START
 
+        views.setImageViewBitmap(R.id.w_time_bg, renderPillBitmap(accentInt))
+        views.setTextColor(R.id.w_time, pillInk)
         views.setTextColor(R.id.w_status, fgMuted)
         views.setTextColor(R.id.w_delta, fgPrimary)
         views.setTextColor(R.id.w_title, fgPrimary)
         views.setTextColor(R.id.w_meta, fgMuted)
         views.setTextColor(R.id.w_room, fgPrimary)
-        views.setTextColor(R.id.w_note, noteColor)
+        views.setTextColor(R.id.w_note, accentInt)
         views.setInt(R.id.w_title, "setGravity", gravity)
         views.setInt(R.id.w_meta, "setGravity", gravity)
         views.setInt(R.id.w_note, "setGravity", gravity)
@@ -201,7 +276,7 @@ object WidgetUpdater {
 
         val metaParts = mutableListOf<String>()
         if (cfg.showType && l.type.isNotBlank() && !cfg.compact) metaParts.add(l.type.substringBefore(" ИСиТ").trim())
-        if (cfg.showLecturer && l.lecturer.isNotBlank()) metaParts.add(shortLecturer(l.lecturer))
+        if (cfg.showLecturer && l.lecturer.isNotBlank()) metaParts.add(PetrsuRepository.shortLecturerName(l.lecturer))
         if (metaParts.isEmpty()) {
             views.setViewVisibility(R.id.w_meta, View.GONE)
         } else {
@@ -210,7 +285,7 @@ object WidgetUpdater {
         }
 
         views.setViewVisibility(R.id.w_room, if (cfg.showRoom) View.VISIBLE else View.GONE)
-        views.setTextViewText(R.id.w_room, l.classroom.ifBlank { "—" })
+        views.setTextViewText(R.id.w_room, l.cleanClassroom().ifBlank { "—" })
         views.setTextViewText(R.id.w_time, "${l.startTime}–${l.endTime}")
 
         val note = if (cfg.showNote) PetrsuRepository.getNote(context, l.noteKey()) else null
@@ -235,9 +310,12 @@ object WidgetUpdater {
         bundle: ScheduleBundle?,
         cfg: WidgetConfig,
         subgroups: Map<String, String>,
+        widthPx: Int,
+        heightPx: Int,
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_day_schedule)
-        views.setImageViewBitmap(R.id.dw_bg_img, renderWidgetBackgroundBitmap(cfg, 540, 420))
+        val density = context.resources.displayMetrics.density.coerceIn(1.5f, 4f)
+        views.setImageViewBitmap(R.id.dw_bg_img, renderWidgetBackgroundBitmap(cfg, widthPx, heightPx, density))
         views.setOnClickPendingIntent(R.id.day_widget_root, openAppIntent(context))
         views.setOnClickPendingIntent(R.id.dw_refresh, refreshIntent(context, DayScheduleWidgetProvider::class.java))
 
@@ -274,8 +352,9 @@ object WidgetUpdater {
             val l = today.getOrNull(i)
             if (l != null) {
                 views.setViewVisibility(rowIds[i], View.VISIBLE)
-                val roomPart = if (cfg.showRoom && l.classroom.isNotBlank()) " · ${l.classroom}" else ""
-                val lectPart = if (cfg.showLecturer && l.lecturer.isNotBlank()) " · ${shortLecturer(l.lecturer)}" else ""
+                val cleanRoom = l.cleanClassroom()
+                val roomPart = if (cfg.showRoom && cleanRoom.isNotBlank()) " · $cleanRoom" else ""
+                val lectPart = if (cfg.showLecturer && l.lecturer.isNotBlank()) " · ${PetrsuRepository.shortLecturerName(l.lecturer)}" else ""
                 val note = if (cfg.showNote) PetrsuRepository.getNote(context, l.noteKey()) else null
                 val notePart = if (note != null && !cfg.compact) " [${note.text}]" else ""
                 views.setTextViewText(rowIds[i], "${l.startTime}  ${l.title}$roomPart$lectPart$notePart")
@@ -284,13 +363,6 @@ object WidgetUpdater {
             }
         }
         return views
-    }
-
-    private fun shortLecturer(full: String): String {
-        val parts = full.trim().split(Regex("""\s+""")).filter { it.isNotBlank() }
-        if (parts.size < 2) return full.trim()
-        val initials = parts.drop(1).take(2).mapNotNull { it.firstOrNull()?.let { c -> "$c." } }.joinToString(" ")
-        return "${parts[0]} $initials".trim()
     }
 
     private fun openAppIntent(context: Context): PendingIntent {

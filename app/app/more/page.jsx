@@ -14,6 +14,7 @@ const LINKS = [
 ];
 
 const SERVICES = [
+  { href: 'https://t.me/petrsuwidgets', name: 'Telegram-канал проекта', sub: 't.me/petrsuwidgets — обновления и новости' },
   { href: 'https://petrsu.ru', name: 'petrsu.ru', sub: 'Официальный сайт университета' },
   { href: 'https://student.petrsu.ru', name: 'Цифровое пространство', sub: 'Личный кабинет студента ПетрГУ' },
   { href: 'https://moodle.petrsu.ru', name: 'Moodle ПетрГУ', sub: 'Электронные курсы и задания' },

@@ -1,14 +1,7 @@
-import java.util.Properties
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
-}
-
-val ksProps = Properties().apply {
-    val f = rootProject.file("keystore.properties")
-    if (f.exists()) f.inputStream().use { load(it) }
 }
 
 android {
@@ -19,19 +12,16 @@ android {
         applicationId = "dev.petrsu.widgets"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "3.4.1"
+        versionCode = 9
+        versionName = "3.5.0"
     }
 
     signingConfigs {
         create("release") {
-            val sf = ksProps.getProperty("storeFile") ?: System.getenv("PETRSU_STORE_FILE")
-            if (!sf.isNullOrBlank()) {
-                storeFile = rootProject.file(sf)
-                storePassword = ksProps.getProperty("storePassword") ?: System.getenv("PETRSU_STORE_PASS")
-                keyAlias = ksProps.getProperty("keyAlias") ?: System.getenv("PETRSU_KEY_ALIAS") ?: "petrsu"
-                keyPassword = ksProps.getProperty("keyPassword") ?: System.getenv("PETRSU_KEY_PASS")
-            }
+            storeFile = file("../petrsu-release.jks")
+            storePassword = System.getenv("PETRSU_STORE_PASS") ?: "petrsu2026"
+            keyAlias = "petrsu"
+            keyPassword = System.getenv("PETRSU_KEY_PASS") ?: "petrsu2026"
         }
     }
 
@@ -40,9 +30,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             isDebuggable = false
-            if (signingConfigs.getByName("release").storeFile != null) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

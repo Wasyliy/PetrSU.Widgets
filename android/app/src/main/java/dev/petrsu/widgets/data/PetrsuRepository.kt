@@ -3,8 +3,6 @@ package dev.petrsu.widgets.data
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import java.net.URLEncoder
 import java.time.LocalDate
 import java.time.LocalTime
@@ -20,10 +18,12 @@ data class Lesson(
     val endTime: String,
     val date: String,
     val group: String,
+    val weekKind: String = "", // numerator | denominator
 ) {
     fun startMinutes(): Int = parseMinutes(startTime)
     fun endMinutes(): Int = parseMinutes(endTime)
     fun noteKey(overrideDate: String = date): String = "${overrideDate}|${startTime}|${title}"
+    fun cleanClassroom(): String = classroom.trim().replace(Regex("""^[1-6]\s+(?=\d{2,4}[а-яА-Яa-zA-Z]?(?:\s|$))"""), "")
     fun kindKey(): String {
         val t = type.lowercase()
         return when {
@@ -96,6 +96,8 @@ data class ChallengeItem(
     val current: Int,
     val target: Int,
     val custom: Boolean = false,
+    val isGlobal: Boolean = false,
+    val manualSteppable: Boolean = false,
 ) {
     val done: Boolean get() = current >= target
     val progress: Float get() = (current.toFloat() / target.coerceAtLeast(1)).coerceIn(0f, 1f)
@@ -139,6 +141,7 @@ object PetrsuRepository {
     private const val API = "https://petrsu.egipti.com/api/v2"
     private const val MIRROR_PAGES = "https://wasy.is-a.dev/PetrSU.Widgets/api"
     private const val MIRROR_GH = "https://raw.githubusercontent.com/Wasyliy/PetrSU.Widgets/main/docs/api"
+    const val GROUP_PROFILE_KEY = "__group_profile__"
     const val DEFAULT_GROUP = ""
     const val DEFAULT_SPORT_GOAL = 54
 
@@ -165,6 +168,25 @@ object PetrsuRepository {
 
     private val DAY_NAMES = listOf("Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье")
     val DATE_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+
+    // Дробный формат ПетрГУ: «Лабораторные занятия 1/2 НТТС» -> числитель = 1 п/г, знаменатель = 2 п/г
+    private val TYPE_FRAC_RE = Regex(
+        """(?:лабораторн[а-яё]*|практическ[а-яё]*|семинар[а-яё]*|учебн[а-яё]*|производственн[а-яё]*|занят[а-яё]*)\s+(?:занят[а-яё]*\s+|практик[а-яё]*\s+|работ[а-яё]*\s+)?(\d{1,2})\s*/\s*(\d{1,2})(?=\s|$|[,.;])""",
+        RegexOption.IGNORE_CASE,
+    )
+    // Обычный номер подгруппы в type: «Лабораторные занятия 1 ИСиТ», «Практические занятия 2», «... сборная» (без двоеточия времени!)
+    private val TYPE_SINGLE_RE = Regex(
+        """(?:лабораторн[а-яё]*|практическ[а-яё]*|семинар[а-яё]*|учебн[а-яё]*|производственн[а-яё]*|консультац[а-яё]*|зачет[а-яё]*|зачёт[а-яё]*|экзамен[а-яё]*|занят[а-яё]*)\s+(?:занят[а-яё]*\s+|практик[а-яё]*\s+|работ[а-яё]*\s+)?(\d{1,2}|сборная)(?!\s*[:/])(?=\s|$|[,.;])""",
+        RegexOption.IGNORE_CASE,
+    )
+    // Ведущий номер подгруппы в поле classroom: «1 348 ГК», «4 431 ГК»
+    private val ROOM_SUBGROUP_RE = Regex("""^([1-6])\s+(?=\d{2,4}[а-яА-Яa-zA-Z]?(?:\s|$))""")
+    // Явная подгруппа в скобках в названии предмета: «(1 подгруппа)», «(п/г 2)»
+    private val TITLE_SUBGROUP_RE = Regex("""\(([^)]*(?:подгр|п/г)[^)]*)\)""", RegexOption.IGNORE_CASE)
+    private val KIND_PREFIX_RE = Regex(
+        """^(?:лекции|лекция|лабораторные\s+занятия|лабораторная\s+работа|практические\s+занятия|практическое\s+занятие|семинары|семинар|учебная\s+практика|производственная\s+практика|преддипломная\s+практика|консультации|консультация|зачеты|зачёты|зачет|зачёт|экзамены|экзамен)\s*""",
+        RegexOption.IGNORE_CASE,
+    )
 
     fun getSelectedGroup(context: Context): String =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_GROUP, "")?.trim() ?: ""
@@ -211,6 +233,7 @@ object PetrsuRepository {
                     current = o.optInt("cur", 0),
                     target = o.optInt("tgt", 10).coerceAtLeast(1),
                     custom = true,
+                    manualSteppable = true,
                 )
             }
         }.getOrDefault(emptyList())
@@ -234,6 +257,7 @@ object PetrsuRepository {
             current = 0,
             target = target.coerceIn(1, 500),
             custom = true,
+            manualSteppable = true,
         )
         val next = listOf(item) + getCustomChallenges(context)
         saveCustomChallenges(context, next)
@@ -307,7 +331,7 @@ object PetrsuRepository {
         }.getOrElse { LessonNote(raw.trim(), "normal") }
     }
 
-    // ---------- Подгруппы по предметам ----------
+    // ---------- Подгруппы по предметам (универсально для всех институтов ПетрГУ) ----------
     fun getSubjectSubgroups(context: Context): Map<String, String> {
         val raw = context.getSharedPreferences(SUBGROUP_PREFS, Context.MODE_PRIVATE).all
         return raw.entries.mapNotNull { (k, v) -> (v as? String)?.takeIf { it.isNotBlank() }?.let { k to it } }.toMap()
@@ -320,73 +344,297 @@ object PetrsuRepository {
         ed.apply()
     }
 
+    fun applySubgroupToAllNumbered(context: Context, bundle: ScheduleBundle, subgroupNumber: Int?) {
+        val subjects = subjectsWithSubgroups(bundle)
+        val ed = context.getSharedPreferences(SUBGROUP_PREFS, Context.MODE_PRIVATE).edit()
+        if (subgroupNumber == null) {
+            ed.clear().apply()
+            return
+        }
+        val prefix = "$subgroupNumber подгруппа"
+        for ((subj, opts) in subjects) {
+            if (subj == GROUP_PROFILE_KEY) continue
+            val match = opts.firstOrNull { it.substringBefore(" (").trim().equals(prefix, ignoreCase = true) }
+            if (match != null) ed.putString(subj, match)
+        }
+        ed.apply()
+    }
+
+    fun shortLecturerName(full: String): String {
+        val parts = full.trim().split(Regex("""\s+""")).filter { it.isNotBlank() }
+        if (parts.isEmpty()) return ""
+        if (parts.size == 1) return parts[0]
+        val initials = parts.drop(1).take(2).mapNotNull { it.firstOrNull()?.let { c -> "$c." } }.joinToString(" ")
+        return "${parts[0]} $initials".trim()
+    }
+
     /**
-     * Извлекает подгруппу из поля type (в API ПетрГУ: «Лабораторные занятия 1 ИСиТ...»,
-     * «Лабораторные занятия сборная ...»), из поля title или из group.
+     * Извлекает одиночный профиль/направление из type, если группа многопрофильная
+     * (например, «Практические занятия Клас. фил.» vs «Практические занятия Анг.и гер.яз.»).
+     * Если в type перечислено несколько профилей через запятую («Лекции Анг.и гер.яз., Клас. фил.») — это общая пара, возвращает "".
      */
-    fun subgroupTagOf(lesson: Lesson): String {
+    fun singleProfileOf(lesson: Lesson): String {
+        var rest = lesson.type.trim().replace(KIND_PREFIX_RE, "").trim()
+        rest = rest.replace(Regex("""^(?:\d{1,2}\s*/\s*\d{1,2}|\d{1,2}|сборная)(?!\s*:)\s*""", RegexOption.IGNORE_CASE), "")
+        rest = rest.replace(Regex("""^\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}\s*"""), "")
+        rest = rest.replace(Regex("""\s+Дистант$""", RegexOption.IGNORE_CASE), "").trim()
+        if (rest.isBlank()) return ""
+        val parts = rest.split(",").map { it.trim() }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }
+        return if (parts.size == 1) parts[0] else ""
+    }
+
+    /**
+     * Возвращает все номерные подгруппы, которые затрагивает данная запись расписания
+     * (для дробей вида 1/2 возвращает обе: ["1 подгруппа", "2 подгруппа"]).
+     */
+    private fun allExplicitSubgroupsOf(lesson: Lesson): List<String> {
         val t = lesson.type.trim()
-        // 1) Главный формат ПетрГУ: «Лабораторные занятия 1 ...» / «Практические занятия 2 ...» / «... сборная ...»
-        val typeMatch = Regex("""(?:лабораторн[а-яё]*|практическ[а-яё]*|семинар[а-яё]*|занят[а-яё]*)\s+(?:занят[а-яё]*\s+)?(\d{1,2}|сборная)(?=\s|$)""", RegexOption.IGNORE_CASE).find(t)
-        if (typeMatch != null) {
-            val raw = typeMatch.groupValues[1].lowercase()
+        val frac = TYPE_FRAC_RE.find(t)
+        if (frac != null) {
+            val a = "${frac.groupValues[1]} подгруппа"
+            val b = "${frac.groupValues[2]} подгруппа"
+            return listOf(a, b).distinct()
+        }
+        val single = TYPE_SINGLE_RE.find(t)
+        if (single != null) {
+            val raw = single.groupValues[1].lowercase()
+            return listOf(if (raw == "сборная") "Сборная" else "$raw подгруппа")
+        }
+        val roomMatch = ROOM_SUBGROUP_RE.find(lesson.classroom.trim())
+        if (roomMatch != null) {
+            return listOf("${roomMatch.groupValues[1]} подгруппа")
+        }
+        val titleMatch = TITLE_SUBGROUP_RE.find(lesson.title)
+        if (titleMatch != null) {
+            val inside = titleMatch.groupValues[1].trim()
+            val num = Regex("""\b([1-6])\b""").find(inside)?.groupValues?.getOrNull(1)
+            return listOf(if (num != null) "$num подгруппа" else inside)
+        }
+        return emptyList()
+    }
+
+    /**
+     * Точная подгруппа конкретной пары с учётом недели (числитель/знаменатель для дробей 1/2 и 2/1),
+     * номера в начале аудитории («1 348 ГК») и скобок в названии.
+     */
+    fun subgroupTagOf(lesson: Lesson, overrideWeekKind: String = lesson.weekKind): String {
+        val t = lesson.type.trim()
+        val frac = TYPE_FRAC_RE.find(t)
+        if (frac != null) {
+            val chosen = if (overrideWeekKind == "denominator") frac.groupValues[2] else frac.groupValues[1]
+            return "$chosen подгруппа"
+        }
+        val single = TYPE_SINGLE_RE.find(t)
+        if (single != null) {
+            val raw = single.groupValues[1].lowercase()
             return if (raw == "сборная") "Сборная" else "$raw подгруппа"
         }
-        // 2) Подгруппа в скобках в названии предмета
-        val titleMatch = Regex("""\(([^)]*(?:подгр|п/г|группа|\d)[^)]*)\)""", RegexOption.IGNORE_CASE).find(lesson.title)
-        if (titleMatch != null) return titleMatch.groupValues[1].trim()
+        val roomMatch = ROOM_SUBGROUP_RE.find(lesson.classroom.trim())
+        if (roomMatch != null) {
+            return "${roomMatch.groupValues[1]} подгруппа"
+        }
+        val titleMatch = TITLE_SUBGROUP_RE.find(lesson.title)
+        if (titleMatch != null) {
+            val inside = titleMatch.groupValues[1].trim()
+            val num = Regex("""\b([1-6])\b""").find(inside)?.groupValues?.getOrNull(1)
+            return if (num != null) "$num подгруппа" else inside
+        }
         return ""
     }
 
     fun baseTitleOf(lesson: Lesson): String =
-        lesson.title.replace(Regex("""\s*\([^)]*(?:подгр|п/г|группа)\s*[^)]*\)""", RegexOption.IGNORE_CASE), "").trim()
+        lesson.title.replace(Regex("""\s*\([^)]*(?:подгр|п/г)\s*[^)]*\)""", RegexOption.IGNORE_CASE), "").trim()
 
+    private fun subgroupSortOrder(tag: String): Int {
+        val num = Regex("""^(\d{1,2})\s+подгруппа""").find(tag)?.groupValues?.getOrNull(1)?.toIntOrNull()
+        if (num != null) return num
+        if (tag.equals("Сборная", ignoreCase = true)) return 50
+        return 100
+    }
+
+    /**
+     * Находит ВСЕ предметы с подгруппами для любого факультета ПетрГУ:
+     * 1) Предметы с номерными подгруппами (1, 2, 3, 4, сборная), дробями (1/2, 2/1, 2/3, 4/1) и кодами в аудитории («1 348 ГК») —
+     *    включая предметы, у которых в текущие 2 недели стоит пара только одной из подгрупп!
+     * 2) Многопрофильные группы, где в одно время идут разные профили («Клас. фил.» / «Анг.и гер.яз.»).
+     * 3) Параллельные пары одного предмета в один слот без номера подгруппы, различающиеся преподавателем или аудиторией.
+     */
     fun subjectsWithSubgroups(bundle: ScheduleBundle): Map<String, List<String>> {
-        val map = mutableMapOf<String, MutableMap<String, String>>() // subject -> (sgTag -> lecturerSurname)
         val allDays = bundle.numerator + bundle.denominator
+        val result = linkedMapOf<String, List<String>>()
+
+        // Определяем максимальный номер подгруппы в группе (минимум 2) и параллельные профили направления
+        var groupMaxSubgroup = 2
+        val collidingProfiles = linkedSetOf<String>()
         for (day in allDays) {
             for (l in day) {
-                val sg = subgroupTagOf(l)
-                if (sg.isNotBlank()) {
-                    val surname = l.lecturer.trim().substringBefore(" ")
-                    val inner = map.getOrPut(baseTitleOf(l)) { mutableMapOf() }
-                    if (surname.isNotBlank() && !inner.containsKey(sg)) inner[sg] = surname
-                    else if (!inner.containsKey(sg)) inner[sg] = ""
+                for (sg in allExplicitSubgroupsOf(l)) {
+                    val n = Regex("""^(\d{1,2})\s+подгруппа""").find(sg)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                    if (n != null && n in 2..6 && n > groupMaxSubgroup) groupMaxSubgroup = n
                 }
             }
-            // Резерв: если две пары в одно и то же время по одному предмету с разными преподавателями
-            val bySlot = day.groupBy { "${it.startTime}|${baseTitleOf(it)}" }
-            for ((_, slotLessons) in bySlot) {
+            val byTime = day.groupBy { it.startTime }
+            for ((_, slot) in byTime) {
+                if (slot.size > 1) {
+                    val profs = slot.map { singleProfileOf(it) }.filter { it.isNotBlank() }.distinct()
+                    if (profs.size > 1) collidingProfiles.addAll(profs)
+                }
+            }
+        }
+
+        if (collidingProfiles.size > 1) {
+            result[GROUP_PROFILE_KEY] = collidingProfiles.sorted()
+        }
+
+        val map = linkedMapOf<String, MutableMap<String, String>>() // subject -> (tagKey -> hintSurname)
+        val hasNumberedTag = mutableSetOf<String>()
+
+        for (day in allDays) {
+            for (l in day) {
+                val base = baseTitleOf(l)
+                val explicitTags = allExplicitSubgroupsOf(l)
+                if (explicitTags.isNotEmpty()) {
+                    val surname = l.lecturer.trim().substringBefore(" ")
+                    val inner = map.getOrPut(base) { mutableMapOf() }
+                    for (sg in explicitTags) {
+                        if (sg.contains("подгруппа")) hasNumberedTag.add(base)
+                        if (surname.isNotBlank() && inner[sg].isNullOrBlank()) inner[sg] = surname
+                        else if (!inner.containsKey(sg)) inner[sg] = ""
+                    }
+                }
+            }
+
+            // Параллельные пары одного предмета в один временной слот (по преподавателю или аудитории)
+            val bySubjectSlot = day.groupBy { "${it.startTime}|${baseTitleOf(it)}" }
+            for ((_, slotLessons) in bySubjectSlot) {
                 if (slotLessons.size > 1) {
-                    val key = baseTitleOf(slotLessons.first())
-                    val inner = map.getOrPut(key) { mutableMapOf() }
-                    for (sl in slotLessons) {
-                        val tag = subgroupTagOf(sl).ifBlank { sl.lecturer.trim().substringBefore(" ") }
-                        if (tag.isNotBlank() && !inner.containsKey(tag)) {
-                            inner[tag] = sl.lecturer.trim().substringBefore(" ")
+                    val base = baseTitleOf(slotLessons.first())
+                    val inner = map.getOrPut(base) { mutableMapOf() }
+                    val allHaveExplicit = slotLessons.all { subgroupTagOf(it).isNotBlank() }
+                    if (!allHaveExplicit) {
+                        val distinctLects = slotLessons.map { shortLecturerName(it.lecturer) }.filter { it.isNotBlank() }.distinct()
+                        val distinctProfs = slotLessons.map { singleProfileOf(it) }.filter { it.isNotBlank() }.distinct()
+                        for (sl in slotLessons) {
+                            val exp = subgroupTagOf(sl)
+                            val tag = when {
+                                exp.isNotBlank() -> exp
+                                distinctLects.size > 1 && sl.lecturer.isNotBlank() -> "Преп. ${shortLecturerName(sl.lecturer)}"
+                                distinctProfs.size > 1 && singleProfileOf(sl).isNotBlank() -> singleProfileOf(sl)
+                                sl.cleanClassroom().isNotBlank() -> "Ауд. ${sl.cleanClassroom()}"
+                                else -> ""
+                            }
+                            if (tag.isNotBlank() && !inner.containsKey(tag)) {
+                                if (tag.contains("подгруппа")) hasNumberedTag.add(base)
+                                val sur = sl.lecturer.trim().substringBefore(" ")
+                                inner[tag] = if (tag.startsWith("Преп.")) "" else sur
+                            }
                         }
                     }
                 }
             }
         }
-        return map.filterValues { it.size > 1 }.mapValues { (_, inner) ->
-            inner.entries.sortedBy { it.key }.map { (sg, sur) ->
-                if (sur.isNotBlank() && !sg.contains(sur, ignoreCase = true)) "$sg ($sur)" else sg
+
+        // Если у предмета встретилась хотя бы одна номерная подгруппа (даже только «1 подгруппа» в эти 2 недели),
+        // дополняем стандартными подгруппами (минимум 1 и 2), чтобы студент другой подгруппы мог выбрать свою!
+        for ((subj, inner) in map) {
+            if (subj in hasNumberedTag) {
+                val maxForSubj = inner.keys.mapNotNull {
+                    Regex("""^(\d{1,2})\s+подгруппа""").find(it)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                }.maxOrNull()?.coerceAtLeast(2) ?: 2
+                // Если предмет явно делится на 2 (или 4 в случае ин.яза), гарантируем наличие всех номеров 1..maxForSubj
+                val cap = if (maxForSubj >= 2) maxForSubj else groupMaxSubgroup.coerceAtMost(2)
+                for (n in 1..cap) {
+                    val key = "$n подгруппа"
+                    if (!inner.containsKey(key)) inner[key] = ""
+                }
             }
         }
+
+        val sortedSubjects = map.entries
+            .filter { (subj, inner) -> inner.size > 1 || subj in hasNumberedTag }
+            .sortedBy { it.key }
+
+        for ((subj, inner) in sortedSubjects) {
+            val formatted = inner.entries
+                .sortedWith(compareBy<Map.Entry<String, String>> { subgroupSortOrder(it.key) }.thenBy { it.key })
+                .map { (sg, sur) ->
+                    if (sur.isNotBlank() && !sg.contains(sur, ignoreCase = true)) "$sg ($sur)" else sg
+                }
+            result[subj] = formatted
+        }
+        return result
     }
 
-    fun filterBySubgroups(lessons: List<Lesson>, selected: Map<String, String>): List<Lesson> {
+    fun subjectLabelForUi(key: String): String =
+        if (key == GROUP_PROFILE_KEY) "Профиль / направление группы" else key
+
+    fun filterBySubgroups(
+        lessons: List<Lesson>,
+        selected: Map<String, String>,
+        weekKind: String = "",
+    ): List<Lesson> {
         if (selected.isEmpty()) return lessons
+        val wantedProfile = selected[GROUP_PROFILE_KEY]?.substringBefore(" (")?.trim().orEmpty()
+        // Какие профили реально являются параллельными в этот день
+        val parallelProfilesInDay = lessons.groupBy { it.startTime }.values
+            .filter { it.size > 1 }
+            .flatMap { slot -> slot.map { singleProfileOf(it) }.filter { it.isNotBlank() } }
+            .toSet()
+
         return lessons.filter { l ->
+            val wk = weekKind.ifBlank { l.weekKind }
+            // 1. Фильтр профиля направления (для многопрофильных групп)
+            if (wantedProfile.isNotBlank()) {
+                val lp = singleProfileOf(l)
+                if (lp.isNotBlank() && !lp.equals(wantedProfile, ignoreCase = true)) {
+                    // Скрываем чужой профиль, если пара не общая (singleProfileOf для общих через запятую уже пустой)
+                    if (lp in parallelProfilesInDay || lessons.any { singleProfileOf(it).equals(wantedProfile, ignoreCase = true) }) {
+                        return@filter false
+                    }
+                }
+            }
+
             val base = baseTitleOf(l)
             val wantedFull = selected[base] ?: selected[l.title]
-            if (wantedFull == null || wantedFull == "all") return@filter true
+            if (wantedFull.isNullOrBlank() || wantedFull == "all") return@filter true
             val wantedKey = wantedFull.substringBefore(" (").trim()
-            val tag = subgroupTagOf(l)
-            // Если у пары нет подгруппы (например, общая лекция или общая практика по предмету), показываем её всем!
-            if (tag.isBlank()) return@filter true
-            tag.equals(wantedKey, ignoreCase = true) || l.lecturer.startsWith(wantedKey, ignoreCase = true)
+
+            val sameSlotSameSubj = lessons.filter { it.startTime == l.startTime && baseTitleOf(it) == base }
+            val tag = subgroupTagOf(l, wk)
+
+            when {
+                // Выбрана подгруппа по преподавателю («Преп. Фамилия И. О.»)
+                wantedKey.startsWith("Преп. ", ignoreCase = true) -> {
+                    val targetLect = wantedKey.removePrefix("Преп. ").trim()
+                    if (sameSlotSameSubj.size > 1) {
+                        shortLecturerName(l.lecturer).equals(targetLect, ignoreCase = true)
+                    } else if (tag.isNotBlank()) {
+                        tag.equals(wantedKey, ignoreCase = true)
+                    } else {
+                        // Одиночная общая лекция показывается всем
+                        true
+                    }
+                }
+                // Выбрана подгруппа по аудитории («Ауд. ...»)
+                wantedKey.startsWith("Ауд. ", ignoreCase = true) -> {
+                    val targetRoom = wantedKey.removePrefix("Ауд. ").trim()
+                    if (sameSlotSameSubj.size > 1) l.cleanClassroom().equals(targetRoom, ignoreCase = true) else true
+                }
+                // Выбрана номерная подгруппа («1 подгруппа», «2 подгруппа», «Сборная» или профиль)
+                else -> {
+                    if (tag.isNotBlank()) {
+                        tag.equals(wantedKey, ignoreCase = true)
+                    } else if (singleProfileOf(l).equals(wantedKey, ignoreCase = true)) {
+                        true
+                    } else if (sameSlotSameSubj.size > 1 && sameSlotSameSubj.any { subgroupTagOf(it, wk).isNotBlank() }) {
+                        // В параллельном слоте у одной пары указан тег, а у другой нет: если соседняя уже совпала с wantedKey, скрываем эту
+                        !sameSlotSameSubj.any { it !== l && subgroupTagOf(it, wk).equals(wantedKey, ignoreCase = true) }
+                    } else {
+                        // Общая лекция / общий семинар без номера подгруппы — показываем всем
+                        true
+                    }
+                }
+            }
         }
     }
 
@@ -446,7 +694,7 @@ object PetrsuRepository {
             .putBoolean("w_show_week", cfg.showWeek)
             .putBoolean("w_compact", cfg.compact)
             .putBoolean("w_align_center", cfg.alignCenter)
-            .apply()
+            .commit()
     }
 
     // ---------- Расписание и API ----------
@@ -505,7 +753,7 @@ object PetrsuRepository {
         val dayIdx = (nowDate.dayOfWeek.value - 1).coerceIn(0, 6)
         val activeWeek = detectWeekForDate(bundle, nowDate) ?: bundle.week
         val days = if (activeWeek == "denominator") bundle.denominator else bundle.numerator
-        return activeWeek to filterBySubgroups(days.getOrNull(dayIdx) ?: emptyList(), subgroups)
+        return activeWeek to filterBySubgroups(days.getOrNull(dayIdx) ?: emptyList(), subgroups, activeWeek)
     }
 
     fun lessonsFor(
@@ -515,7 +763,7 @@ object PetrsuRepository {
         subgroups: Map<String, String> = emptyMap(),
     ): List<Lesson> {
         val days = if (week == "denominator") bundle.denominator else bundle.numerator
-        return filterBySubgroups(days.getOrNull(dayIdx.coerceIn(0, 6)) ?: emptyList(), subgroups)
+        return filterBySubgroups(days.getOrNull(dayIdx.coerceIn(0, 6)) ?: emptyList(), subgroups, week)
     }
 
     fun findCurrentOrNext(
@@ -560,7 +808,7 @@ object PetrsuRepository {
         return null
     }
 
-    // ---------- Расширенная статистика + Челленджи ----------
+    // ---------- Расширенная статистика + Глобальные и личные челленджи ----------
     fun computeStats(
         bundle: ScheduleBundle,
         subgroups: Map<String, String>,
@@ -569,6 +817,8 @@ object PetrsuRepository {
         sportTotal: Int,
         sportGoal: Int = DEFAULT_SPORT_GOAL,
         customChallenges: List<ChallengeItem> = emptyList(),
+        globalChallenges: List<GlobalChallengeDef> = emptyList(),
+        globalProgress: Map<String, Int> = emptyMap(),
     ): ScheduleStats {
         val numDays = (0..6).map { lessonsFor(bundle, "numerator", it, subgroups) }
         val denDays = (0..6).map { lessonsFor(bundle, "denominator", it, subgroups) }
@@ -603,7 +853,8 @@ object PetrsuRepository {
             if (l.startTime.startsWith("08:")) earlyCount++
             subjects[l.title] = (subjects[l.title] ?: 0) + 1
             if (l.lecturer.isNotBlank()) lecturers[l.lecturer] = (lecturers[l.lecturer] ?: 0) + 1
-            if (l.classroom.isNotBlank()) rooms[l.classroom] = (rooms[l.classroom] ?: 0) + 1
+            val cleanRoom = l.cleanClassroom()
+            if (cleanRoom.isNotBlank()) rooms[cleanRoom] = (rooms[cleanRoom] ?: 0) + 1
         }
 
         val dayTotals = (0..5).map { d -> DAY_NAMES[d] to (numDays[d].size + denDays[d].size) }
@@ -615,7 +866,28 @@ object PetrsuRepository {
         val attendedLectures = attended.values.count { it.contains("lecture") }
         val attendedEarly = attended.values.count { it.contains("early") }
 
-        val challenges = customChallenges + listOf(
+        val mappedGlobals = globalChallenges.map { g ->
+            val curVal = when (g.metric) {
+                "attended" -> attended.size
+                "lecture" -> attendedLectures
+                "early" -> attendedEarly
+                "notes" -> notes.size
+                "sport" -> sportTotal
+                else -> globalProgress[g.id] ?: 0
+            }
+            ChallengeItem(
+                id = g.id,
+                title = g.title,
+                subtitle = g.subtitle,
+                current = curVal,
+                target = g.target,
+                custom = false,
+                isGlobal = true,
+                manualSteppable = (g.metric == "manual"),
+            )
+        }
+
+        val challenges = mappedGlobals + customChallenges + listOf(
             ChallengeItem("lect10", "Железная дисциплина", "Отметить 10 посещённых лекций", attendedLectures, 10),
             ChallengeItem("early5", "Ранняя пташка", "Прийти на 5 пар к 08:00", attendedEarly, 5),
             ChallengeItem("notes3", "Охотник за дедлайнами", "Добавить 3 заметки или дедлайна", notes.size, 3),
@@ -659,12 +931,12 @@ object PetrsuRepository {
         return ScheduleBundle(
             group = group,
             week = week,
-            numerator = parseWeekArray(json.optJSONArray("numerator")),
-            denominator = parseWeekArray(json.optJSONArray("denominator")),
+            numerator = parseWeekArray(json.optJSONArray("numerator"), "numerator"),
+            denominator = parseWeekArray(json.optJSONArray("denominator"), "denominator"),
         )
     }
 
-    private fun parseWeekArray(arr: JSONArray?): List<List<Lesson>> {
+    private fun parseWeekArray(arr: JSONArray?, weekKind: String): List<List<Lesson>> {
         if (arr == null) return List(7) { emptyList() }
         val days = mutableListOf<List<Lesson>>()
         for (i in 0 until 7) {
@@ -688,6 +960,7 @@ object PetrsuRepository {
                             endTime = end,
                             date = o.optString("date", ""),
                             group = o.optString("group", ""),
+                            weekKind = weekKind,
                         )
                     )
                 }
@@ -697,13 +970,6 @@ object PetrsuRepository {
         return days
     }
 
-    /**
-     * Многоуровневая загрузка расписания, устойчивая к любым VPN:
-     * 1) Прямой запрос (с попыткой обхода VPN через физический интерфейс)
-     * 2) GitHub Raw зеркало (обновляется GitHub Actions каждые 6 часов, работает под любым VPN)
-     * 3) GitHub Pages зеркало на wasy.is-a.dev/PetrSU.Widgets/api/
-     * 4) HTTPS-ретранслятор (codetabs / allorigins) на случай группы вне зеркала
-     */
     private fun httpGetWithMirrors(context: Context?, endpoint: String): String {
         val primaryUrl = "$API/$endpoint"
         val mirrorPath = when {

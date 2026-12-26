@@ -4,6 +4,16 @@ import android.annotation.SuppressLint
 import android.webkit.CookieManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -30,6 +40,8 @@ import dev.petrsu.widgets.data.SportSummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private val MotionStandardEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -98,7 +110,6 @@ fun IaisScreen(
                         webViewClient = object : WebViewClient() {
                             override fun onPageFinished(view: WebView?, url: String?) {
                                 super.onPageFinished(view, url)
-                                // Перехватываем ввод логина в форме Keycloak (если вход не через Google)
                                 view?.evaluateJavascript(
                                     """(function(){
                                         var u = document.getElementById('username') || document.querySelector('input[name="username"]');
@@ -135,149 +146,164 @@ fun IaisScreen(
         return
     }
 
-    LazyColumn(
+    Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        contentPadding = PaddingValues(top = 14.dp, bottom = 28.dp),
     ) {
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    IconButton(onClick = onOpenDrawer) {
-                        Icon(Icons.Rounded.Menu, "Меню", tint = textPrimary)
-                    }
-                    Column {
-                        Text("ИАИС ПетрГУ", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = textPrimary)
-                        Text("Спорт, уведомления и зачётка", fontSize = 12.5.sp, color = textMuted)
-                    }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                IconButton(onClick = onOpenDrawer) {
+                    Icon(Icons.Rounded.Menu, "Меню", tint = textPrimary)
                 }
-                if (iaisData.connected) {
-                    TextButton(onClick = {
-                        IaisClient.clearSession(context)
-                        onAuthChanged(false)
-                        iaisData = IaisData(connected = false, sport = null, grades = emptyList(), notifications = emptyList())
-                    }) { Text("Выйти", color = Color(0xFFF07B88)) }
+                Column {
+                    Text("ИАИС ПетрГУ", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = textPrimary)
+                    Text("Спорт, уведомления и зачётка", fontSize = 12.5.sp, color = textMuted)
                 }
+            }
+            if (iaisData.connected) {
+                TextButton(onClick = {
+                    IaisClient.clearSession(context)
+                    onAuthChanged(false)
+                    iaisData = IaisData(connected = false, sport = null, grades = emptyList(), notifications = emptyList())
+                }) { Text("Выйти", color = Color(0xFFF07B88)) }
             }
         }
 
         if (iaisData.staleNotice != null) {
-            item {
-                Surface(shape = RoundedCornerShape(14.dp), color = elevatedColor, modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(iaisData.staleNotice!!, fontSize = 12.sp, color = Color(0xFFFFD88A), modifier = Modifier.weight(1f))
-                        TextButton(onClick = { showWebLogin = true }) { Text("Обновить вход", fontSize = 12.sp, color = accentColor) }
-                    }
+            Spacer(Modifier.height(10.dp))
+            Surface(shape = RoundedCornerShape(14.dp), color = elevatedColor, modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(iaisData.staleNotice!!, fontSize = 12.sp, color = Color(0xFFFFD88A), modifier = Modifier.weight(1f))
+                    TextButton(onClick = { showWebLogin = true }) { Text("Обновить вход", fontSize = 12.sp, color = accentColor) }
                 }
             }
         }
 
         if (!iaisData.connected) {
-            item {
-                Surface(
-                    shape = RoundedCornerShape(22.dp), color = surfaceColor, border = BorderStroke(1.dp, borderColor),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text("Войти в Цифровое пространство", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = textPrimary)
-                        Text(
-                            "Вход через официальный Keycloak / Google. Сессия сохраняется постоянно и не слетает при обновлении или проблемах сети.",
-                            fontSize = 13.5.sp, color = textMuted, lineHeight = 19.sp,
-                        )
-                        Button(onClick = { showWebLogin = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(99.dp)) {
-                            Text("Войти в ИАИС (Google / Keycloak)")
-                        }
+            Spacer(Modifier.height(14.dp))
+            Surface(
+                shape = RoundedCornerShape(22.dp), color = surfaceColor, border = BorderStroke(1.dp, borderColor),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Войти в Цифровое пространство", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = textPrimary)
+                    Text(
+                        "Вход через официальный Keycloak / Google. Сессия сохраняется постоянно и не слетает при обновлении или проблемах сети.",
+                        fontSize = 13.5.sp, color = textMuted, lineHeight = 19.sp,
+                    )
+                    Button(onClick = { showWebLogin = true }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(99.dp)) {
+                        Text("Войти в ИАИС (Google / Keycloak)")
                     }
                 }
             }
         } else {
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FilterChip(selected = subTab == 0, onClick = { subTab = 0 }, label = { Text("Спорт") })
-                    FilterChip(selected = subTab == 1, onClick = { subTab = 1 }, label = { Text("Уведомл. (${iaisData.notifications.size})") })
-                    FilterChip(selected = subTab == 2, onClick = { subTab = 2 }, label = { Text("Зачётка") })
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = { loadIais() }, enabled = !loading) {
-                        Text(if (loading) "..." else "↻", fontSize = 16.sp, color = accentColor)
-                    }
+            Spacer(Modifier.height(10.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(selected = subTab == 0, onClick = { subTab = 0 }, label = { Text("Спорт") })
+                FilterChip(selected = subTab == 1, onClick = { subTab = 1 }, label = { Text("Уведомл. (${iaisData.notifications.size})") })
+                FilterChip(selected = subTab == 2, onClick = { subTab = 2 }, label = { Text("Зачётка") })
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { loadIais() }, enabled = !loading) {
+                    Text(if (loading) "..." else "↻", fontSize = 16.sp, color = accentColor)
                 }
             }
 
-            when (subTab) {
-                0 -> {
-                    val sport = iaisData.sport
-                    if (sport == null) {
-                        item {
-                            Surface(shape = RoundedCornerShape(18.dp), color = surfaceColor, modifier = Modifier.fillMaxWidth()) {
-                                Text("Данные по физкультуре ещё не загружены. Нажмите ↻.", color = textMuted, modifier = Modifier.padding(18.dp))
-                            }
-                        }
-                    } else {
-                        item { SportRingHero(sport, sportGoal, heroColor, onSportGoalChanged) }
-                        item {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                SportMetricCard("Нормативы", sport.normatives, surfaceColor, borderColor, textPrimary, textMuted, Modifier.weight(1f))
-                                SportMetricCard("Походы", sport.hikes, surfaceColor, borderColor, textPrimary, textMuted, Modifier.weight(1f))
-                            }
-                        }
-                        item {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                SportMetricCard("Доп. занятия", sport.extra, surfaceColor, borderColor, textPrimary, textMuted, Modifier.weight(1f))
-                                SportMetricCard("Прочая активность", sport.other, surfaceColor, borderColor, textPrimary, textMuted, Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
-                1 -> {
-                    val notifs = iaisData.notifications
-                    if (notifs.isEmpty()) {
-                        item {
-                            Surface(shape = RoundedCornerShape(18.dp), color = surfaceColor, modifier = Modifier.fillMaxWidth()) {
-                                Text("Уведомлений из ИАИС пока нет.", color = textMuted, modifier = Modifier.padding(18.dp))
-                            }
-                        }
-                    } else {
-                        items(notifs) { n ->
-                            Surface(
-                                shape = RoundedCornerShape(16.dp), color = surfaceColor, border = BorderStroke(1.dp, borderColor),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                        if (n.subject.isNotBlank()) {
-                                            Text(n.subject, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = textPrimary, modifier = Modifier.weight(1f))
-                                        }
-                                        if (n.date.isNotBlank()) {
-                                            Text(n.date, fontSize = 11.5.sp, color = accentColor, fontWeight = FontWeight.Medium)
-                                        }
+            AnimatedContent(
+                targetState = subTab,
+                modifier = Modifier.weight(1f),
+                transitionSpec = {
+                    val forward = targetState > initialState
+                    (fadeIn(tween(170, easing = MotionStandardEasing)) +
+                        slideInHorizontally(tween(200, easing = MotionStandardEasing)) { if (forward) it / 9 else -it / 9 })
+                        .togetherWith(
+                            fadeOut(tween(110)) +
+                                slideOutHorizontally(tween(160, easing = MotionStandardEasing)) { if (forward) -it / 12 else it / 12 }
+                        )
+                },
+                label = "iaisSubTab",
+            ) { currentSubTab ->
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 28.dp),
+                ) {
+                    when (currentSubTab) {
+                        0 -> {
+                            val sport = iaisData.sport
+                            if (sport == null) {
+                                item {
+                                    Surface(shape = RoundedCornerShape(18.dp), color = surfaceColor, modifier = Modifier.fillMaxWidth()) {
+                                        Text("Данные по физкультуре ещё не загружены. Нажмите ↻.", color = textMuted, modifier = Modifier.padding(18.dp))
                                     }
-                                    Text(n.text, fontSize = 13.sp, color = if (n.subject.isNotBlank()) textMuted else textPrimary, lineHeight = 18.5.sp)
+                                }
+                            } else {
+                                item { SportRingHero(sport, sportGoal, heroColor, onSportGoalChanged) }
+                                item {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        SportMetricCard("Нормативы", sport.normatives, surfaceColor, borderColor, textPrimary, textMuted, Modifier.weight(1f))
+                                        SportMetricCard("Походы", sport.hikes, surfaceColor, borderColor, textPrimary, textMuted, Modifier.weight(1f))
+                                    }
+                                }
+                                item {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        SportMetricCard("Доп. занятия", sport.extra, surfaceColor, borderColor, textPrimary, textMuted, Modifier.weight(1f))
+                                        SportMetricCard("Прочая активность", sport.other, surfaceColor, borderColor, textPrimary, textMuted, Modifier.weight(1f))
+                                    }
                                 }
                             }
                         }
-                    }
-                }
-                else -> {
-                    val grades = iaisData.grades
-                    if (grades.isEmpty()) {
-                        item {
-                            Surface(shape = RoundedCornerShape(18.dp), color = surfaceColor, modifier = Modifier.fillMaxWidth()) {
-                                Text("Записей в зачётной книжке пока нет.", color = textMuted, modifier = Modifier.padding(18.dp))
+                        1 -> {
+                            val notifs = iaisData.notifications
+                            if (notifs.isEmpty()) {
+                                item {
+                                    Surface(shape = RoundedCornerShape(18.dp), color = surfaceColor, modifier = Modifier.fillMaxWidth()) {
+                                        Text("Уведомлений из ИАИС пока нет.", color = textMuted, modifier = Modifier.padding(18.dp))
+                                    }
+                                }
+                            } else {
+                                items(notifs, key = { "${it.date}_${it.subject}_${it.text.hashCode()}" }) { n ->
+                                    Surface(
+                                        shape = RoundedCornerShape(16.dp), color = surfaceColor, border = BorderStroke(1.dp, borderColor),
+                                        modifier = Modifier.fillMaxWidth().animateItem(),
+                                    ) {
+                                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                                if (n.subject.isNotBlank()) {
+                                                    Text(n.subject, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = textPrimary, modifier = Modifier.weight(1f))
+                                                }
+                                                if (n.date.isNotBlank()) {
+                                                    Text(n.date, fontSize = 11.5.sp, color = accentColor, fontWeight = FontWeight.Medium)
+                                                }
+                                            }
+                                            Text(n.text, fontSize = 13.sp, color = if (n.subject.isNotBlank()) textMuted else textPrimary, lineHeight = 18.5.sp)
+                                        }
+                                    }
+                                }
                             }
                         }
-                    } else {
-                        items(grades) { g ->
-                            Surface(
-                                shape = RoundedCornerShape(16.dp), color = surfaceColor, border = BorderStroke(1.dp, borderColor),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(g.subject, fontWeight = FontWeight.SemiBold, color = textPrimary, fontSize = 14.5.sp)
-                                        Text(g.kind, color = textMuted, fontSize = 12.sp)
+                        else -> {
+                            val grades = iaisData.grades
+                            if (grades.isEmpty()) {
+                                item {
+                                    Surface(shape = RoundedCornerShape(18.dp), color = surfaceColor, modifier = Modifier.fillMaxWidth()) {
+                                        Text("Записей в зачётной книжке пока нет.", color = textMuted, modifier = Modifier.padding(18.dp))
                                     }
-                                    Surface(shape = RoundedCornerShape(10.dp), color = elevatedColor) {
-                                        Text(g.grade, color = accentColor, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                                }
+                            } else {
+                                items(grades, key = { "${it.subject}_${it.kind}_${it.grade}" }) { g ->
+                                    Surface(
+                                        shape = RoundedCornerShape(16.dp), color = surfaceColor, border = BorderStroke(1.dp, borderColor),
+                                        modifier = Modifier.fillMaxWidth().animateItem(),
+                                    ) {
+                                        Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(g.subject, fontWeight = FontWeight.SemiBold, color = textPrimary, fontSize = 14.5.sp)
+                                                Text(g.kind, color = textMuted, fontSize = 12.sp)
+                                            }
+                                            Surface(shape = RoundedCornerShape(10.dp), color = elevatedColor) {
+                                                Text(g.grade, color = accentColor, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -297,24 +323,34 @@ private fun SportRingHero(
     onGoalChanged: (Int) -> Unit,
 ) {
     val safeGoal = goal.coerceAtLeast(1)
-    val pct = (sport.total.toFloat() / safeGoal.toFloat()).coerceIn(0f, 1f)
+    val targetPct = (sport.total.toFloat() / safeGoal.toFloat()).coerceIn(0f, 1f)
+    val animatedPct by animateFloatAsState(
+        targetValue = targetPct,
+        animationSpec = tween(420, easing = MotionStandardEasing),
+        label = "sportPct",
+    )
+    val animatedTotal by animateIntAsState(
+        targetValue = sport.total,
+        animationSpec = tween(320, easing = MotionStandardEasing),
+        label = "sportTotal",
+    )
     val left = (safeGoal - sport.total).coerceAtLeast(0)
     Surface(shape = RoundedCornerShape(24.dp), color = heroColor, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             Box(Modifier.size(86.dp), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
                     drawArc(Color(0x30FFFFFF), -90f, 360f, false, style = Stroke(16f, cap = StrokeCap.Round))
-                    drawArc(Color(0xFFF07B9A), -90f, 360f * pct, false, style = Stroke(16f, cap = StrokeCap.Round))
+                    drawArc(Color(0xFFF07B9A), -90f, 360f * animatedPct, false, style = Stroke(16f, cap = StrokeCap.Round))
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("${sport.total}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("$animatedTotal", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Text("из $safeGoal", color = Color(0xB8FFFFFF), fontSize = 10.sp)
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
                 Text("Баллы за семестр", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (left > 0) "До зачёта ($safeGoal) ещё $left" else "Зачёт ($safeGoal) набран! ✓",
+                    if (left > 0) "До зачёта ($safeGoal) ещё $left" else "Зачёт ($safeGoal) набран!",
                     color = Color(0xD6FFFFFF), fontSize = 13.sp,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -346,10 +382,11 @@ private fun SportMetricCard(
     textMuted: Color,
     modifier: Modifier = Modifier,
 ) {
+    val animatedVal by animateIntAsState(value, tween(280, easing = MotionStandardEasing), label = "sm")
     Surface(shape = RoundedCornerShape(18.dp), color = surfaceColor, border = BorderStroke(1.dp, borderColor), modifier = modifier) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(label, fontSize = 12.5.sp, color = textMuted)
-            Text("$value", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = textPrimary)
+            Text("$animatedVal", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = textPrimary)
         }
     }
 }

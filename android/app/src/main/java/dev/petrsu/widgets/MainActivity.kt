@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -13,9 +14,12 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -32,8 +36,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -51,6 +60,7 @@ import dev.petrsu.widgets.widget.DayScheduleWidgetProvider
 import dev.petrsu.widgets.widget.NextLessonWidgetProvider
 import dev.petrsu.widgets.widget.WidgetUpdater
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
@@ -139,6 +149,40 @@ private val DeadlineRed = Color(0xFFF06A78)
 private val ExamPurple = Color(0xFFC09BFF)
 private val ImportantGreen = Color(0xFF52D18A)
 
+// Дисциплина анимаций /design: cubic-bezier(0.2, 0, 0, 1), учёт prefers-reduced-motion
+private val StandardMotionEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
+private fun isReducedMotionEnabled(context: Context): Boolean = runCatching {
+    Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+}.getOrDefault(false)
+
+private val TelegramPlaneIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "TelegramPlane",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).apply {
+        path(
+            stroke = SolidColor(Color.White),
+            strokeLineWidth = 1.75f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
+        ) {
+            moveTo(21.2f, 4.4f)
+            lineTo(2.9f, 11.5f)
+            lineTo(9.6f, 14.1f)
+            lineTo(18.2f, 7.6f)
+            lineTo(11.9f, 15.6f)
+            lineTo(11.6f, 20.1f)
+            lineTo(14.9f, 17.0f)
+            lineTo(18.5f, 19.7f)
+            close()
+        }
+    }.build()
+}
+
 private fun tagColor(tag: String): Color = when (tag) {
     "deadline" -> DeadlineRed
     "exam" -> ExamPurple
@@ -160,7 +204,6 @@ class MainActivity : ComponentActivity() {
             PetrsuApp()
         }
     }
-
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -168,6 +211,7 @@ class MainActivity : ComponentActivity() {
 fun PetrsuApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val reducedMotion = remember { isReducedMotionEnabled(context) }
 
     var tab by remember { mutableIntStateOf(0) }
     var themeId by remember { mutableStateOf(PetrsuRepository.getAppTheme(context)) }
@@ -185,11 +229,15 @@ fun PetrsuApp() {
     var sportGoal by remember { mutableIntStateOf(PetrsuRepository.getSportGoal(context)) }
     var snowMode by remember { mutableStateOf(PetrsuRepository.isSnowMode(context)) }
     var customChallenges by remember { mutableStateOf(PetrsuRepository.getCustomChallenges(context)) }
+    var globalChallenges by remember { mutableStateOf(CommunityRepository.getCachedGlobalChallenges(context)) }
+    var globalProgress by remember { mutableStateOf(CommunityRepository.getGlobalChallengeProgressMap(context)) }
+
+    var topUpdateBanner by remember { mutableStateOf<UpdateInfo?>(null) }
+    var showTopUpdateBanner by remember { mutableStateOf(false) }
+
     var loading by remember { mutableStateOf(group.isNotBlank() && bundle == null) }
     var error by remember { mutableStateOf<String?>(null) }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
-
-    // Пара + точная дата для модального окна заметки/посещаемости
     var activeLessonSheet by remember { mutableStateOf<Pair<Lesson, String>?>(null) }
 
     fun reload(targetGroup: String = group) {
@@ -213,6 +261,30 @@ fun PetrsuApp() {
         if (group.isNotBlank()) {
             bundle = PetrsuRepository.getCachedBundle(context, group)
             reload(group)
+        }
+    }
+
+    // Фоновая подгрузка глобальных челленджей и однократное верхнее уведомление о новом обновлении
+    LaunchedEffect(Unit) {
+        val fetchedGlobals = withContext(Dispatchers.IO) {
+            runCatching { CommunityRepository.fetchGlobalChallenges(context) }.getOrNull()
+        }
+        if (fetchedGlobals != null) globalChallenges = fetchedGlobals
+
+        val upd = withContext(Dispatchers.IO) {
+            runCatching { AppUpdater.checkForUpdate(context) }.getOrNull()
+        }
+        if (upd != null && upd.hasUpdate && AppUpdater.shouldShowTopNotificationOnce(context, upd.latestVersion)) {
+            AppUpdater.markTopNotificationShown(context, upd.latestVersion)
+            topUpdateBanner = upd
+            showTopUpdateBanner = true
+        }
+    }
+
+    LaunchedEffect(showTopUpdateBanner) {
+        if (showTopUpdateBanner) {
+            delay(12_000L)
+            showTopUpdateBanner = false
         }
     }
 
@@ -326,7 +398,6 @@ fun PetrsuApp() {
                             Spacer(Modifier.height(6.dp))
                             HorizontalDivider(color = p.border)
                             Spacer(Modifier.height(6.dp))
-                            // Переключатель новогоднего режима (снег) в левой шторке
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -344,6 +415,21 @@ fun PetrsuApp() {
                                     },
                                 )
                             }
+                            NavigationDrawerItem(
+                                label = {
+                                    Column {
+                                        Text("Telegram-канал проекта", fontSize = 14.sp, color = p.textPrimary)
+                                        Text("t.me/petrsuwidgets", fontSize = 11.5.sp, color = p.accent)
+                                    }
+                                },
+                                selected = false,
+                                onClick = {
+                                    scope.launch { drawerState.close() }
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/petrsuwidgets"))) }
+                                },
+                                icon = { Icon(TelegramPlaneIcon, null, tint = p.accent) },
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
                             NavigationDrawerItem(
                                 label = { Text("Открыть Moodle 2") }, selected = false,
                                 onClick = {
@@ -369,102 +455,245 @@ fun PetrsuApp() {
                 },
             ) { padding ->
                 val openDrawer: () -> Unit = { scope.launch { drawerState.open() } }
-                Box(Modifier.fillMaxSize().padding(padding)) {
-                AnimatedContent(
-                    targetState = tab,
-                    modifier = Modifier.fillMaxSize(),
-                    transitionSpec = {
-                        (fadeIn(tween(160)) + slideInVertically(tween(180, easing = FastOutSlowInEasing)) { it / 30 })
-                            .togetherWith(fadeOut(tween(100)))
-                    },
-                    label = "tabTransition",
-                ) { currentTab ->
-                    when (currentTab) {
-                        0 -> TodayScreen(
-                            p = p, group = group, bundle = bundle, colors = colors, subgroups = subgroups,
-                            notes = notes, attended = attended, loading = loading, error = error,
-                            onRefresh = { reload() },
-                            onOpenDrawer = openDrawer,
-                            onLessonClick = { l, d -> activeLessonSheet = l to d },
-                        )
-                        1 -> ScheduleScreen(
-                            p = p, group = group, bundle = bundle, colors = colors, subgroups = subgroups,
-                            notes = notes, attended = attended, loading = loading,
-                            onRefresh = { reload() },
-                            onOpenDrawer = openDrawer,
-                            onLessonClick = { l, d -> activeLessonSheet = l to d },
-                        )
-                        2 -> IaisScreen(
-                            surfaceColor = p.surface, elevatedColor = p.elevated, heroColor = p.hero,
-                            borderColor = p.border, textPrimary = p.textPrimary, textMuted = p.textMuted,
-                            accentColor = p.accent,
-                            sportGoal = sportGoal,
-                            onSportGoalChanged = { g ->
-                                sportGoal = g
-                                PetrsuRepository.setSportGoal(context, g)
-                            },
-                            onSportUpdated = { sportTotal = it },
-                            onAuthChanged = { isAdmin = it },
-                            onOpenDrawer = openDrawer,
-                        )
-                        3 -> StatsScreen(
-                            p = p, group = group, bundle = bundle, colors = colors,
-                            subgroups = subgroups, notes = notes, attended = attended,
-                            sportTotal = sportTotal, sportGoal = sportGoal,
-                            customChallenges = customChallenges,
-                            onAddChallenge = { title, sub, tgt ->
-                                customChallenges = PetrsuRepository.addCustomChallenge(context, title, sub, tgt)
-                            },
-                            onStepChallenge = { id, delta ->
-                                customChallenges = PetrsuRepository.stepCustomChallenge(context, id, delta)
-                            },
-                            onDeleteChallenge = { id ->
-                                customChallenges = PetrsuRepository.deleteCustomChallenge(context, id)
-                            },
-                            onOpenDrawer = openDrawer,
-                        )
-                        5 -> WidgetBuilderScreen(
-                            p = p,
-                            group = group,
-                            cfg = widgetCfg,
-                            onCfgChanged = { nextCfg ->
-                                widgetCfg = nextCfg
-                                PetrsuRepository.saveWidgetConfig(context, nextCfg)
-                                WidgetUpdater.updateAllFromCache(context)
-                            },
-                            onOpenDrawer = openDrawer,
-                        )
-                        6 -> TeacherReviewsScreen(p = p, bundle = bundle, onOpenDrawer = openDrawer)
-                        7 -> AnnouncementsScreen(p = p, isAdmin = isAdmin, onOpenAdmin = { tab = 8 }, onOpenDrawer = openDrawer)
-                        8 -> AdminScreen(p = p, onOpenDrawer = openDrawer)
-                        else -> ProfileScreen(
-                            p = p, currentGroup = group, bundle = bundle, themeId = themeId,
-                            colors = colors, subgroups = subgroups, widgetCfg = widgetCfg,
-                            onGroupSelected = { newGroup ->
-                                PetrsuRepository.setSelectedGroup(context, newGroup)
-                                group = newGroup
-                            },
-                            onThemeChanged = { nextId ->
-                                themeId = nextId
-                                PetrsuRepository.setAppTheme(context, nextId)
-                            },
-                            onColorsChanged = { nextColors ->
-                                colors = nextColors
-                                PetrsuRepository.saveLessonColors(context, nextColors)
-                            },
-                            onSubgroupChanged = { subj, sg ->
-                                PetrsuRepository.setSubjectSubgroup(context, subj, sg)
-                                subgroups = PetrsuRepository.getSubjectSubgroups(context)
-                                WidgetUpdater.updateAllFromCache(context)
-                            },
-                            onOpenWidgetBuilder = { tab = 5 },
-                            onOpenDrawer = openDrawer,
-                        )
+                val onSubgroupUpdate: (String, String?) -> Unit = { subj, sg ->
+                    PetrsuRepository.setSubjectSubgroup(context, subj, sg)
+                    subgroups = PetrsuRepository.getSubjectSubgroups(context)
+                    WidgetUpdater.updateAllFromCache(context)
+                }
+                val onBulkSubgroupUpdate: (Int?) -> Unit = { num ->
+                    bundle?.let { b ->
+                        PetrsuRepository.applySubgroupToAllNumbered(context, b, num)
+                        subgroups = PetrsuRepository.getSubjectSubgroups(context)
+                        WidgetUpdater.updateAllFromCache(context)
                     }
                 }
-                if (snowMode) {
-                    SnowfallOverlay(isDark = p.isDark)
-                }
+
+                Box(Modifier.fillMaxSize().padding(padding)) {
+                    AnimatedContent(
+                        targetState = tab,
+                        modifier = Modifier.fillMaxSize(),
+                        transitionSpec = {
+                            if (reducedMotion) {
+                                EnterTransition.None togetherWith ExitTransition.None
+                            } else if (initialState in 0..2 && targetState in 0..2) {
+                                val dir = if (targetState >= initialState) 1 else -1
+                                (fadeIn(tween(180, easing = StandardMotionEasing)) +
+                                    slideInHorizontally(tween(210, easing = StandardMotionEasing)) { dir * (it / 12) })
+                                    .togetherWith(
+                                        fadeOut(tween(110)) +
+                                            slideOutHorizontally(tween(170, easing = StandardMotionEasing)) { -dir * (it / 16) }
+                                    )
+                            } else {
+                                (fadeIn(tween(170, easing = StandardMotionEasing)) +
+                                    slideInVertically(tween(200, easing = StandardMotionEasing)) { it / 28 })
+                                    .togetherWith(fadeOut(tween(110)))
+                            }
+                        },
+                        label = "tabTransition",
+                    ) { currentTab ->
+                        when (currentTab) {
+                            0 -> TodayScreen(
+                                p = p, group = group, bundle = bundle, colors = colors, subgroups = subgroups,
+                                notes = notes, attended = attended, loading = loading, error = error,
+                                reducedMotion = reducedMotion,
+                                onRefresh = { reload() },
+                                onOpenDrawer = openDrawer,
+                                onLessonClick = { l, d -> activeLessonSheet = l to d },
+                            )
+                            1 -> ScheduleScreen(
+                                p = p, group = group, bundle = bundle, colors = colors, subgroups = subgroups,
+                                notes = notes, attended = attended, loading = loading,
+                                reducedMotion = reducedMotion,
+                                onRefresh = { reload() },
+                                onSubgroupChanged = onSubgroupUpdate,
+                                onBulkSubgroup = onBulkSubgroupUpdate,
+                                onOpenDrawer = openDrawer,
+                                onLessonClick = { l, d -> activeLessonSheet = l to d },
+                            )
+                            2 -> IaisScreen(
+                                surfaceColor = p.surface, elevatedColor = p.elevated, heroColor = p.hero,
+                                borderColor = p.border, textPrimary = p.textPrimary, textMuted = p.textMuted,
+                                accentColor = p.accent,
+                                sportGoal = sportGoal,
+                                onSportGoalChanged = { g ->
+                                    sportGoal = g
+                                    PetrsuRepository.setSportGoal(context, g)
+                                },
+                                onSportUpdated = { sportTotal = it },
+                                onAuthChanged = { isAdmin = it },
+                                onOpenDrawer = openDrawer,
+                            )
+                            3 -> StatsScreen(
+                                p = p, group = group, bundle = bundle, colors = colors,
+                                subgroups = subgroups, notes = notes, attended = attended,
+                                sportTotal = sportTotal, sportGoal = sportGoal,
+                                isAdmin = isAdmin,
+                                customChallenges = customChallenges,
+                                globalChallenges = globalChallenges,
+                                globalProgress = globalProgress,
+                                onAddPersonalChallenge = { title, sub, tgt ->
+                                    customChallenges = PetrsuRepository.addCustomChallenge(context, title, sub, tgt)
+                                },
+                                onAddGlobalChallenge = { title, sub, tgt, metric ->
+                                    scope.launch {
+                                        val res = withContext(Dispatchers.IO) {
+                                            CommunityRepository.publishGlobalChallenge(context, title, sub, tgt, metric)
+                                        }
+                                        res.fold(
+                                            onSuccess = {
+                                                globalChallenges = it
+                                                Toast.makeText(context, "Челлендж опубликован для всех", Toast.LENGTH_SHORT).show()
+                                            },
+                                            onFailure = { e ->
+                                                Toast.makeText(context, "Ошибка публикации: ${e.message}", Toast.LENGTH_LONG).show()
+                                            },
+                                        )
+                                    }
+                                },
+                                onStepChallenge = { id, delta, isGlobalItem ->
+                                    if (isGlobalItem) {
+                                        globalProgress = CommunityRepository.stepGlobalChallengeProgress(context, id, delta)
+                                    } else {
+                                        customChallenges = PetrsuRepository.stepCustomChallenge(context, id, delta)
+                                    }
+                                },
+                                onDeleteChallenge = { id, isGlobalItem ->
+                                    if (isGlobalItem) {
+                                        scope.launch {
+                                            val res = withContext(Dispatchers.IO) {
+                                                CommunityRepository.deleteGlobalChallengeRemote(context, id)
+                                            }
+                                            res.onSuccess {
+                                                globalChallenges = it
+                                                Toast.makeText(context, "Глобальный челлендж удалён", Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    } else {
+                                        customChallenges = PetrsuRepository.deleteCustomChallenge(context, id)
+                                    }
+                                },
+                                onRefreshGlobals = {
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            runCatching { CommunityRepository.fetchGlobalChallenges(context) }.getOrNull()
+                                        }?.let { globalChallenges = it }
+                                    }
+                                },
+                                onOpenDrawer = openDrawer,
+                            )
+                            5 -> WidgetBuilderScreen(
+                                p = p,
+                                group = group,
+                                cfg = widgetCfg,
+                                onCfgChanged = { nextCfg ->
+                                    widgetCfg = nextCfg
+                                    PetrsuRepository.saveWidgetConfig(context, nextCfg)
+                                    WidgetUpdater.forcePushStyleToLauncher(context)
+                                },
+                                onOpenDrawer = openDrawer,
+                            )
+                            6 -> TeacherReviewsScreen(p = p, bundle = bundle, onOpenDrawer = openDrawer)
+                            7 -> AnnouncementsScreen(p = p, isAdmin = isAdmin, onOpenAdmin = { tab = 8 }, onOpenDrawer = openDrawer)
+                            8 -> AdminScreen(
+                                p = p,
+                                onGlobalChallengesChanged = { globalChallenges = it },
+                                onOpenDrawer = openDrawer,
+                            )
+                            else -> ProfileScreen(
+                                p = p, currentGroup = group, bundle = bundle, themeId = themeId,
+                                colors = colors, subgroups = subgroups,
+                                reducedMotion = reducedMotion,
+                                onGroupSelected = { newGroup ->
+                                    PetrsuRepository.setSelectedGroup(context, newGroup)
+                                    group = newGroup
+                                },
+                                onThemeChanged = { nextId ->
+                                    themeId = nextId
+                                    PetrsuRepository.setAppTheme(context, nextId)
+                                },
+                                onColorsChanged = { nextColors ->
+                                    colors = nextColors
+                                    PetrsuRepository.saveLessonColors(context, nextColors)
+                                },
+                                onSubgroupChanged = onSubgroupUpdate,
+                                onBulkSubgroup = onBulkSubgroupUpdate,
+                                onOpenWidgetBuilder = { tab = 5 },
+                                onOpenDrawer = openDrawer,
+                            )
+                        }
+                    }
+
+                    if (snowMode && !reducedMotion) {
+                        SnowfallOverlay(isDark = p.isDark)
+                    }
+
+                    // Однократное всплывающее сверху уведомление при выходе новой версии приложения
+                    AnimatedVisibility(
+                        visible = showTopUpdateBanner && topUpdateBanner != null,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        enter = if (reducedMotion) fadeIn(tween(100)) else {
+                            slideInVertically(tween(240, easing = StandardMotionEasing)) { -it - 32 } + fadeIn(tween(180))
+                        },
+                        exit = if (reducedMotion) fadeOut(tween(100)) else {
+                            slideOutVertically(tween(180, easing = StandardMotionEasing)) { -it - 32 } + fadeOut(tween(130))
+                        },
+                    ) {
+                        val upd = topUpdateBanner
+                        if (upd != null) {
+                            Surface(
+                                shape = RoundedCornerShape(18.dp),
+                                color = p.elevated,
+                                border = BorderStroke(1.dp, p.accent.copy(alpha = 0.5f)),
+                                shadowElevation = 8.dp,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(Icons.Rounded.SystemUpdate, null, tint = p.accent, modifier = Modifier.size(22.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            "Доступно обновление v${upd.latestVersion}",
+                                            fontSize = 13.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = p.textPrimary,
+                                        )
+                                        Text(
+                                            upd.notes.lineSequence().firstOrNull { it.isNotBlank() }?.take(64)
+                                                ?: "Нажмите «Обновить» для загрузки APK",
+                                            fontSize = 11.5.sp,
+                                            color = p.textMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    Button(
+                                        onClick = {
+                                            showTopUpdateBanner = false
+                                            AppUpdater.startDownload(context, upd)
+                                            Toast.makeText(context, "Загрузка обновления началась", Toast.LENGTH_SHORT).show()
+                                        },
+                                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                        modifier = Modifier.height(34.dp),
+                                        shape = RoundedCornerShape(99.dp),
+                                    ) {
+                                        Text("Обновить", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    }
+                                    IconButton(
+                                        onClick = { showTopUpdateBanner = false },
+                                        modifier = Modifier.size(28.dp),
+                                    ) {
+                                        Icon(Icons.Rounded.Close, "Закрыть", tint = p.textMuted, modifier = Modifier.size(17.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -490,70 +719,64 @@ fun PetrsuApp() {
                 ) {
                     Text(lesson.title, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
                     Text(
-                        "$exactDate · ${lesson.startTime}–${lesson.endTime} · ауд. ${lesson.classroom.ifBlank { "—" }}",
+                        "$exactDate · ${lesson.startTime}–${lesson.endTime} · ауд. ${lesson.cleanClassroom().ifBlank { "—" }}",
                         fontSize = 13.sp, color = p.textMuted,
                     )
-                    if (lesson.lecturer.isNotBlank()) {
-                        Text(lesson.lecturer, fontSize = 13.sp, color = p.textMuted)
-                    }
 
-                    // Отметка посещения пары (идёт в статистику и челленджи!)
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = if (isAttended) ImportantGreen.copy(alpha = 0.16f) else p.elevated,
+                        border = BorderStroke(1.dp, if (isAttended) ImportantGreen else p.border),
                         modifier = Modifier.fillMaxWidth().clickable {
-                            val meta = "${lesson.kindKey()}|${if (lesson.startTime.startsWith("08:")) "early" else "std"}"
+                            val meta = buildString {
+                                append(lesson.kindKey())
+                                if (lesson.startTime.startsWith("08:")) append("|early")
+                            }
                             PetrsuRepository.toggleAttended(context, key, meta)
                             attended = PetrsuRepository.getAttendedMap(context)
                         },
                     ) {
-                        Row(
-                            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+                        Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                if (isAttended) "Отмечено: был на паре ✓" else "Отметить посещение пары",
+                                if (isAttended) "Пара посещена (засчитано в челленджи)" else "Отметить посещение пары",
+                                fontSize = 13.5.sp, fontWeight = FontWeight.Medium,
                                 color = if (isAttended) ImportantGreen else p.textPrimary,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 14.sp,
                             )
                             Icon(
                                 if (isAttended) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                                contentDescription = null,
-                                tint = if (isAttended) ImportantGreen else p.textMuted,
+                                null, tint = if (isAttended) ImportantGreen else p.textMuted,
                             )
                         }
                     }
 
-                    // Выбор метки (Обычная / Дедлайн / Контрольная / Важно)
-                    Text("Тип метки", fontSize = 12.5.sp, color = p.textMuted)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("normal" to "Заметка", "deadline" to "Дедлайн", "exam" to "Контрольная", "important" to "Важно").forEach { (id, lbl) ->
+                        listOf(
+                            "normal" to "Заметка",
+                            "deadline" to "Дедлайн",
+                            "exam" to "Контрольная",
+                            "important" to "Важно",
+                        ).forEach { (id, label) ->
                             val active = selectedTag == id
-                            val c = tagColor(id)
-                            Surface(
-                                shape = RoundedCornerShape(99.dp),
-                                color = if (active) c.copy(alpha = 0.24f) else p.elevated,
-                                border = BorderStroke(1.dp, if (active) c else Color.Transparent),
-                                modifier = Modifier.clickable { selectedTag = id },
-                            ) {
-                                Text(lbl, color = if (active) c else p.textMuted, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
-                            }
+                            FilterChip(
+                                selected = active,
+                                onClick = { selectedTag = id },
+                                label = { Text(label, fontSize = 12.sp) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = tagColor(id).copy(alpha = 0.24f),
+                                    selectedLabelColor = tagColor(id),
+                                ),
+                            )
                         }
                     }
 
                     OutlinedTextField(
                         value = draft,
                         onValueChange = { draft = it },
-                        label = { Text("Текст заметки") },
-                        placeholder = { Text("Сдать лабу, принести конспект, дедлайн...") },
-                        minLines = 2,
-                        maxLines = 4,
+                        placeholder = { Text("Что сдать или подготовить к этой дате...") },
+                        minLines = 3, maxLines = 5,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(14.dp),
                     )
-
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (existingNote != null) {
                             OutlinedButton(
@@ -563,9 +786,8 @@ fun PetrsuApp() {
                                     WidgetUpdater.updateAllFromCache(context)
                                     activeLessonSheet = null
                                 },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(99.dp),
-                            ) { Text("Удалить", color = DeadlineRed) }
+                                modifier = Modifier.weight(1f), shape = RoundedCornerShape(99.dp),
+                            ) { Text("Удалить") }
                         }
                         Button(
                             onClick = {
@@ -573,10 +795,8 @@ fun PetrsuApp() {
                                 notes = PetrsuRepository.getAllNotes(context)
                                 WidgetUpdater.updateAllFromCache(context)
                                 activeLessonSheet = null
-                                Toast.makeText(context, "Сохранено", Toast.LENGTH_SHORT).show()
                             },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(99.dp),
+                            modifier = Modifier.weight(1f), shape = RoundedCornerShape(99.dp),
                         ) { Text("Сохранить") }
                     }
                     Spacer(Modifier.height(16.dp))
@@ -584,12 +804,34 @@ fun PetrsuApp() {
             }
         }
     }
+}
 
+@Composable
+private fun rememberPressScale(
+    interactionSource: MutableInteractionSource,
+    reducedMotion: Boolean,
+    pressedScale: Float = 0.976f,
+): Float {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && !reducedMotion) pressedScale else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "pressScale",
+    )
+    return scale
 }
 
 @Composable
 fun AnimatedWavyProgress(progress: Float, animated: Boolean, modifier: Modifier = Modifier) {
     val path = remember { Path() }
+    val smoothProgress by animateFloatAsState(
+        targetValue = progress.coerceIn(0.05f, 1f),
+        animationSpec = tween(320, easing = StandardMotionEasing),
+        label = "wavePct",
+    )
     val phase = if (animated) {
         val infinite = rememberInfiniteTransition(label = "wave")
         infinite.animateFloat(
@@ -603,7 +845,7 @@ fun AnimatedWavyProgress(progress: Float, animated: Boolean, modifier: Modifier 
     Canvas(modifier = modifier.fillMaxWidth().height(16.dp)) {
         val w = size.width
         val cy = size.height / 2f
-        val splitX = w * progress.coerceIn(0.05f, 1f)
+        val splitX = w * smoothProgress
         if (splitX < w - 6f) {
             drawLine(Color(0x4DB8CBFA), Offset(splitX + 4f, cy), Offset(w - 3f, cy), 4.2f, StrokeCap.Round)
             drawCircle(Color(0x80B8CBFA), 3.2f, Offset(w - 3f, cy))
@@ -618,7 +860,6 @@ fun AnimatedWavyProgress(progress: Float, animated: Boolean, modifier: Modifier 
         }
         drawPath(path, Color(0xFFC5D4FF), style = Stroke(4.6f, cap = StrokeCap.Round))
     }
-
 }
 
 @Composable
@@ -632,6 +873,7 @@ fun TodayScreen(
     attended: Map<String, String>,
     loading: Boolean,
     error: String?,
+    reducedMotion: Boolean,
     onRefresh: () -> Unit,
     onOpenDrawer: () -> Unit,
     onLessonClick: (Lesson, String) -> Unit,
@@ -672,10 +914,19 @@ fun TodayScreen(
                 val l = currentOrNext.lesson
                 val exactDate = LocalDate.now().plusDays(currentOrNext.dayOffset.toLong()).format(PetrsuRepository.DATE_FMT)
                 val heroNote = notes[l.noteKey(exactDate)] ?: notes[l.noteKey()]
+                val heroInteraction = remember { MutableInteractionSource() }
+                val heroScale = rememberPressScale(heroInteraction, reducedMotion, 0.98f)
+                val sgTag = remember(l) { PetrsuRepository.subgroupTagOf(l) }
+
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     color = p.hero,
-                    modifier = Modifier.fillMaxWidth().clickable { onLessonClick(l, exactDate) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer { scaleX = heroScale; scaleY = heroScale }
+                        .clickable(interactionSource = heroInteraction, indication = LocalIndication.current) {
+                            onLessonClick(l, exactDate)
+                        },
                 ) {
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -691,12 +942,16 @@ fun TodayScreen(
                             Text(formatDeltaRu(currentOrNext.leftMinutes, currentOrNext.isNow), color = Color(0xFFE6EEFF), fontSize = 12.sp, fontWeight = FontWeight.Medium)
                         }
                         Text(l.title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, lineHeight = 25.sp)
-                        val sub = listOf(l.type, l.lecturer).filter { it.isNotBlank() }.joinToString(" · ")
+                        val sub = listOfNotNull(
+                            sgTag.takeIf { it.isNotBlank() },
+                            l.type.takeIf { it.isNotBlank() },
+                            l.lecturer.takeIf { it.isNotBlank() },
+                        ).joinToString(" · ")
                         if (sub.isNotBlank()) Text(sub, color = Color(0xFFC0D0F2), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
 
                         Spacer(Modifier.height(4.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(l.classroom.ifBlank { "—" }, color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                            Text(l.cleanClassroom().ifBlank { "—" }, color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
                             Surface(shape = RoundedCornerShape(99.dp), color = Color(0xFFC5D4FF)) {
                                 Text("${l.startTime}–${l.endTime}", color = Color(0xFF0E1A36), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp))
                             }
@@ -705,7 +960,7 @@ fun TodayScreen(
                             Text("${tagLabel(heroNote.tag)}: ${heroNote.text}", color = tagColor(heroNote.tag), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
                         }
                         Spacer(Modifier.height(4.dp))
-                        AnimatedWavyProgress(progress = currentOrNext.progress, animated = currentOrNext.isNow)
+                        AnimatedWavyProgress(progress = currentOrNext.progress, animated = currentOrNext.isNow && !reducedMotion)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(l.startTime, color = Color(0xFFB8C7EC), fontSize = 11.sp)
                             Text(if (heroNote == null) "Нажмите для заметки / отметки" else l.endTime, color = Color(0xFFB8C7EC), fontSize = 11.sp)
@@ -736,19 +991,22 @@ fun TodayScreen(
                 val isNow = nowMin in lesson.startMinutes()..lesson.endMinutes()
                 val pct = if (isNow) ((nowMin - lesson.startMinutes()).toFloat() / (lesson.endMinutes() - lesson.startMinutes()).coerceAtLeast(1)).coerceIn(0.05f, 1f) else 0f
                 val k = lesson.noteKey(todayDateStr)
-                LessonTimelineItem(
-                    p = p, lesson = lesson, accentColor = Color(colors.colorFor(lesson)),
-                    note = notes[k] ?: notes[lesson.noteKey()],
-                    isAttended = attended.containsKey(k),
-                    isNow = isNow, progress = pct, showLine = idx < todayLessons.lastIndex,
-                    onClick = { onLessonClick(lesson, todayDateStr) },
-                )
+                Box(Modifier.animateItem()) {
+                    LessonTimelineItem(
+                        p = p, lesson = lesson, accentColor = Color(colors.colorFor(lesson)),
+                        note = notes[k] ?: notes[lesson.noteKey()],
+                        isAttended = attended.containsKey(k),
+                        isNow = isNow, progress = pct, showLine = idx < todayLessons.lastIndex,
+                        reducedMotion = reducedMotion,
+                        onClick = { onLessonClick(lesson, todayDateStr) },
+                    )
+                }
             }
         }
     }
-
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ScheduleScreen(
     p: AppPalette,
@@ -759,7 +1017,10 @@ fun ScheduleScreen(
     notes: Map<String, LessonNote>,
     attended: Map<String, String>,
     loading: Boolean,
+    reducedMotion: Boolean,
     onRefresh: () -> Unit,
+    onSubgroupChanged: (String, String?) -> Unit,
+    onBulkSubgroup: (Int?) -> Unit,
     onOpenDrawer: () -> Unit,
     onLessonClick: (Lesson, String) -> Unit,
 ) {
@@ -767,129 +1028,251 @@ fun ScheduleScreen(
     val todayIdx = (today.dayOfWeek.value - 1).coerceIn(0, 6)
     var weekOffset by remember { mutableIntStateOf(0) }
     var selectedDay by remember { mutableIntStateOf(todayIdx) }
+    var showSubgroupsSheet by remember { mutableStateOf(false) }
+
+    val multiSubgroupSubjects = remember(bundle) { bundle?.let { PetrsuRepository.subjectsWithSubgroups(it) } ?: emptyMap() }
+    val configuredCount = remember(multiSubgroupSubjects, subgroups) {
+        multiSubgroupSubjects.keys.count { subgroups.containsKey(it) }
+    }
 
     val activeWeek = remember(bundle, weekOffset) {
         bundle?.let { PetrsuRepository.weekForOffset(it, weekOffset, today) } ?: "numerator"
     }
     val weekDates = remember(weekOffset) { PetrsuRepository.datesForWeekOffset(weekOffset, today) }
     val selectedDate = weekDates[selectedDay]
-    val selectedDateStr = selectedDate.format(PetrsuRepository.DATE_FMT)
     val daysShort = listOf("пн", "вт", "ср", "чт", "пт", "сб", "вс")
     val monthsNom = listOf("Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь")
-
-    val lessons = remember(bundle, activeWeek, selectedDay, subgroups) {
-        bundle?.let { PetrsuRepository.lessonsFor(it, activeWeek, selectedDay, subgroups) } ?: emptyList()
-    }
     val nowMin = LocalTime.now().let { it.hour * 60 + it.minute }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(top = 14.dp, bottom = 24.dp),
-    ) {
-        item(key = "sh") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.Menu, "Меню", tint = p.textPrimary) }
-                    Column {
-                        Text(monthsNom[selectedDate.monthValue - 1], fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
-                        Text(
-                            "${weekRu(activeWeek)} · гр. $group" + when {
-                                weekOffset == 0 -> ""
-                                weekOffset > 0 -> " · +$weekOffset нед."
-                                else -> " · $weekOffset нед."
-                            },
-                            fontSize = 12.5.sp, color = p.textMuted,
-                        )
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (weekOffset != 0) {
-                        TextButton(onClick = { weekOffset = 0; selectedDay = todayIdx }) {
-                            Text("Сегодня", color = p.accent, fontSize = 13.sp)
-                        }
-                    }
-                    IconButton(onClick = { weekOffset-- }) {
-                        Icon(Icons.Rounded.ChevronLeft, "Предыдущая неделя", tint = p.textPrimary)
-                    }
-                    IconButton(onClick = { weekOffset++ }) {
-                        Icon(Icons.Rounded.ChevronRight, "Следующая неделя", tint = p.textPrimary)
-                    }
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
+                IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.Menu, "Меню", tint = p.textPrimary) }
+                Column {
+                    Text(monthsNom[selectedDate.monthValue - 1], fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                    Text(
+                        "${weekRu(activeWeek)} · гр. $group" + when {
+                            weekOffset == 0 -> ""
+                            weekOffset > 0 -> " · +$weekOffset нед."
+                            else -> " · $weekOffset нед."
+                        },
+                        fontSize = 12.5.sp, color = p.textMuted,
+                    )
                 }
             }
-        }
-
-        // Полоса дней недели с реальными датами, цветными точками пар и красным индикатором дедлайна!
-        item(key = "strip") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                daysShort.forEachIndexed { idx, label ->
-                    val dDate = weekDates[idx]
-                    val dStr = dDate.format(PetrsuRepository.DATE_FMT)
-                    val dayList = bundle?.let { PetrsuRepository.lessonsFor(it, activeWeek, idx, subgroups) } ?: emptyList()
-                    val hasDeadline = dayList.any { l ->
-                        val nt = notes[l.noteKey(dStr)] ?: notes[l.noteKey()]
-                        nt?.tag == "deadline" || nt?.tag == "exam"
-                    }
-                    val active = idx == selectedDay
-                    val bgColor by animateColorAsState(if (active) p.pillBg else Color.Transparent, tween(150), label = "db")
-
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(bgColor)
-                            .border(
-                                width = if (hasDeadline && !active) 1.dp else 0.dp,
-                                color = if (hasDeadline && !active) DeadlineRed.copy(alpha = 0.65f) else Color.Transparent,
-                                shape = RoundedCornerShape(14.dp),
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (multiSubgroupSubjects.isNotEmpty()) {
+                    AssistChip(
+                        onClick = { showSubgroupsSheet = true },
+                        label = {
+                            Text(
+                                if (configuredCount > 0) "П/г $configuredCount/${multiSubgroupSubjects.size}" else "Подгруппы",
+                                fontSize = 11.5.sp,
                             )
-                            .clickable { selectedDay = idx }
-                            .padding(vertical = 8.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Text(label, fontSize = 11.sp, color = if (active) p.pillInk else p.textMuted)
-                        Text("${dDate.dayOfMonth}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (active) p.pillInk else p.textPrimary)
-                        Spacer(Modifier.height(2.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.height(6.dp)) {
-                            if (hasDeadline) {
-                                Box(Modifier.size(5.dp).clip(CircleShape).background(DeadlineRed))
-                            }
-                            dayList.take(if (hasDeadline) 3 else 4).forEach { l ->
-                                Box(Modifier.size(4.5.dp).clip(CircleShape).background(if (active) p.pillInk else Color(colors.colorFor(l))))
-                            }
+                        },
+                        modifier = Modifier.padding(end = 2.dp),
+                    )
+                }
+                if (weekOffset != 0) {
+                    TextButton(onClick = { weekOffset = 0; selectedDay = todayIdx }) {
+                        Text("Сегодня", color = p.accent, fontSize = 12.5.sp)
+                    }
+                }
+                IconButton(onClick = { weekOffset-- }) {
+                    Icon(Icons.Rounded.ChevronLeft, "Предыдущая неделя", tint = p.textPrimary)
+                }
+                IconButton(onClick = { weekOffset++ }) {
+                    Icon(Icons.Rounded.ChevronRight, "Следующая неделя", tint = p.textPrimary)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(10.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            daysShort.forEachIndexed { idx, label ->
+                val dDate = weekDates[idx]
+                val dStr = dDate.format(PetrsuRepository.DATE_FMT)
+                val dayList = bundle?.let { PetrsuRepository.lessonsFor(it, activeWeek, idx, subgroups) } ?: emptyList()
+                val hasDeadline = dayList.any { l ->
+                    val nt = notes[l.noteKey(dStr)] ?: notes[l.noteKey()]
+                    nt?.tag == "deadline" || nt?.tag == "exam"
+                }
+                val active = idx == selectedDay
+                val bgColor by animateColorAsState(
+                    if (active) p.pillBg else Color.Transparent,
+                    tween(160, easing = StandardMotionEasing),
+                    label = "dayBg",
+                )
+                val dayInteraction = remember { MutableInteractionSource() }
+                val dayScale = rememberPressScale(dayInteraction, reducedMotion, 0.93f)
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .graphicsLayer { scaleX = dayScale; scaleY = dayScale }
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(bgColor)
+                        .border(
+                            width = if (hasDeadline && !active) 1.dp else 0.dp,
+                            color = if (hasDeadline && !active) DeadlineRed.copy(alpha = 0.65f) else Color.Transparent,
+                            shape = RoundedCornerShape(14.dp),
+                        )
+                        .clickable(interactionSource = dayInteraction, indication = null) { selectedDay = idx }
+                        .padding(vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(label, fontSize = 11.sp, color = if (active) p.pillInk else p.textMuted)
+                    Text("${dDate.dayOfMonth}", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = if (active) p.pillInk else p.textPrimary)
+                    Spacer(Modifier.height(2.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.height(6.dp)) {
+                        if (hasDeadline) {
+                            Box(Modifier.size(5.dp).clip(CircleShape).background(DeadlineRed))
+                        }
+                        dayList.take(if (hasDeadline) 3 else 4).forEach { l ->
+                            Box(Modifier.size(4.5.dp).clip(CircleShape).background(if (active) p.pillInk else Color(colors.colorFor(l))))
                         }
                     }
                 }
             }
         }
 
-        if (loading && bundle == null) {
-            item(key = "sl") { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = p.accent) } }
-        } else if (lessons.isEmpty()) {
-            item(key = "se") {
-                Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("В этот день пар нет", fontWeight = FontWeight.SemiBold, color = p.textPrimary)
-                        Text("Перелистните неделю стрелками ◀ ▶ сверху", fontSize = 13.sp, color = p.textMuted)
+        Spacer(Modifier.height(10.dp))
+        val dayKey = weekOffset * 7 + selectedDay
+        AnimatedContent(
+            targetState = dayKey,
+            modifier = Modifier.weight(1f),
+            transitionSpec = {
+                if (reducedMotion) {
+                    EnterTransition.None togetherWith ExitTransition.None
+                } else {
+                    val dir = if (targetState >= initialState) 1 else -1
+                    (fadeIn(tween(170, easing = StandardMotionEasing)) +
+                        slideInHorizontally(tween(200, easing = StandardMotionEasing)) { dir * (it / 10) })
+                        .togetherWith(
+                            fadeOut(tween(110)) +
+                                slideOutHorizontally(tween(160, easing = StandardMotionEasing)) { -dir * (it / 14) }
+                        )
+                }
+            },
+            label = "scheduleDaySlide",
+        ) { targetDayKey ->
+            val targetOffset = Math.floorDiv(targetDayKey, 7)
+            val targetDayIdx = Math.floorMod(targetDayKey, 7)
+            val targetWeek = bundle?.let { PetrsuRepository.weekForOffset(it, targetOffset, today) } ?: "numerator"
+            val targetDateStr = PetrsuRepository.datesForWeekOffset(targetOffset, today)[targetDayIdx].format(PetrsuRepository.DATE_FMT)
+            val dayLessons = bundle?.let { PetrsuRepository.lessonsFor(it, targetWeek, targetDayIdx, subgroups) } ?: emptyList()
+
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(top = 2.dp, bottom = 24.dp),
+            ) {
+                if (loading && bundle == null) {
+                    item(key = "sl") { Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = p.accent) } }
+                } else if (dayLessons.isEmpty()) {
+                    item(key = "se") {
+                        Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("В этот день пар нет", fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                                Text("Перелистните неделю стрелками сверху", fontSize = 13.sp, color = p.textMuted)
+                            }
+                        }
+                    }
+                } else {
+                    itemsIndexed(dayLessons, key = { idx, l -> "${targetDateStr}_${l.startTime}_${l.title}_${l.lecturer}_$idx" }) { idx, lesson ->
+                        val isNow = targetOffset == 0 && targetDayIdx == todayIdx && nowMin in lesson.startMinutes()..lesson.endMinutes()
+                        val pct = if (isNow) ((nowMin - lesson.startMinutes()).toFloat() / (lesson.endMinutes() - lesson.startMinutes()).coerceAtLeast(1)).coerceIn(0.05f, 1f) else 0f
+                        val k = lesson.noteKey(targetDateStr)
+                        Box(Modifier.animateItem()) {
+                            LessonTimelineItem(
+                                p = p, lesson = lesson, accentColor = Color(colors.colorFor(lesson)),
+                                note = notes[k] ?: (if (targetOffset == 0) notes[lesson.noteKey()] else null),
+                                isAttended = attended.containsKey(k),
+                                isNow = isNow, progress = pct, showLine = idx < dayLessons.lastIndex,
+                                reducedMotion = reducedMotion,
+                                onClick = { onLessonClick(lesson, targetDateStr) },
+                            )
+                        }
                     }
                 }
-            }
-        } else {
-            itemsIndexed(lessons, key = { idx, l -> "${selectedDateStr}_${l.startTime}_${l.title}_$idx" }) { idx, lesson ->
-                val isNow = weekOffset == 0 && selectedDay == todayIdx && nowMin in lesson.startMinutes()..lesson.endMinutes()
-                val pct = if (isNow) ((nowMin - lesson.startMinutes()).toFloat() / (lesson.endMinutes() - lesson.startMinutes()).coerceAtLeast(1)).coerceIn(0.05f, 1f) else 0f
-                val k = lesson.noteKey(selectedDateStr)
-                LessonTimelineItem(
-                    p = p, lesson = lesson, accentColor = Color(colors.colorFor(lesson)),
-                    note = notes[k] ?: (if (weekOffset == 0) notes[lesson.noteKey()] else null),
-                    isAttended = attended.containsKey(k),
-                    isNow = isNow, progress = pct, showLine = idx < lessons.lastIndex,
-                    onClick = { onLessonClick(lesson, selectedDateStr) },
-                )
             }
         }
     }
 
+    if (showSubgroupsSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showSubgroupsSheet = false },
+            containerColor = p.surface,
+            contentColor = p.textPrimary,
+        ) {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp).padding(horizontal = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(bottom = 24.dp),
+            ) {
+                item {
+                    Text("Подгруппы по предметам", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                    Text("Группа $group · выберите свою подгруппу для каждого предмета", fontSize = 12.5.sp, color = p.textMuted)
+                }
+                item {
+                    SubgroupBulkRow(multiSubgroupSubjects, subgroups, onBulkSubgroup)
+                }
+                items(multiSubgroupSubjects.entries.toList(), key = { it.key }) { (subject, sgList) ->
+                    SubgroupSubjectSelector(p, subject, sgList, subgroups[subject] ?: "all", onSubgroupChanged)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubgroupBulkRow(
+    multiSubgroupSubjects: Map<String, List<String>>,
+    subgroups: Map<String, String>,
+    onBulkSubgroup: (Int?) -> Unit,
+) {
+    val hasNumbered = remember(multiSubgroupSubjects) {
+        multiSubgroupSubjects.values.flatten().any { it.startsWith("1 подгруппа") || it.startsWith("2 подгруппа") }
+    }
+    if (hasNumbered || subgroups.isNotEmpty()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            if (hasNumbered) {
+                AssistChip(onClick = { onBulkSubgroup(1) }, label = { Text("Везде 1 п/г", fontSize = 12.sp) })
+                AssistChip(onClick = { onBulkSubgroup(2) }, label = { Text("Везде 2 п/г", fontSize = 12.sp) })
+            }
+            if (subgroups.isNotEmpty()) {
+                AssistChip(onClick = { onBulkSubgroup(null) }, label = { Text("Сбросить", fontSize = 12.sp) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun SubgroupSubjectSelector(
+    p: AppPalette,
+    subject: String,
+    sgList: List<String>,
+    picked: String,
+    onSubgroupChanged: (String, String?) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(PetrsuRepository.subjectLabelForUi(subject), fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = p.textPrimary)
+        val allOptions = listOf("all" to "Все") + sgList.map { it to it }
+        allOptions.chunked(2).forEach { rowItems ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                rowItems.forEach { (valKey, label) ->
+                    FilterChip(
+                        selected = picked == valKey,
+                        onClick = { onSubgroupChanged(subject, if (valKey == "all") null else valKey) },
+                        label = { Text(label, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
 }
 
 @Composable
@@ -902,6 +1285,7 @@ fun LessonTimelineItem(
     isNow: Boolean,
     progress: Float,
     showLine: Boolean,
+    reducedMotion: Boolean = false,
     onClick: () -> Unit,
 ) {
     val highlightBorder = when {
@@ -911,6 +1295,9 @@ fun LessonTimelineItem(
         isNow -> accentColor.copy(alpha = 0.55f)
         else -> p.border
     }
+    val interaction = remember { MutableInteractionSource() }
+    val cardScale = rememberPressScale(interaction, reducedMotion, 0.98f)
+    val sgTag = remember(lesson) { PetrsuRepository.subgroupTagOf(lesson) }
 
     Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(modifier = Modifier.width(44.dp).padding(top = 4.dp)) {
@@ -930,7 +1317,10 @@ fun LessonTimelineItem(
             shape = RoundedCornerShape(16.dp),
             color = if (isNow) p.elevated else p.surface,
             border = BorderStroke(if (note?.tag == "deadline" || note?.tag == "exam") 1.5.dp else 1.dp, highlightBorder),
-            modifier = Modifier.weight(1f).clickable(onClick = onClick),
+            modifier = Modifier
+                .weight(1f)
+                .graphicsLayer { scaleX = cardScale; scaleY = cardScale }
+                .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onClick),
         ) {
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
@@ -943,10 +1333,14 @@ fun LessonTimelineItem(
                     }
                 }
 
-                val sub = listOf(lesson.type, lesson.lecturer).filter { it.isNotBlank() }.joinToString(" · ")
+                val sub = listOfNotNull(
+                    sgTag.takeIf { it.isNotBlank() },
+                    lesson.type.takeIf { it.isNotBlank() },
+                    lesson.lecturer.takeIf { it.isNotBlank() },
+                ).joinToString(" · ")
                 if (sub.isNotBlank()) Text(sub, fontSize = 12.5.sp, color = p.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
 
-                Text("ауд. ${lesson.classroom.ifBlank { "—" }}", fontSize = 12.5.sp, color = accentColor, fontWeight = FontWeight.Medium)
+                Text("ауд. ${lesson.cleanClassroom().ifBlank { "—" }}", fontSize = 12.5.sp, color = accentColor, fontWeight = FontWeight.Medium)
 
                 if (note != null) {
                     val tc = tagColor(note.tag)
@@ -962,12 +1356,11 @@ fun LessonTimelineItem(
 
                 if (isNow) {
                     Spacer(Modifier.height(4.dp))
-                    AnimatedWavyProgress(progress = progress, animated = true)
+                    AnimatedWavyProgress(progress = progress, animated = !reducedMotion)
                 }
             }
         }
     }
-
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -982,16 +1375,35 @@ fun StatsScreen(
     attended: Map<String, String>,
     sportTotal: Int,
     sportGoal: Int,
+    isAdmin: Boolean,
     customChallenges: List<ChallengeItem>,
-    onAddChallenge: (String, String, Int) -> Unit,
-    onStepChallenge: (String, Int) -> Unit,
-    onDeleteChallenge: (String) -> Unit,
+    globalChallenges: List<GlobalChallengeDef>,
+    globalProgress: Map<String, Int>,
+    onAddPersonalChallenge: (String, String, Int) -> Unit,
+    onAddGlobalChallenge: (String, String, Int, String) -> Unit,
+    onStepChallenge: (String, Int, Boolean) -> Unit,
+    onDeleteChallenge: (String, Boolean) -> Unit,
+    onRefreshGlobals: () -> Unit,
     onOpenDrawer: () -> Unit,
 ) {
-    val stats = remember(bundle, subgroups, notes, attended, sportTotal, sportGoal, customChallenges) {
-        bundle?.let { PetrsuRepository.computeStats(it, subgroups, notes, attended, sportTotal, sportGoal, customChallenges) }
+    val stats = remember(bundle, subgroups, notes, attended, sportTotal, sportGoal, customChallenges, globalChallenges, globalProgress) {
+        bundle?.let {
+            PetrsuRepository.computeStats(
+                bundle = it,
+                subgroups = subgroups,
+                notes = notes,
+                attended = attended,
+                sportTotal = sportTotal,
+                sportGoal = sportGoal,
+                customChallenges = customChallenges,
+                globalChallenges = globalChallenges,
+                globalProgress = globalProgress,
+            )
+        }
     }
     var showCreateSheet by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) { onRefreshGlobals() }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
@@ -1029,31 +1441,59 @@ fun StatsScreen(
                 }
             }
 
-            // Челленджи
             item {
                 Text("Челленджи", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary, modifier = Modifier.padding(top = 4.dp))
             }
             items(stats.challenges, key = { it.id }) { ch ->
+                val animatedProgress by animateFloatAsState(
+                    targetValue = ch.progress,
+                    animationSpec = tween(260, easing = StandardMotionEasing),
+                    label = "chPct",
+                )
+                val borderCol by animateColorAsState(
+                    targetValue = if (ch.done) ImportantGreen.copy(alpha = 0.65f) else p.border,
+                    animationSpec = tween(200),
+                    label = "chBorder",
+                )
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = p.surface,
-                    border = BorderStroke(1.dp, if (ch.done) ImportantGreen.copy(alpha = 0.6f) else p.border),
-                    modifier = Modifier.fillMaxWidth(),
+                    border = BorderStroke(1.dp, borderCol),
+                    modifier = Modifier.fillMaxWidth().animateItem(),
                 ) {
                     Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(ch.title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = p.textPrimary, modifier = Modifier.weight(1f))
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                if (ch.custom) {
-                                    TextButton(onClick = { onStepChallenge(ch.id, 1) }, contentPadding = PaddingValues(horizontal = 6.dp)) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                if (ch.isGlobal) {
+                                    Surface(shape = RoundedCornerShape(6.dp), color = p.accent.copy(alpha = 0.16f)) {
+                                        Text(
+                                            "ОБЩИЙ",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = p.accent,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                        )
+                                    }
+                                }
+                                Text(ch.title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, color = p.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                if (ch.manualSteppable) {
+                                    TextButton(onClick = { onStepChallenge(ch.id, 1, ch.isGlobal) }, contentPadding = PaddingValues(horizontal = 6.dp)) {
                                         Text("+1", color = p.accent, fontWeight = FontWeight.Bold)
                                     }
-                                    TextButton(onClick = { onDeleteChallenge(ch.id) }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                                }
+                                if (ch.custom || (ch.isGlobal && isAdmin)) {
+                                    TextButton(onClick = { onDeleteChallenge(ch.id, ch.isGlobal) }, contentPadding = PaddingValues(horizontal = 4.dp)) {
                                         Text("✕", color = p.textMuted)
                                     }
                                 }
                                 Text(
-                                    if (ch.done) "Готово ✓" else "${ch.current} / ${ch.target}",
+                                    if (ch.done) "Готово" else "${ch.current} / ${ch.target}",
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (ch.done) ImportantGreen else p.accent,
@@ -1062,13 +1502,12 @@ fun StatsScreen(
                         }
                         Text(ch.subtitle, fontSize = 12.5.sp, color = p.textMuted)
                         Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(99.dp)).background(p.elevated)) {
-                            Box(Modifier.fillMaxWidth(ch.progress).fillMaxHeight().clip(RoundedCornerShape(99.dp)).background(if (ch.done) ImportantGreen else p.accent))
+                            Box(Modifier.fillMaxWidth(animatedProgress).fillMaxHeight().clip(RoundedCornerShape(99.dp)).background(if (ch.done) ImportantGreen else p.accent))
                         }
                     }
                 }
             }
 
-            // Распределение по типам
             item {
                 val total = (stats.lectures + stats.practices + stats.labs + stats.exams).coerceAtLeast(1)
                 Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
@@ -1120,21 +1559,60 @@ fun StatsScreen(
         var cTitle by remember { mutableStateOf("") }
         var cSub by remember { mutableStateOf("") }
         var cTarget by remember { mutableStateOf("10") }
+        var publishForEveryone by remember { mutableStateOf(isAdmin) }
+        var metric by remember { mutableStateOf("manual") }
+
         ModalBottomSheet(onDismissRequest = { showCreateSheet = false }, containerColor = p.surface, contentColor = p.textPrimary) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Новый челлендж", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                OutlinedTextField(value = cTitle, onValueChange = { cTitle = it }, label = { Text("Название") }, placeholder = { Text("Например: Не пропустить ни одной лабы") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-                OutlinedTextField(value = cSub, onValueChange = { cSub = it }, label = { Text("Описание") }, placeholder = { Text("Зачем или условие") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
+                if (isAdmin) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Опубликовать для всех пользователей", fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = p.textPrimary)
+                            Text("Синхронизация через сервер и wasy.is-a.dev", fontSize = 11.5.sp, color = Color(0xFF52D18A))
+                        }
+                        Switch(checked = publishForEveryone, onCheckedChange = { publishForEveryone = it })
+                    }
+                }
+                OutlinedTextField(value = cTitle, onValueChange = { cTitle = it }, label = { Text("Название") }, placeholder = { Text("Не пропустить ни одной лабы") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
+                OutlinedTextField(value = cSub, onValueChange = { cSub = it }, label = { Text("Описание") }, placeholder = { Text("Условие выполнения") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
                 OutlinedTextField(value = cTarget, onValueChange = { cTarget = it.filter { ch -> ch.isDigit() } }, label = { Text("Цель (число)") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
+                if (isAdmin && publishForEveryone) {
+                    val metrics = listOf(
+                        "manual" to "Ручной (+1)",
+                        "attended" to "Все пары",
+                        "lecture" to "Лекции",
+                        "early" to "К 08:00",
+                        "notes" to "Дедлайны",
+                        "sport" to "Спорт",
+                    )
+                    metrics.chunked(3).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                            row.forEach { (mKey, mLbl) ->
+                                FilterChip(
+                                    selected = metric == mKey,
+                                    onClick = { metric = mKey },
+                                    label = { Text(mLbl, fontSize = 11.sp, maxLines = 1) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
                 Button(
                     onClick = {
                         if (cTitle.isNotBlank()) {
-                            onAddChallenge(cTitle, cSub, cTarget.toIntOrNull() ?: 10)
+                            val tgt = cTarget.toIntOrNull() ?: 10
+                            if (isAdmin && publishForEveryone) {
+                                onAddGlobalChallenge(cTitle, cSub, tgt, metric)
+                            } else {
+                                onAddPersonalChallenge(cTitle, cSub, tgt)
+                            }
                             showCreateSheet = false
                         }
                     },
                     modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(99.dp),
-                ) { Text("Создать челлендж") }
+                ) { Text(if (isAdmin && publishForEveryone) "Опубликовать для всех" else "Создать челлендж") }
                 Spacer(Modifier.height(16.dp))
             }
         }
@@ -1150,12 +1628,11 @@ private fun StatTile(p: AppPalette, title: String, value: String, sub: String, m
             Text(sub, fontSize = 11.5.sp, color = p.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
-
 }
 
 @Composable
 private fun StatBar(p: AppPalette, label: String, count: Int, total: Int, color: Color) {
-    val frac by animateFloatAsState((count.toFloat() / total).coerceIn(0f, 1f), tween(420), label = "sb")
+    val frac by animateFloatAsState((count.toFloat() / total).coerceIn(0f, 1f), tween(380, easing = StandardMotionEasing), label = "sb")
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, fontSize = 13.sp, color = p.textPrimary)
@@ -1165,7 +1642,6 @@ private fun StatBar(p: AppPalette, label: String, count: Int, total: Int, color:
             Box(Modifier.fillMaxWidth(frac).fillMaxHeight().clip(RoundedCornerShape(99.dp)).background(color))
         }
     }
-
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1177,11 +1653,12 @@ fun ProfileScreen(
     themeId: String,
     colors: LessonColors,
     subgroups: Map<String, String>,
-    widgetCfg: WidgetConfig,
+    reducedMotion: Boolean,
     onGroupSelected: (String) -> Unit,
     onThemeChanged: (String) -> Unit,
     onColorsChanged: (LessonColors) -> Unit,
     onSubgroupChanged: (String, String?) -> Unit,
+    onBulkSubgroup: (Int?) -> Unit,
     onOpenWidgetBuilder: () -> Unit,
     onOpenDrawer: () -> Unit,
 ) {
@@ -1207,9 +1684,14 @@ fun ProfileScreen(
 
         // Группа
         item {
+            val gInteraction = remember { MutableInteractionSource() }
+            val gScale = rememberPressScale(gInteraction, reducedMotion, 0.98f)
             Surface(
                 shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border),
-                modifier = Modifier.fillMaxWidth().clickable { showGroupSheet = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer { scaleX = gScale; scaleY = gScale }
+                    .clickable(interactionSource = gInteraction, indication = LocalIndication.current) { showGroupSheet = true },
             ) {
                 Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column {
@@ -1223,44 +1705,28 @@ fun ProfileScreen(
             }
         }
 
-        // Подгруппы по предметам (всегда видимый раздел!)
+        // Подгруппы по предметам (для всех факультетов)
         item {
             Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Подгруппы по предметам", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
                     if (multiSubgroupSubjects.isEmpty()) {
                         Text(
-                            "У группы $currentGroup в текущей неделе нет предметов с делением на подгруппы. Как только в расписании появятся подгруппы (английский, языки программирования и др.), они отобразятся здесь автоматически.",
+                            "У группы $currentGroup в текущей неделе нет предметов с делением на подгруппы. Как только в расписании появятся подгруппы, они отобразятся здесь автоматически.",
                             fontSize = 12.5.sp, color = p.textMuted, lineHeight = 18.sp,
                         )
                     } else {
-                        Text("Выберите свою подгруппу — лишние пары скроются и в расписании, и в виджетах.", fontSize = 12.5.sp, color = p.textMuted)
+                        Text("Выберите свою подгруппу — лишние пары скроются в расписании и на виджете.", fontSize = 12.5.sp, color = p.textMuted)
+                        SubgroupBulkRow(multiSubgroupSubjects, subgroups, onBulkSubgroup)
                         multiSubgroupSubjects.forEach { (subject, sgList) ->
-                            val picked = subgroups[subject] ?: "all"
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(subject, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, color = p.textPrimary)
-                                val allOptions = listOf("all" to "Все") + sgList.map { it to it }
-                                allOptions.chunked(2).forEach { rowItems ->
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                                        rowItems.forEach { (valKey, label) ->
-                                            FilterChip(
-                                                selected = picked == valKey,
-                                                onClick = { onSubgroupChanged(subject, if (valKey == "all") null else valKey) },
-                                                label = { Text(label, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                                modifier = Modifier.weight(1f),
-                                            )
-                                        }
-                                        if (rowItems.size == 1) Spacer(Modifier.weight(1f))
-                                    }
-                                }
-                            }
+                            SubgroupSubjectSelector(p, subject, sgList, subgroups[subject] ?: "all", onSubgroupChanged)
                         }
                     }
                 }
             }
         }
 
-        // Темы приложения (8 авторских тем!)
+        // Темы приложения
         item {
             Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1289,23 +1755,28 @@ fun ProfileScreen(
             }
         }
 
-        // Быстрый переход в Конструктор виджета
+        // Переход в Конструктор виджета
         item {
+            val wInteraction = remember { MutableInteractionSource() }
+            val wScale = rememberPressScale(wInteraction, reducedMotion, 0.98f)
             Surface(
                 shape = RoundedCornerShape(18.dp), color = p.hero,
-                modifier = Modifier.fillMaxWidth().clickable { onOpenWidgetBuilder() },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer { scaleX = wScale; scaleY = wScale }
+                    .clickable(interactionSource = wInteraction, indication = LocalIndication.current) { onOpenWidgetBuilder() },
             ) {
                 Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Конструктор виджета", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                        Text("Прозрачность, жидкое стекло, цвета текста и фона", fontSize = 12.5.sp, color = Color(0xFFD0DEFA))
+                        Text("Прозрачность, жидкое стекло, цвета капсулы и фона", fontSize = 12.5.sp, color = Color(0xFFD0DEFA))
                     }
                     Icon(Icons.Rounded.ChevronRight, null, tint = Color.White)
                 }
             }
         }
 
-        // Цвета пар
+        // Цвета типов пар
         item {
             Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1361,10 +1832,16 @@ fun ProfileScreen(
         }
 
         item {
-            OutlinedButton(
-                onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://moodle2.petrsu.ru/my/courses.php"))) } },
-                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
-            ) { Text("Открыть Moodle 2 (moodle2.petrsu.ru)") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/petrsuwidgets"))) } },
+                    modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp),
+                ) { Text("Telegram-канал") }
+                OutlinedButton(
+                    onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://moodle2.petrsu.ru/my/courses.php"))) } },
+                    modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp),
+                ) { Text("Moodle 2") }
+            }
         }
     }
 
@@ -1375,7 +1852,6 @@ fun ProfileScreen(
             Toast.makeText(context, "Выбрана группа $code", Toast.LENGTH_SHORT).show()
         })
     }
-
 }
 
 @Composable
@@ -1392,16 +1868,6 @@ private fun ColorPickerRow(p: AppPalette, label: String, selectedColor: Long, on
             }
         }
     }
-
-}
-
-@Composable
-private fun WidgetToggle(p: AppPalette, label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 13.5.sp, color = p.textPrimary)
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
-
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1429,7 +1895,7 @@ private fun GroupPickerSheet(p: AppPalette, currentGroup: String, onDismiss: () 
             Text("Выбор группы ПетрГУ", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             OutlinedTextField(
                 value = query, onValueChange = { query = it },
-                placeholder = { Text("Поиск группы (например 11101)...") },
+                placeholder = { Text("Поиск группы (например 66101)...") },
                 singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
             )
             if (loading) {
@@ -1452,14 +1918,6 @@ private fun GroupPickerSheet(p: AppPalette, currentGroup: String, onDismiss: () 
             }
         }
     }
-
-}
-
-private fun pinWidget(context: Context, providerClass: Class<*>) {
-    val mgr = AppWidgetManager.getInstance(context)
-    val provider = ComponentName(context, providerClass)
-    if (mgr.isRequestPinAppWidgetSupported) mgr.requestPinAppWidget(provider, null, null)
-    else Toast.makeText(context, "Добавьте виджет через долгое нажатие на рабочий стол", Toast.LENGTH_LONG).show()
 }
 
 private data class Snowflake(val xFrac: Float, val yOffset: Float, val radius: Float, val speed: Float, val sway: Float, val alpha: Float)
@@ -1501,4 +1959,3 @@ fun SnowfallOverlay(isDark: Boolean) {
         }
     }
 }
-

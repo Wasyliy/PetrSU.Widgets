@@ -16,9 +16,24 @@ data class UpdateInfo(
 )
 
 object AppUpdater {
-    const val CURRENT_VERSION = "3.4.1"
+    const val CURRENT_VERSION = "3.5.0"
     private const val REPO = "Wasyliy/PetrSU.Widgets"
     private const val API_URL = "https://api.github.com/repos/$REPO/releases/latest"
+    private const val PREFS = "petrsu_updater_v1"
+    private const val KEY_NOTIFIED_VERSION = "notified_top_version"
+
+    fun shouldShowTopNotificationOnce(context: Context, latestVersion: String): Boolean {
+        if (latestVersion.isBlank()) return false
+        val shown = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_NOTIFIED_VERSION, "") ?: ""
+        return shown != latestVersion
+    }
+
+    fun markTopNotificationShown(context: Context, latestVersion: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_NOTIFIED_VERSION, latestVersion)
+            .apply()
+    }
 
     fun checkForUpdate(context: Context): UpdateInfo {
         val (body, _) = DirectNetwork.getTextBypassVpn(

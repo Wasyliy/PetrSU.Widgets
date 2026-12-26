@@ -4,6 +4,9 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -98,16 +101,21 @@ fun AnnouncementsScreen(
                     shape = RoundedCornerShape(18.dp),
                     color = p.surface,
                     border = BorderStroke(1.dp, if (a.pinned) badgeColor.copy(alpha = 0.55f) else p.border),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().animateItem(),
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Surface(shape = RoundedCornerShape(8.dp), color = badgeColor.copy(alpha = 0.16f)) {
-                                Text(
-                                    (if (a.pinned) "📌 " else "") + badgeLabel,
-                                    color = badgeColor, fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                                )
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (a.pinned) {
+                                    Icon(Icons.Rounded.PushPin, null, tint = badgeColor, modifier = Modifier.size(14.dp))
+                                }
+                                Surface(shape = RoundedCornerShape(8.dp), color = badgeColor.copy(alpha = 0.16f)) {
+                                    Text(
+                                        badgeLabel,
+                                        color = badgeColor, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                    )
+                                }
                             }
                             Text(a.date, fontSize = 11.5.sp, color = p.textMuted)
                         }
@@ -120,9 +128,19 @@ fun AnnouncementsScreen(
     }
 }
 
+private val CHALLENGE_METRICS = listOf(
+    "manual" to "Ручной (+1 у студента)",
+    "attended" to "Посещённые пары",
+    "lecture" to "Посещённые лекции",
+    "early" to "Пары к 08:00",
+    "notes" to "Заметки и дедлайны",
+    "sport" to "Баллы физкультуры",
+)
+
 @Composable
 fun AdminScreen(
     p: AppPalette,
+    onGlobalChallengesChanged: (List<GlobalChallengeDef>) -> Unit = {},
     onOpenDrawer: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -135,22 +153,36 @@ fun AdminScreen(
         return
     }
 
-    var adminTab by remember { mutableIntStateOf(0) } // 0 = Объявления, 1 = Отзывы, 2 = Инструменты
+    var adminTab by remember { mutableIntStateOf(0) } // 0 = Объявления, 1 = Челленджи, 2 = Отзывы, 3 = Сеть
     var list by remember { mutableStateOf(CommunityRepository.getCachedAnnouncements(context)) }
+    var globalChallenges by remember { mutableStateOf(CommunityRepository.getCachedGlobalChallenges(context)) }
     var reviews by remember { mutableStateOf(CommunityRepository.getCachedReviews(context)) }
+
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
     var level by remember { mutableStateOf("info") }
     var pinned by remember { mutableStateOf(false) }
+
+    var chTitle by remember { mutableStateOf("") }
+    var chSub by remember { mutableStateOf("") }
+    var chTarget by remember { mutableStateOf("10") }
+    var chMetric by remember { mutableStateOf("manual") }
+
     var token by remember { mutableStateOf(CommunityRepository.getAdminToken(context)) }
+    var showTokenBox by remember { mutableStateOf(false) }
     var publishing by remember { mutableStateOf(false) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
     var health by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var checkingHealth by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        list = withContext(Dispatchers.IO) { CommunityRepository.fetchAnnouncements(context) }
-        reviews = withContext(Dispatchers.IO) { CommunityRepository.fetchReviews(context) }
+        withContext(Dispatchers.IO) {
+            list = CommunityRepository.fetchAnnouncements(context)
+            val gch = CommunityRepository.fetchGlobalChallenges(context)
+            globalChallenges = gch
+            reviews = CommunityRepository.fetchReviews(context)
+        }
+        onGlobalChallengesChanged(globalChallenges)
     }
 
     LazyColumn(
@@ -159,192 +191,324 @@ fun AdminScreen(
         contentPadding = PaddingValues(top = 14.dp, bottom = 32.dp),
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.Menu, "Меню", tint = p.textPrimary) }
-                Column {
-                    Text("Админ-панель", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
-                    Text("ИАИС 2621142 · управление приложением", fontSize = 12.5.sp, color = Color(0xFF52D18A))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.Menu, "Меню", tint = p.textPrimary) }
+                    Column {
+                        Text("Админ-панель", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                        Text("ИАИС 2621142 · синхронизация wasy.is-a.dev", fontSize = 12.sp, color = Color(0xFF52D18A))
+                    }
+                }
+                IconButton(onClick = { showTokenBox = !showTokenBox }) {
+                    Icon(Icons.Rounded.Key, "Ключ админа", tint = if (token.isNotBlank()) Color(0xFF52D18A) else p.textMuted)
                 }
             }
         }
 
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(selected = adminTab == 0, onClick = { adminTab = 0 }, label = { Text("Объявления (${list.size})", fontSize = 12.sp) })
-                FilterChip(selected = adminTab == 1, onClick = { adminTab = 1 }, label = { Text("Отзывы (${reviews.size})", fontSize = 12.sp) })
-                FilterChip(selected = adminTab == 2, onClick = { adminTab = 2 }, label = { Text("Сеть и кэш", fontSize = 12.sp) })
-            }
-        }
-
-        if (adminTab == 0) {
-            item {
-                Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Новое объявление", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
-                        // Быстрые шаблоны
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            AssistChip(onClick = { title = "Вышло обновление PetrSU.Widgets"; level = "update"; pinned = true }, label = { Text("Обновление", fontSize = 11.5.sp) })
-                            AssistChip(onClick = { title = "Важно по расписанию"; level = "important"; pinned = true }, label = { Text("Важно", fontSize = 11.5.sp) })
-                            AssistChip(onClick = { title = "Технические работы"; level = "info"; pinned = false }, label = { Text("Техработы", fontSize = 11.5.sp) })
-                        }
-                        OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Заголовок") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-                        OutlinedTextField(value = body, onValueChange = { body = it }, label = { Text("Текст объявления") }, minLines = 3, maxLines = 6, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("info" to "Инфо", "important" to "Важно", "update" to "Обновление").forEach { (id, lbl) ->
-                                FilterChip(selected = level == id, onClick = { level = id }, label = { Text(lbl, fontSize = 12.sp) })
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Закрепить сверху", fontSize = 13.5.sp, color = p.textPrimary)
-                            Switch(checked = pinned, onCheckedChange = { pinned = it })
-                        }
-                        Button(
-                            onClick = {
-                                if (title.isBlank() || body.isBlank()) {
-                                    Toast.makeText(context, "Заполните заголовок и текст", Toast.LENGTH_SHORT).show()
-                                    return@Button
-                                }
-                                val now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
-                                val item = AnnouncementItem(
-                                    id = "ann_${System.currentTimeMillis()}",
-                                    title = title.trim(),
-                                    body = body.trim(),
-                                    level = level,
-                                    date = now,
-                                    pinned = pinned,
-                                )
-                                val updated = CommunityRepository.addLocalAnnouncement(context, item)
-                                list = updated
-                                title = ""; body = ""; pinned = false
-                                if (token.isNotBlank()) {
-                                    scope.launch {
-                                        publishing = true
-                                        statusMsg = "Добавлено и публикуем для всех..."
-                                        val res = withContext(Dispatchers.IO) { CommunityRepository.publishAnnouncementsToGitHub(context, updated) }
-                                        publishing = false
-                                        statusMsg = res.fold(onSuccess = { it }, onFailure = { "Сохранено локально. GitHub: ${it.message}" })
-                                    }
-                                } else {
-                                    statusMsg = "Добавлено в ленту! Чтобы увидели все — укажите GitHub Token ниже."
-                                    Toast.makeText(context, "Объявление добавлено", Toast.LENGTH_SHORT).show()
-                                }
-                            },
-                            enabled = !publishing,
-                            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(99.dp),
-                        ) { Text(if (token.isNotBlank()) "Добавить и опубликовать для всех" else "Добавить объявление") }
-                    }
-                }
-            }
-
-            item {
-                Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Синхронизация с GitHub (для всех)", fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+            AnimatedVisibility(visible = showTokenBox, enter = fadeIn(), exit = fadeOut()) {
+                Surface(shape = RoundedCornerShape(16.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Резервный ключ админа (необязательно при активной сессии ИАИС 2621142)", fontSize = 12.sp, color = p.textMuted)
                         OutlinedTextField(
                             value = token,
                             onValueChange = { token = it; CommunityRepository.saveAdminToken(context, it) },
-                            label = { Text("GitHub Personal Access Token") },
+                            label = { Text("Admin Key или GitHub PAT") },
                             visualTransformation = PasswordVisualTransformation(),
-                            singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
+                            singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
                         )
-                        if (statusMsg != null) Text(statusMsg!!, fontSize = 12.5.sp, color = p.accent)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(
+                    }
+                }
+            }
+        }
+
+        if (statusMsg != null) {
+            item {
+                Surface(shape = RoundedCornerShape(12.dp), color = p.elevated, modifier = Modifier.fillMaxWidth()) {
+                    Text(statusMsg!!, fontSize = 12.5.sp, color = p.accent, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+                }
+            }
+        }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    FilterChip(selected = adminTab == 0, onClick = { adminTab = 0 }, label = { Text("Объявления (${list.size})", fontSize = 12.sp) }, modifier = Modifier.weight(1f))
+                    FilterChip(selected = adminTab == 1, onClick = { adminTab = 1 }, label = { Text("Челленджи (${globalChallenges.size})", fontSize = 12.sp) }, modifier = Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    FilterChip(selected = adminTab == 2, onClick = { adminTab = 2 }, label = { Text("Отзывы (${reviews.size})", fontSize = 12.sp) }, modifier = Modifier.weight(1f))
+                    FilterChip(selected = adminTab == 3, onClick = { adminTab = 3 }, label = { Text("Сеть и кэш", fontSize = 12.sp) }, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+
+        when (adminTab) {
+            0 -> {
+                item {
+                    Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Новое объявление для всех", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                AssistChip(onClick = { title = "Вышло обновление PetrSU.Widgets"; level = "update"; pinned = true }, label = { Text("Обновление", fontSize = 11.5.sp) })
+                                AssistChip(onClick = { title = "Важно по расписанию"; level = "important"; pinned = true }, label = { Text("Важно", fontSize = 11.5.sp) })
+                                AssistChip(onClick = { title = "Технические работы"; level = "info"; pinned = false }, label = { Text("Техработы", fontSize = 11.5.sp) })
+                            }
+                            OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Заголовок") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
+                            OutlinedTextField(value = body, onValueChange = { body = it }, label = { Text("Текст объявления") }, minLines = 3, maxLines = 6, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                listOf("info" to "Инфо", "important" to "Важно", "update" to "Обновление").forEach { (id, lbl) ->
+                                    FilterChip(selected = level == id, onClick = { level = id }, label = { Text(lbl, fontSize = 12.sp) })
+                                }
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("Закрепить сверху", fontSize = 13.5.sp, color = p.textPrimary)
+                                Switch(checked = pinned, onCheckedChange = { pinned = it })
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    onClick = {
+                                        if (title.isBlank() || body.isBlank()) {
+                                            Toast.makeText(context, "Заполните заголовок и текст", Toast.LENGTH_SHORT).show()
+                                            return@Button
+                                        }
+                                        val now = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
+                                        val item = AnnouncementItem(
+                                            id = "ann_${System.currentTimeMillis()}",
+                                            title = title.trim(),
+                                            body = body.trim(),
+                                            level = level,
+                                            date = now,
+                                            pinned = pinned,
+                                        )
+                                        scope.launch {
+                                            publishing = true
+                                            statusMsg = "Публикуем для всех пользователей..."
+                                            val res = withContext(Dispatchers.IO) { CommunityRepository.publishAnnouncement(context, item) }
+                                            publishing = false
+                                            res.fold(
+                                                onSuccess = { updated ->
+                                                    list = updated
+                                                    title = ""; body = ""; pinned = false
+                                                    statusMsg = "Опубликовано для всех (сервер + wasy.is-a.dev)"
+                                                },
+                                                onFailure = { e ->
+                                                    statusMsg = "Ошибка публикации: ${e.message}"
+                                                    if (e.message?.contains("авторизация", ignoreCase = true) == true) showTokenBox = true
+                                                },
+                                            )
+                                        }
+                                    },
+                                    enabled = !publishing,
+                                    modifier = Modifier.weight(1f), shape = RoundedCornerShape(99.dp),
+                                ) { Text(if (publishing) "Публикуем..." else "Опубликовать для всех") }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        cm.setPrimaryClip(ClipData.newPlainText("announcements.json", CommunityRepository.serializeAnnouncements(list)))
+                                        Toast.makeText(context, "JSON скопирован", Toast.LENGTH_SHORT).show()
+                                    },
+                                    shape = RoundedCornerShape(99.dp),
+                                ) { Text("JSON") }
+                            }
+                        }
+                    }
+                }
+
+                items(list, key = { it.id }) { a ->
+                    Surface(shape = RoundedCornerShape(14.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth().animateItem()) {
+                        Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(a.title, fontWeight = FontWeight.SemiBold, color = p.textPrimary, fontSize = 14.sp)
+                                Text(a.date, color = p.textMuted, fontSize = 11.5.sp)
+                            }
+                            IconButton(
+                                enabled = !publishing,
                                 onClick = {
                                     scope.launch {
                                         publishing = true
-                                        statusMsg = "Публикуем..."
-                                        val res = withContext(Dispatchers.IO) { CommunityRepository.publishAnnouncementsToGitHub(context, list) }
+                                        val res = withContext(Dispatchers.IO) { CommunityRepository.deleteAnnouncementRemote(context, a.id) }
                                         publishing = false
-                                        statusMsg = res.fold(onSuccess = { it }, onFailure = { "Ошибка: ${it.message}" })
+                                        res.fold(
+                                            onSuccess = { list = it; statusMsg = "Объявление удалено у всех пользователей" },
+                                            onFailure = { statusMsg = "Ошибка удаления: ${it.message}" },
+                                        )
+                                    }
+                                },
+                            ) { Icon(Icons.Rounded.Delete, "Удалить", tint = Color(0xFFF06A78)) }
+                        }
+                    }
+                }
+            }
+
+            1 -> {
+                item {
+                    Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Новый глобальный челлендж", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                            Text("Появится во вкладке «Статистика и челленджи» у всех студентов ПетрГУ.", fontSize = 12.5.sp, color = p.textMuted)
+                            OutlinedTextField(value = chTitle, onValueChange = { chTitle = it }, label = { Text("Название") }, placeholder = { Text("Неделя без пропусков") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
+                            OutlinedTextField(value = chSub, onValueChange = { chSub = it }, label = { Text("Описание") }, placeholder = { Text("Посетить все пары на этой неделе") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
+                            OutlinedTextField(value = chTarget, onValueChange = { chTarget = it.filter { c -> c.isDigit() } }, label = { Text("Цель (число)") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp))
+                            Text("Как считается прогресс:", fontSize = 12.5.sp, color = p.textMuted)
+                            CHALLENGE_METRICS.chunked(2).forEach { pair ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                                    pair.forEach { (mKey, mLabel) ->
+                                        FilterChip(
+                                            selected = chMetric == mKey,
+                                            onClick = { chMetric = mKey },
+                                            label = { Text(mLabel, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                    }
+                                }
+                            }
+                            Button(
+                                onClick = {
+                                    if (chTitle.isBlank()) {
+                                        Toast.makeText(context, "Введите название челленджа", Toast.LENGTH_SHORT).show()
+                                        return@Button
+                                    }
+                                    scope.launch {
+                                        publishing = true
+                                        statusMsg = "Публикуем челлендж для всех..."
+                                        val res = withContext(Dispatchers.IO) {
+                                            CommunityRepository.publishGlobalChallenge(
+                                                context = context,
+                                                title = chTitle,
+                                                subtitle = chSub,
+                                                target = chTarget.toIntOrNull() ?: 10,
+                                                metric = chMetric,
+                                            )
+                                        }
+                                        publishing = false
+                                        res.fold(
+                                            onSuccess = { next ->
+                                                globalChallenges = next
+                                                onGlobalChallengesChanged(next)
+                                                chTitle = ""; chSub = ""
+                                                statusMsg = "Челлендж опубликован для всех пользователей"
+                                            },
+                                            onFailure = { e ->
+                                                statusMsg = "Ошибка: ${e.message}"
+                                                if (e.message?.contains("авторизация", ignoreCase = true) == true) showTokenBox = true
+                                            },
+                                        )
                                     }
                                 },
                                 enabled = !publishing,
-                                modifier = Modifier.weight(1f), shape = RoundedCornerShape(99.dp),
-                            ) { Text(if (publishing) "..." else "Опубликовать") }
+                                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(99.dp),
+                            ) { Text(if (publishing) "Публикуем..." else "Опубликовать челлендж для всех") }
+                        }
+                    }
+                }
+
+                if (globalChallenges.isEmpty()) {
+                    item {
+                        Surface(shape = RoundedCornerShape(16.dp), color = p.surface, modifier = Modifier.fillMaxWidth()) {
+                            Text("Глобальных челленджей от админа пока нет.", color = p.textMuted, modifier = Modifier.padding(18.dp))
+                        }
+                    }
+                } else {
+                    items(globalChallenges, key = { it.id }) { gch ->
+                        Surface(shape = RoundedCornerShape(14.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth().animateItem()) {
+                            Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text("${gch.title} · цель ${gch.target}", fontWeight = FontWeight.SemiBold, color = p.textPrimary, fontSize = 14.sp)
+                                    Text(gch.subtitle, color = p.textMuted, fontSize = 12.5.sp)
+                                }
+                                IconButton(
+                                    enabled = !publishing,
+                                    onClick = {
+                                        scope.launch {
+                                            publishing = true
+                                            val res = withContext(Dispatchers.IO) { CommunityRepository.deleteGlobalChallengeRemote(context, gch.id) }
+                                            publishing = false
+                                            res.fold(
+                                                onSuccess = { next ->
+                                                    globalChallenges = next
+                                                    onGlobalChallengesChanged(next)
+                                                    statusMsg = "Челлендж удалён у всех пользователей"
+                                                },
+                                                onFailure = { statusMsg = "Ошибка: ${it.message}" },
+                                            )
+                                        }
+                                    },
+                                ) { Icon(Icons.Rounded.Delete, "Удалить", tint = Color(0xFFF06A78)) }
+                            }
+                        }
+                    }
+                }
+            }
+
+            2 -> {
+                if (reviews.isEmpty()) {
+                    item {
+                        Surface(shape = RoundedCornerShape(16.dp), color = p.surface, modifier = Modifier.fillMaxWidth()) {
+                            Text("Отзывов для модерации пока нет.", color = p.textMuted, modifier = Modifier.padding(18.dp))
+                        }
+                    }
+                } else {
+                    items(reviews, key = { it.id }) { r ->
+                        Surface(shape = RoundedCornerShape(14.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth().animateItem()) {
+                            Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("${r.teacher} · ★ ${r.rating}", fontWeight = FontWeight.SemiBold, color = p.textPrimary, fontSize = 14.sp)
+                                    Text(r.text, color = p.textMuted, fontSize = 13.sp)
+                                    Text(r.date, color = p.textMuted.copy(alpha = 0.7f), fontSize = 11.sp)
+                                }
+                                IconButton(
+                                    enabled = !publishing,
+                                    onClick = {
+                                        scope.launch {
+                                            publishing = true
+                                            val res = withContext(Dispatchers.IO) { CommunityRepository.deleteReviewRemote(context, r.id) }
+                                            publishing = false
+                                            res.fold(
+                                                onSuccess = { reviews = it; statusMsg = "Отзыв удалён глобально" },
+                                                onFailure = { statusMsg = "Ошибка удаления: ${it.message}" },
+                                            )
+                                        }
+                                    },
+                                ) { Icon(Icons.Rounded.Delete, "Удалить", tint = Color(0xFFF06A78)) }
+                            }
+                        }
+                    }
+                }
+            }
+
+            else -> {
+                item {
+                    Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("Диагностика серверов и зеркал", fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                            health.forEach { (name, st) ->
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text(name, fontSize = 13.sp, color = p.textPrimary)
+                                    Text(st, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (st.startsWith("OK")) Color(0xFF52D18A) else Color(0xFFF06A78))
+                                }
+                            }
+                            Button(
+                                onClick = {
+                                    scope.launch {
+                                        checkingHealth = true
+                                        health = withContext(Dispatchers.IO) { CommunityRepository.checkMirrorsHealth(context) }
+                                        checkingHealth = false
+                                    }
+                                },
+                                enabled = !checkingHealth,
+                                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(99.dp),
+                            ) { Text(if (checkingHealth) "Проверяем..." else "Проверить доступность серверов") }
+
                             OutlinedButton(
                                 onClick = {
-                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    cm.setPrimaryClip(ClipData.newPlainText("announcements.json", CommunityRepository.serializeAnnouncements(list)))
-                                    Toast.makeText(context, "JSON скопирован", Toast.LENGTH_SHORT).show()
+                                    CommunityRepository.clearAllCaches(context)
+                                    Toast.makeText(context, "Кэш очищен", Toast.LENGTH_SHORT).show()
                                 },
-                                shape = RoundedCornerShape(99.dp),
-                            ) { Text("JSON") }
+                                modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(99.dp),
+                            ) { Text("Сбросить локальный кэш", color = Color(0xFFF06A78)) }
                         }
-                    }
-                }
-            }
-
-            items(list, key = { it.id }) { a ->
-                Surface(shape = RoundedCornerShape(14.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text((if (a.pinned) "📌 " else "") + a.title, fontWeight = FontWeight.SemiBold, color = p.textPrimary, fontSize = 14.sp)
-                            Text(a.date, color = p.textMuted, fontSize = 11.5.sp)
-                        }
-                        IconButton(onClick = {
-                            list = CommunityRepository.deleteLocalAnnouncement(context, a.id)
-                            statusMsg = "Удалено. Нажмите «Опубликовать» для синхронизации."
-                        }) { Icon(Icons.Rounded.Delete, "Удалить", tint = Color(0xFFF06A78)) }
-                    }
-                }
-            }
-        } else if (adminTab == 1) {
-            // Модерация отзывов
-            if (reviews.isEmpty()) {
-                item {
-                    Surface(shape = RoundedCornerShape(16.dp), color = p.surface, modifier = Modifier.fillMaxWidth()) {
-                        Text("Отзывов для модерации пока нет.", color = p.textMuted, modifier = Modifier.padding(18.dp))
-                    }
-                }
-            } else {
-                items(reviews, key = { it.id }) { r ->
-                    Surface(shape = RoundedCornerShape(14.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
-                        Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text("${r.teacher} · ★ ${r.rating}", fontWeight = FontWeight.SemiBold, color = p.textPrimary, fontSize = 14.sp)
-                                Text(r.text, color = p.textMuted, fontSize = 13.sp)
-                                Text(r.date, color = p.textMuted.copy(alpha = 0.7f), fontSize = 11.sp)
-                            }
-                            IconButton(onClick = {
-                                reviews = CommunityRepository.deleteReview(context, r.id)
-                                Toast.makeText(context, "Отзыв удалён", Toast.LENGTH_SHORT).show()
-                            }) { Icon(Icons.Rounded.Delete, "Удалить", tint = Color(0xFFF06A78)) }
-                        }
-                    }
-                }
-            }
-        } else {
-            // Диагностика зеркал и сброс кэша
-            item {
-                Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("Диагностика зеркал (VPN-обход)", fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
-                        health.forEach { (name, st) ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(name, fontSize = 13.sp, color = p.textPrimary)
-                                Text(st, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (st.startsWith("OK")) Color(0xFF52D18A) else Color(0xFFF06A78))
-                            }
-                        }
-                        Button(
-                            onClick = {
-                                scope.launch {
-                                    checkingHealth = true
-                                    health = withContext(Dispatchers.IO) { CommunityRepository.checkMirrorsHealth(context) }
-                                    checkingHealth = false
-                                }
-                            },
-                            enabled = !checkingHealth,
-                            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(99.dp),
-                        ) { Text(if (checkingHealth) "Проверяем..." else "Проверить доступность серверов") }
-
-                        OutlinedButton(
-                            onClick = {
-                                CommunityRepository.clearAllCaches(context)
-                                Toast.makeText(context, "Кэш очищен", Toast.LENGTH_SHORT).show()
-                            },
-                            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(99.dp),
-                        ) { Text("Сбросить локальный кэш", color = Color(0xFFF06A78)) }
                     }
                 }
             }
@@ -360,12 +524,21 @@ fun TeacherReviewsScreen(
     onOpenDrawer: () -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var reviews by remember { mutableStateOf(CommunityRepository.getCachedReviews(context)) }
+    var loading by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var showAddSheet by remember { mutableStateOf(false) }
     var selectedTeacher by remember { mutableStateOf("") }
 
-    // Полный список ФИО преподавателей из расписания + из существующих отзывов
+    fun refresh() {
+        scope.launch {
+            loading = true
+            reviews = withContext(Dispatchers.IO) { CommunityRepository.fetchReviews(context) }
+            loading = false
+        }
+    }
+
     val allKnownTeachers = remember(bundle, reviews) {
         val set = linkedSetOf<String>()
         if (bundle != null) {
@@ -381,9 +554,7 @@ fun TeacherReviewsScreen(
         set.sorted()
     }
 
-    LaunchedEffect(Unit) {
-        reviews = withContext(Dispatchers.IO) { CommunityRepository.fetchReviews(context) }
-    }
+    LaunchedEffect(Unit) { refresh() }
 
     val matchingTeachers = remember(allKnownTeachers, query) {
         val q = query.trim().lowercase()
@@ -407,15 +578,19 @@ fun TeacherReviewsScreen(
                     IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.Menu, "Меню", tint = p.textPrimary) }
                     Column {
                         Text("Преподаватели", fontSize = 23.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary, maxLines = 1)
-                        Text("Отзывы с фильтром мата", fontSize = 12.sp, color = p.textMuted, maxLines = 1)
+                        Text("Общие отзывы студентов ПетрГУ", fontSize = 12.sp, color = p.textMuted, maxLines = 1)
                     }
                 }
-                // Аккуратная компактная кнопка добавления отзыва
-                FilledTonalIconButton(
-                    onClick = { selectedTeacher = matchingTeachers.firstOrNull() ?: ""; showAddSheet = true },
-                    modifier = Modifier.size(40.dp),
-                ) {
-                    Icon(Icons.Rounded.Add, "Добавить отзыв", tint = p.accent)
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { refresh() }, enabled = !loading) {
+                        Icon(Icons.Rounded.Refresh, "Обновить", tint = p.accent)
+                    }
+                    FilledTonalIconButton(
+                        onClick = { selectedTeacher = matchingTeachers.firstOrNull() ?: ""; showAddSheet = true },
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Icon(Icons.Rounded.Add, "Добавить отзыв", tint = p.accent)
+                    }
                 }
             }
         }
@@ -434,7 +609,6 @@ fun TeacherReviewsScreen(
             )
         }
 
-        // Живые подсказки преподавателей по фамилии — нажал и сразу пишешь отзыв!
         if (matchingTeachers.isNotEmpty()) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -467,19 +641,32 @@ fun TeacherReviewsScreen(
         if (filtered.isEmpty()) {
             item {
                 Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
-                    Text("Отзывов пока нет. Нажмите на преподавателя выше или на «+» сверху.", color = p.textMuted, modifier = Modifier.padding(20.dp))
+                    Text(
+                        if (loading) "Загружаем отзывы..." else "Отзывов пока нет. Нажмите на преподавателя выше или на «+» сверху.",
+                        color = p.textMuted,
+                        modifier = Modifier.padding(20.dp),
+                    )
                 }
             }
         } else {
             items(filtered, key = { it.id }) { r ->
-                Surface(shape = RoundedCornerShape(16.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = p.surface,
+                    border = BorderStroke(1.dp, p.border),
+                    modifier = Modifier.fillMaxWidth().animateItem(),
+                ) {
                     Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(r.teacher, fontWeight = FontWeight.SemiBold, color = p.textPrimary, fontSize = 14.5.sp, modifier = Modifier.weight(1f))
                             Text("★ ${r.rating}/5", color = Color(0xFFFFD88A), fontWeight = FontWeight.Bold, fontSize = 13.sp)
                         }
                         Text(ProfanityFilter.sanitize(r.text), color = p.textMuted, fontSize = 13.5.sp, lineHeight = 19.sp)
-                        Text("${r.author} · ${r.date}", color = p.textMuted.copy(alpha = 0.7f), fontSize = 11.sp)
+                        Text(
+                            "${r.author} · ${r.date}" + if (r.id.startsWith("loc_")) " · ожидает сети" else "",
+                            color = p.textMuted.copy(alpha = 0.7f),
+                            fontSize = 11.sp,
+                        )
                     }
                 }
             }
@@ -490,6 +677,7 @@ fun TeacherReviewsScreen(
         var teacherDraft by remember { mutableStateOf(selectedTeacher) }
         var textDraft by remember { mutableStateOf("") }
         var rating by remember { mutableIntStateOf(5) }
+        var submitting by remember { mutableStateOf(false) }
         var errMsg by remember { mutableStateOf<String?>(null) }
 
         val suggestions = remember(teacherDraft, allKnownTeachers) {
@@ -498,10 +686,10 @@ fun TeacherReviewsScreen(
             else allKnownTeachers.filter { it.lowercase().contains(q) && !it.equals(teacherDraft.trim(), ignoreCase = true) }.take(4)
         }
 
-        ModalBottomSheet(onDismissRequest = { showAddSheet = false }, containerColor = p.surface, contentColor = p.textPrimary) {
+        ModalBottomSheet(onDismissRequest = { if (!submitting) showAddSheet = false }, containerColor = p.surface, contentColor = p.textPrimary) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Новый отзыв о преподавателе", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text("Введите фамилию — полное ФИО подставится автоматически. Мат и оскорбления блокируются.", fontSize = 12.sp, color = p.textMuted)
+                Text("Отзыв увидят все пользователи приложения. Мат и оскорбления блокируются.", fontSize = 12.sp, color = p.textMuted)
                 OutlinedTextField(
                     value = teacherDraft,
                     onValueChange = { teacherDraft = it; errMsg = null },
@@ -540,18 +728,26 @@ fun TeacherReviewsScreen(
                 }
                 Button(
                     onClick = {
-                        val res = CommunityRepository.addLocalReview(context, teacherDraft, rating, textDraft)
-                        res.fold(
-                            onSuccess = { next ->
-                                reviews = next
-                                showAddSheet = false
-                                Toast.makeText(context, "Отзыв добавлен", Toast.LENGTH_SHORT).show()
-                            },
-                            onFailure = { e -> errMsg = e.message },
-                        )
+                        scope.launch {
+                            submitting = true
+                            errMsg = null
+                            val res = withContext(Dispatchers.IO) {
+                                CommunityRepository.submitReview(context, teacherDraft, rating, textDraft)
+                            }
+                            submitting = false
+                            res.fold(
+                                onSuccess = { next ->
+                                    reviews = next
+                                    showAddSheet = false
+                                    Toast.makeText(context, "Отзыв опубликован для всех", Toast.LENGTH_SHORT).show()
+                                },
+                                onFailure = { e -> errMsg = e.message },
+                            )
+                        }
                     },
+                    enabled = !submitting,
                     modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(99.dp),
-                ) { Text("Опубликовать отзыв") }
+                ) { Text(if (submitting) "Отправляем..." else "Опубликовать отзыв") }
                 Spacer(Modifier.height(16.dp))
             }
         }
