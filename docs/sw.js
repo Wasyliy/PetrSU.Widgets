@@ -1,9 +1,10 @@
-const CACHE = 'petrsu-widgets-pwa-v360';
+const CACHE = 'petrsu-widgets-pwa-v361';
 const ASSETS = [
   '/PetrSU.Widgets/app/',
   '/PetrSU.Widgets/app/index.html',
   '/PetrSU.Widgets/manifest.webmanifest',
   '/PetrSU.Widgets/icon.svg',
+  '/PetrSU.Widgets/icon-512.png',
   '/PetrSU.Widgets/api/week.json',
   '/PetrSU.Widgets/api/groups.json',
   '/PetrSU.Widgets/api/announcements.json'
