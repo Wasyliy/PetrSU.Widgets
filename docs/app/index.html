@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1" />
-  <title>PetrSU.Widgets — Веб-приложение</title>
-  <meta name="theme-color" content="#0F1014" />
+  <title>PetrSU.Widgets · Веб-приложение</title>
+  <meta name="theme-color" content="#0f1014" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="ПетрГУ" />
@@ -13,224 +13,498 @@
   <link rel="apple-touch-icon" href="../icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #0f1014; --surface: #171920; --elevated: #20232d; --nav: #14161c;
-      --hero: #243760; --border: rgba(255,255,255,0.09); --accent: #8cb2ff;
-      --pill-bg: #c5d4ff; --pill-ink: #0e1a36; --fg: #f2f3f6; --muted: #939aa7;
-      --danger: #f06a78; --success: #52d18a; --warn: #ffd88a; --purple: #c09bff;
-      --c-lecture: #8cb2ff; --c-practice: #e2b95b; --c-lab: #b794f6; --c-exam: #f07b88;
+      --bg: #0f1014;
+      --surface: #181a21;
+      --elevated: #21242e;
+      --nav: rgba(18, 19, 25, 0.88);
+      --hero: #1c2333;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.15);
+      --accent: #8cb2ff;
+      --pill-bg: #8cb2ff;
+      --pill-ink: #0c162b;
+      --fg: #eef0f4;
+      --muted: #8d94a3;
+      --faint: #626876;
+      --danger: #f06a78;
+      --success: #52d18a;
+      --warn: #ffd88a;
+      --purple: #b9a3f0;
+      --c-lecture: #8cb2ff;
+      --c-practice: #e2b95b;
+      --c-lab: #b9a3f0;
+      --c-exam: #f07b88;
+      --font-ui: 'Golos Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+      --ease: cubic-bezier(0.2, 0, 0, 1);
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --is-light: 0;
     }
     [data-theme="glass"] {
-      --bg: #0b1324; --surface: rgba(255,255,255,0.09); --elevated: rgba(255,255,255,0.14);
-      --nav: rgba(14,22,40,0.88); --hero: rgba(78,136,232,0.34); --border: rgba(255,255,255,0.22);
-      --accent: #a5d8ff; --pill-bg: #d0ebff; --pill-ink: #0b1f3a; --fg: #f8fafc; --muted: #bbd0e8;
+      --bg: #0b1324;
+      --surface: rgba(255, 255, 255, 0.07);
+      --elevated: rgba(255, 255, 255, 0.13);
+      --nav: rgba(11, 19, 36, 0.84);
+      --hero: rgba(64, 118, 212, 0.28);
+      --border: rgba(255, 255, 255, 0.16);
+      --border-strong: rgba(255, 255, 255, 0.26);
+      --accent: #a5d8ff;
+      --pill-bg: #a5d8ff;
+      --pill-ink: #091d36;
+      --fg: #f4f7fb;
+      --muted: #a6bdd6;
+      --faint: #758da8;
     }
     [data-theme="forest"] {
-      --bg: #0c1411; --surface: #14201b; --elevated: #1c2d26; --nav: #101a16;
-      --hero: #1b4332; --border: rgba(110,231,183,0.14); --accent: #6ee7b7;
-      --pill-bg: #a7f3d0; --pill-ink: #064e3b; --fg: #ecfdf5; --muted: #93a89e;
+      --bg: #0c1411;
+      --surface: #131f1a;
+      --elevated: #1c2c25;
+      --nav: rgba(12, 20, 17, 0.88);
+      --hero: #173427;
+      --border: rgba(110, 231, 183, 0.11);
+      --border-strong: rgba(110, 231, 183, 0.2);
+      --accent: #6ee7b7;
+      --pill-bg: #6ee7b7;
+      --pill-ink: #063828;
+      --fg: #ecf7f2;
+      --muted: #8ea59b;
+      --faint: #5f756b;
     }
     [data-theme="midnight"] {
-      --bg: #0a101f; --surface: #121b30; --elevated: #1b2844; --nav: #0e1629;
-      --hero: #1e3a70; --border: rgba(147,197,253,0.14); --accent: #7dd3fc;
-      --pill-bg: #bae6fd; --pill-ink: #082f49; --fg: #f1f5f9; --muted: #94a3b8;
+      --bg: #0a101f;
+      --surface: #111a2e;
+      --elevated: #192540;
+      --nav: rgba(10, 16, 31, 0.88);
+      --hero: #193160;
+      --border: rgba(125, 211, 252, 0.11);
+      --border-strong: rgba(125, 211, 252, 0.2);
+      --accent: #7dd3fc;
+      --pill-bg: #7dd3fc;
+      --pill-ink: #08273c;
+      --fg: #eff4fa;
+      --muted: #8fa3bd;
+      --faint: #5f738d;
     }
     [data-theme="espresso"] {
-      --bg: #14110f; --surface: #1e1916; --elevated: #2a231e; --nav: #181412;
-      --hero: #4a3118; --border: rgba(246,193,119,0.16); --accent: #f6c177;
-      --pill-bg: #fde6b8; --pill-ink: #2b1805; --fg: #f5efea; --muted: #a6988d;
+      --bg: #14110f;
+      --surface: #1c1715;
+      --elevated: #27201c;
+      --nav: rgba(20, 17, 15, 0.88);
+      --hero: #382515;
+      --border: rgba(246, 193, 119, 0.12);
+      --border-strong: rgba(246, 193, 119, 0.22);
+      --accent: #f6c177;
+      --pill-bg: #f6c177;
+      --pill-ink: #291605;
+      --fg: #f3efec;
+      --muted: #a6988d;
+      --faint: #73675f;
     }
     [data-theme="slate"] {
-      --bg: #121417; --surface: #1b1e23; --elevated: #252930; --nav: #16181d;
-      --hero: #3b2824; --border: rgba(252,165,165,0.14); --accent: #e07a5f;
-      --pill-bg: #fad2c7; --pill-ink: #2e120b; --fg: #f4f4f5; --muted: #9ca3af;
+      --bg: #121417;
+      --surface: #1a1d22;
+      --elevated: #23272e;
+      --nav: rgba(18, 20, 23, 0.88);
+      --hero: #2d201d;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --accent: #e07a5f;
+      --pill-bg: #e07a5f;
+      --pill-ink: #260d07;
+      --fg: #f2f2f4;
+      --muted: #989ea9;
+      --faint: #676d77;
     }
     [data-theme="amoled"] {
-      --bg: #000000; --surface: #101115; --elevated: #1a1c22; --nav: #08090c;
-      --hero: #1e2f54; --border: rgba(255,255,255,0.12); --accent: #8cb2ff;
+      --bg: #000000;
+      --surface: #0e0f13;
+      --elevated: #171920;
+      --nav: rgba(5, 6, 8, 0.92);
+      --hero: #17233f;
+      --border: rgba(255, 255, 255, 0.10);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --accent: #8cb2ff;
+      --pill-bg: #8cb2ff;
+      --pill-ink: #0b162b;
     }
     [data-theme="light"] {
-      --bg: #f6f4ee; --surface: #ffffff; --elevated: #ece8df; --nav: #ffffff;
-      --hero: #243760; --border: rgba(24,21,20,0.10); --accent: #2850a8;
-      --pill-bg: #243760; --pill-ink: #ffffff; --fg: #16181d; --muted: #606672;
+      --bg: #f6f4ee;
+      --surface: #ffffff;
+      --elevated: #ece8df;
+      --nav: rgba(246, 244, 238, 0.9);
+      --hero: #22355c;
+      --border: rgba(24, 21, 20, 0.09);
+      --border-strong: rgba(24, 21, 20, 0.16);
+      --accent: #2850a8;
+      --pill-bg: #2850a8;
+      --pill-ink: #ffffff;
+      --fg: #181615;
+      --muted: #625d56;
+      --faint: #8f8980;
+      --danger: #cf3446;
+      --success: #1b8a4b;
+      --warn: #a66800;
+      --purple: #6f42c1;
+      --c-lecture: #2850a8;
+      --c-practice: #b57c16;
+      --c-lab: #6e48b8;
+      --c-exam: #cf3446;
+      --is-light: 1;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html { scroll-behavior: smooth; }
     body {
-      background: var(--bg); color: var(--fg);
-      font-family: Inter, -apple-system, BlinkMacSystemFont, sans-serif;
-      font-size: 15px; line-height: 1.5;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: var(--font-ui);
+      font-size: 15px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
       padding-top: env(safe-area-inset-top);
-      padding-bottom: calc(74px + env(safe-area-inset-bottom));
+      padding-bottom: calc(78px + env(safe-area-inset-bottom));
       min-height: 100dvh;
+      overflow-x: hidden;
+      transition: background-color 220ms var(--ease), color 220ms var(--ease);
     }
-    .shell { max-width: 540px; margin: 0 auto; padding: 14px 16px 24px; }
-    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 10px; }
-    .h1 { font-family: 'Space Grotesk', Inter, sans-serif; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; color: inherit; background: none; border: 0; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+    svg.ic {
+      width: 20px; height: 20px; fill: none; stroke: currentColor;
+      stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none;
+    }
+
+    .shell { width: 100%; max-width: 520px; margin: 0 auto; padding: 14px 16px 28px; }
+
+    /* Шапка экрана */
+    .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px; }
+    .topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .h1 { font-size: 24px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.15; }
     .sub { font-size: 12.5px; color: var(--muted); }
     .icon-btn {
-      width: 40px; height: 40px; border-radius: 12px; border: 1px solid var(--border);
-      background: var(--surface); color: var(--fg); display: grid; place-items: center; cursor: pointer;
+      width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--fg); display: grid; place-items: center;
+      cursor: pointer; flex: none;
+      transition: background-color 140ms var(--ease), border-color 140ms var(--ease), transform 100ms var(--ease);
     }
+    .icon-btn:hover { border-color: var(--border-strong); }
+    .icon-btn:active { transform: scale(0.95); }
+    .icon-btn.text { width: auto; padding: 0 13px; font-size: 13px; font-weight: 500; gap: 6px; display: inline-flex; }
+
+    /* Базовые карточки и элементы управления */
     .card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 16px;
-      margin-bottom: 12px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px; padding: 16px; margin-bottom: 12px;
+      min-width: 0;
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
     }
-    .hero-card {
-      background: var(--hero); border-radius: 24px; padding: 20px; color: #fff; margin-bottom: 14px;
-      border: 1px solid rgba(255,255,255,0.16); cursor: pointer;
-    }
-    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-width: 0; }
     .pill {
-      display: inline-flex; align-items: center; padding: 5px 12px; border-radius: 99px;
-      background: var(--pill-bg); color: var(--pill-ink); font-size: 12.5px; font-weight: 600;
+      display: inline-flex; align-items: center; padding: 4px 11px; border-radius: 999px;
+      background: var(--pill-bg); color: var(--pill-ink);
+      font-family: var(--font-mono); font-size: 11.5px; font-weight: 500;
+      font-variant-numeric: tabular-nums;
     }
     .btn {
-      height: 44px; padding: 0 18px; border-radius: 99px; border: none;
-      background: var(--accent); color: var(--pill-ink); font-weight: 600; font-size: 14px;
+      height: 46px; padding: 0 20px; border-radius: 999px; border: none;
+      background: var(--accent); color: var(--pill-ink); font-weight: 600; font-size: 14.5px;
       cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+      transition: opacity 140ms var(--ease), transform 100ms var(--ease), background-color 140ms var(--ease);
     }
+    .btn:active { transform: scale(0.98); }
     .btn-out {
-      background: transparent; color: var(--fg); border: 1px solid var(--border);
+      background: transparent; color: var(--fg); border: 1px solid var(--border-strong);
     }
+    .btn-out:hover { background: var(--elevated); }
     .input, textarea, select {
-      width: 100%; background: var(--elevated); color: var(--fg); border: 1px solid var(--border);
-      border-radius: 14px; padding: 11px 14px; font: inherit; outline: none;
+      width: 100%; background: var(--surface); color: var(--fg); border: 1px solid var(--border-strong);
+      border-radius: 14px; padding: 12px 14px; font: inherit; outline: none;
+      transition: border-color 140ms var(--ease);
     }
     .input:focus, textarea:focus { border-color: var(--accent); }
     .chips { display: flex; flex-wrap: wrap; gap: 6px; }
     .chip {
-      padding: 6px 12px; border-radius: 99px; font-size: 12.5px; cursor: pointer;
+      padding: 6px 12px; border-radius: 999px; font-size: 12.5px; cursor: pointer;
       background: var(--elevated); color: var(--muted); border: 1px solid transparent;
+      display: inline-flex; align-items: center; gap: 5px;
+      transition: background-color 140ms var(--ease), color 140ms var(--ease);
     }
-    .chip.active { background: var(--pill-bg); color: var(--pill-ink); font-weight: 600; }
+    .chip.active { background: var(--pill-bg); color: var(--pill-ink); font-weight: 500; }
 
-    /* Week strip */
+    /* Полоса дней недели (как в макете телефона) */
     .days-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin-bottom: 14px; }
     .day-cell {
-      padding: 8px 2px; border-radius: 14px; text-align: center; cursor: pointer;
-      border: 1px solid transparent;
+      padding: 7px 2px 8px; border-radius: 13px; text-align: center; cursor: pointer;
+      background: transparent; border: 1px solid transparent; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      transition: background-color 140ms var(--ease), color 140ms var(--ease);
     }
-    .day-cell.active { background: var(--pill-bg); color: var(--pill-ink); }
-    .day-cell.has-dl:not(.active) { border-color: rgba(240,106,120,0.65); }
-    .day-dots { display: flex; justify-content: center; gap: 3px; height: 6px; margin-top: 3px; }
-    .day-dot { width: 4.5px; height: 4.5px; border-radius: 99px; }
+    .day-cell:hover:not(.active) { background: var(--surface); }
+    .day-cell .d-lbl { font-size: 11px; text-transform: capitalize; }
+    .day-cell .d-num { font-size: 15px; font-weight: 500; color: var(--fg); font-variant-numeric: tabular-nums; }
+    .day-cell.active { background: var(--accent); color: var(--pill-ink); }
+    .day-cell.active .d-num { color: var(--pill-ink); font-weight: 600; }
+    .day-cell.has-dl:not(.active) { border-color: rgba(240, 106, 120, 0.55); }
+    .day-dots { display: flex; justify-content: center; gap: 3px; height: 5px; margin-top: 2px; }
+    .day-dot { width: 4px; height: 4px; border-radius: 99px; }
 
-    /* Timeline lesson */
-    .lesson-row { display: grid; grid-template-columns: 46px 14px 1fr; gap: 10px; margin-bottom: 10px; }
-    .l-time { font-size: 13px; font-weight: 600; padding-top: 4px; }
-    .l-end { font-size: 11px; color: var(--muted); }
-    .l-line { display: flex; flex-direction: column; align-items: center; padding-top: 7px; }
-    .l-dot { width: 10px; height: 10px; border-radius: 99px; }
-    .l-bar { width: 2px; flex: 1; margin-top: 4px; opacity: 0.28; }
+    /* Карточка текущей пары с живой синусоидой */
+    .now-card {
+      --c: var(--accent);
+      border-radius: 22px; padding: 18px 18px 14px; margin-bottom: 16px;
+      background-color: var(--hero);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #eef0f4; cursor: pointer;
+      display: flex; flex-direction: column; gap: 4px;
+      transition: transform 120ms var(--ease), background-color 220ms var(--ease);
+    }
+    [data-theme="light"] .now-card { color: #ffffff; border-color: rgba(0, 0, 0, 0.08); }
+    .now-card:active { transform: scale(0.99); }
+    .nc-top {
+      display: flex; justify-content: space-between; gap: 10px; font-size: 12px;
+      color: rgba(238, 240, 244, 0.78); font-variant-numeric: tabular-nums;
+    }
+    .nc-top span:last-child { white-space: nowrap; flex: none; }
+    .nc-title { font-size: 18.5px; font-weight: 600; line-height: 1.24; letter-spacing: -0.015em; margin-top: 4px; }
+    .nc-sub { font-size: 12.5px; color: rgba(238, 240, 244, 0.72); }
+    .nc-row { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; gap: 12px; }
+    .nc-room { font-size: 30px; font-weight: 600; letter-spacing: -0.035em; line-height: 1; }
+    .nc-pill {
+      font-family: var(--font-mono); font-size: 12px; padding: 5px 12px; border-radius: 999px;
+      background: var(--c); color: #10131b; font-weight: 500; font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    [data-theme="light"] .nc-pill { background: rgba(255, 255, 255, 0.92); color: #1a2847; }
+    .wave { width: 100%; height: 16px; margin-top: 10px; overflow: visible; display: block; }
+    .wave line { stroke: rgba(255, 255, 255, 0.22); stroke-width: 3; stroke-linecap: round; }
+    .wave-path { fill: none; stroke: var(--c); stroke-width: 3.2; stroke-linecap: round; animation: wave 1.6s linear infinite; }
+    [data-theme="light"] .wave-path { stroke: #ffffff; }
+    .wave circle { fill: #ffffff; }
+    @keyframes wave { to { transform: translateX(24px); } }
+    .nc-times {
+      display: flex; justify-content: space-between; margin-top: 2px;
+      font-family: var(--font-mono); font-size: 11px; color: rgba(238, 240, 244, 0.6);
+    }
+
+    /* Таймлайн дня */
+    .tl-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin: 4px 2px 10px; font-size: 13px; color: var(--muted);
+    }
+    .tl-head strong { color: var(--fg); font-weight: 500; }
+    .tl-list { display: flex; flex-direction: column; gap: 4px; }
+    .lesson-row {
+      display: grid; grid-template-columns: 46px 12px 1fr; gap: 10px; align-items: stretch;
+    }
+    .l-time {
+      font-family: var(--font-mono); font-size: 12px; font-weight: 500;
+      padding-top: 13px; font-variant-numeric: tabular-nums; color: var(--fg);
+    }
+    .l-end { font-size: 10.5px; color: var(--faint); font-weight: 400; margin-top: 1px; }
+    .l-line { display: flex; flex-direction: column; align-items: center; padding-top: 18px; }
+    .l-dot { width: 8px; height: 8px; border-radius: 99px; flex: none; }
+    .l-bar { width: 1.5px; flex: 1; margin-top: 5px; opacity: 0.22; }
     .l-card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 13px 14px; cursor: pointer;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 12px 14px; cursor: pointer;
+      transition: border-color 140ms var(--ease), background-color 140ms var(--ease), opacity 200ms var(--ease);
     }
-    .l-card.dl { border-color: rgba(240,106,120,0.75); }
+    .l-card:hover { border-color: var(--border-strong); }
+    .l-card.now { border-color: var(--accent); background: var(--elevated); }
+    .l-card.dl { border-color: rgba(240, 106, 120, 0.72); }
+    .lesson-row.past .l-card, .lesson-row.past .l-time { opacity: 0.48; }
+    .l-title { font-weight: 500; font-size: 14.5px; line-height: 1.3; }
+    .l-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .l-room {
+      font-family: var(--font-mono); font-size: 12px; font-weight: 500;
+      margin-top: 5px; display: inline-flex; align-items: center; gap: 6px;
+    }
     .note-tag {
-      display: inline-block; margin-top: 6px; padding: 3px 8px; border-radius: 8px;
-      font-size: 11.5px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 5px; margin-top: 7px;
+      padding: 3px 9px; border-radius: 8px; font-size: 11.5px; font-weight: 500;
+      background: var(--elevated);
+    }
+    .win-row {
+      display: grid; grid-template-columns: 46px 12px 1fr; gap: 10px; align-items: center;
+      padding: 4px 0;
+    }
+    .win-row .l-time { padding-top: 0; color: var(--faint); font-size: 11px; }
+    .win-label {
+      font-size: 11.5px; color: var(--faint); border-top: 1px dashed var(--border);
+      padding-top: 4px;
     }
 
-    /* Bottom nav */
+    /* Нижняя навигация */
     .bnav {
       position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
       background: var(--nav); border-top: 1px solid var(--border);
-      padding: 6px 10px calc(6px + env(safe-area-inset-bottom));
-      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+      padding: 6px 10px calc(8px + env(safe-area-inset-bottom));
+      backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4);
     }
-    .bnav-in { max-width: 540px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .bnav-in { max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
     .bnav button {
-      background: none; border: none; color: var(--muted); font: inherit; font-size: 11.5px;
+      background: none; border: none; color: var(--muted); font: inherit; font-size: 11px; font-weight: 500;
       display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px;
       border-radius: 12px; cursor: pointer;
+      transition: color 140ms var(--ease);
     }
-    .bnav button.active { color: var(--accent); background: rgba(140,178,255,0.12); font-weight: 600; }
+    .bnav button.active { color: var(--accent); }
 
-    /* Drawer */
+    /* Боковая шторка */
     .drawer-bg {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 60; display: none;
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.56); z-index: 60;
+      opacity: 0; pointer-events: none; transition: opacity 200ms var(--ease);
     }
-    .drawer-bg.open { display: block; }
+    .drawer-bg.open { opacity: 1; pointer-events: auto; }
     .drawer {
-      position: fixed; top: 0; bottom: 0; left: 0; width: min(300px, 84vw); z-index: 61;
+      position: fixed; top: 0; bottom: 0; left: 0; width: min(304px, 84vw); z-index: 61;
       background: var(--surface); border-right: 1px solid var(--border);
       padding: calc(18px + env(safe-area-inset-top)) 14px 24px;
-      transform: translateX(-100%); transition: transform 200ms cubic-bezier(0.2,0,0,1);
+      transform: translateX(-100%); transition: transform 220ms var(--ease-out);
       overflow-y: auto;
     }
     .drawer.open { transform: translateX(0); }
+    .drawer-brand {
+      display: flex; align-items: center; gap: 10px;
+      padding: 6px 10px 14px; border-bottom: 1px solid var(--border); margin-bottom: 10px;
+    }
+    .drawer-brand img { width: 28px; height: 28px; border-radius: 8px; }
     .d-item {
       width: 100%; text-align: left; background: none; border: none; color: var(--fg);
-      padding: 11px 14px; border-radius: 12px; font: inherit; font-size: 14px; cursor: pointer;
-      display: flex; align-items: center; gap: 10px; margin-bottom: 4px;
+      padding: 10px 12px; border-radius: 12px; font: inherit; font-size: 14px; cursor: pointer;
+      display: flex; align-items: center; gap: 10px; margin-bottom: 2px;
+      transition: background-color 120ms var(--ease), color 120ms var(--ease);
     }
-    .d-item.active, .d-item:hover { background: var(--elevated); color: var(--accent); }
+    .d-item:hover, .d-item.active { background: var(--elevated); color: var(--accent); }
+    .d-item .ic { width: 18px; height: 18px; opacity: 0.8; }
 
-    /* Modal */
+    /* Модальное окно */
     .modal-bg {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 70;
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.62); z-index: 70;
       display: none; align-items: flex-end; justify-content: center;
     }
     .modal-bg.open { display: flex; }
     .modal {
-      width: 100%; max-width: 540px; background: var(--surface); border-top: 1px solid var(--border);
+      width: 100%; max-width: 520px; background: var(--surface); border-top: 1px solid var(--border-strong);
       border-radius: 24px 24px 0 0; padding: 20px 18px calc(24px + env(safe-area-inset-bottom));
       max-height: 86dvh; overflow-y: auto;
+      animation: sheetUp 220ms var(--ease-out);
     }
+    @keyframes sheetUp { from { transform: translateY(24px); opacity: 0; } }
 
+    /* Палитра тем (как на главной) */
     .theme-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
     .theme-dot {
-      display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer;
-      font-size: 11px; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; gap: 7px; cursor: pointer;
+      padding: 10px 4px 8px; border-radius: 14px; border: 1px solid transparent;
+      font-size: 12px; color: var(--muted); background: transparent;
+      transition: border-color 120ms var(--ease), color 120ms var(--ease), background-color 120ms var(--ease);
     }
-    .theme-circle { width: 38px; height: 38px; border-radius: 99px; border: 2px solid var(--border); display: grid; place-items: center; }
-    .theme-dot.active .theme-circle { border-color: var(--accent); }
-    .theme-dot.active { color: var(--fg); font-weight: 600; }
+    .theme-dot:hover { color: var(--fg); background: var(--elevated); }
+    .theme-dot.active { border-color: var(--border-strong); color: var(--fg); background: var(--elevated); font-weight: 500; }
+    .theme-circle {
+      width: 34px; height: 34px; border-radius: 99px;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+      display: grid; place-items: center;
+    }
 
     .ios-tip {
-      background: rgba(140,178,255,0.12); border: 1px solid rgba(140,178,255,0.28);
-      border-radius: 16px; padding: 12px 14px; font-size: 13px; margin-bottom: 12px;
+      background: var(--surface); border: 1px solid var(--border-strong);
+      border-radius: 16px; padding: 12px 14px; font-size: 13px; margin-bottom: 14px;
       display: flex; justify-content: space-between; align-items: center; gap: 10px;
     }
-    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
-    .bar-bg { height: 6px; border-radius: 99px; background: var(--elevated); overflow: hidden; margin-top: 6px; }
-    .bar-fill { height: 100%; border-radius: 99px; background: var(--accent); }
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .stat-val { font-size: 26px; font-weight: 600; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; margin: 2px 0; }
+    .bar-bg { height: 6px; border-radius: 99px; background: var(--elevated); overflow: hidden; margin-top: 8px; }
+    .bar-fill { height: 100%; border-radius: 99px; background: var(--accent); transition: width 240ms var(--ease); }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .wave-path { animation: none; }
+      .modal { animation: none; }
+    }
   </style>
 </head>
 <body>
   <div id="drawerBg" class="drawer-bg" onclick="toggleDrawer(false)"></div>
   <aside id="drawer" class="drawer" aria-label="Меню">
-    <div style="padding: 6px 10px 14px; border-bottom: 1px solid var(--border); margin-bottom: 10px;">
-      <div style="font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:18px">PetrSU.Widgets</div>
-      <div id="drawerSub" class="sub">Веб-версия (PWA)</div>
+    <div class="drawer-brand">
+      <img src="../icon.svg" alt="" width="28" height="28" />
+      <div>
+        <div style="font-weight:600;font-size:15px;letter-spacing:-0.01em">PetrSU.Widgets</div>
+        <div id="drawerSub" class="sub">Веб-версия (PWA)</div>
+      </div>
     </div>
-    <button class="d-item" onclick="goTab('today')">Сегодня</button>
-    <button class="d-item" onclick="goTab('schedule')">Расписание по неделям</button>
-    <button class="d-item" onclick="goTab('reviews')">Преподаватели и отзывы</button>
-    <button class="d-item" onclick="goTab('stats')">Статистика и челленджи</button>
-    <button class="d-item" onclick="goTab('announcements')">Объявления</button>
-    <button class="d-item" onclick="goTab('settings')">Группа, подгруппы и дизайн</button>
-    <div class="d-item" style="justify-content:space-between;cursor:pointer" onclick="toggleSnow()">
-      <span>Новогодний снег</span>
-      <strong id="snowStateLabel" style="color:var(--accent)">Вкл</strong>
-    </div>
+    <button class="d-item" data-tab="today" onclick="goTab('today')">
+      <svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>
+      Сегодня
+    </button>
+    <button class="d-item" data-tab="schedule" onclick="goTab('schedule')">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8"/><circle cx="4.5" cy="12" r=".8"/><circle cx="4.5" cy="18" r=".8"/></svg>
+      Расписание по неделям
+    </button>
+    <button class="d-item" data-tab="reviews" onclick="goTab('reviews')">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4.5"/></svg>
+      Преподаватели и отзывы
+    </button>
+    <button class="d-item" data-tab="stats" onclick="goTab('stats')">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 16v-5M12 16V7M17 16v-8"/></svg>
+      Статистика и челленджи
+    </button>
+    <button class="d-item" data-tab="announcements" onclick="goTab('announcements')">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+      Объявления
+    </button>
+    <button class="d-item" data-tab="settings" onclick="goTab('settings')">
+      <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Группа, подгруппы и дизайн
+    </button>
+    <button class="d-item" style="justify-content:space-between" onclick="toggleSnow()">
+      <span style="display:flex;align-items:center;gap:10px">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M12 2v20M4.93 7l14.14 10M19.07 7 4.93 17"/></svg>
+        Новогодний снег
+      </span>
+      <span id="snowStateLabel" style="color:var(--accent);font-weight:500;font-size:13px">Выкл</span>
+    </button>
     <div style="border-top:1px solid var(--border);margin:10px 0"></div>
-    <a class="d-item" href="https://student.petrsu.ru/auth?authclient=keycloak" target="_blank" rel="noopener">Открыть ИАИС ПетрГУ ↗</a>
-    <a class="d-item" href="https://moodle2.petrsu.ru/my/courses.php" target="_blank" rel="noopener">Открыть Moodle 2 ↗</a>
-    <a class="d-item" href="../">На главную страницу</a>
+    <a class="d-item" href="https://student.petrsu.ru/auth?authclient=keycloak" target="_blank" rel="noopener">
+      <svg class="ic" viewBox="0 0 24 24"><path d="m3 9 9-4.5L21 9l-9 4.5z"/><path d="M7 11v4.5c1.4 1.3 3 2 5 2s3.6-.7 5-2V11"/></svg>
+      ИАИС ПетрГУ
+    </a>
+    <a class="d-item" href="https://moodle2.petrsu.ru/my/courses.php" target="_blank" rel="noopener">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M3 5.5C5.5 4 8.5 4 12 6c3.5-2 6.5-2 9-.5V19c-2.5-1.5-5.5-1.5-9 .5-3.5-2-6.5-2-9-.5z"/><path d="M12 6v13.5"/></svg>
+      Moodle 2
+    </a>
+    <a class="d-item" href="../">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+      На главную страницу
+    </a>
   </aside>
 
   <main id="app" class="shell"></main>
 
-  <nav id="bnav" class="bnav" style="display:none">
+  <nav id="bnav" class="bnav" style="display:none" aria-label="Основная навигация">
     <div class="bnav-in">
-      <button id="bn-today" onclick="goTab('today')">Сегодня</button>
-      <button id="bn-schedule" onclick="goTab('schedule')">Пары</button>
-      <button id="bn-reviews" onclick="goTab('reviews')">Отзывы</button>
-      <button id="bn-settings" onclick="goTab('settings')">Меню</button>
+      <button id="bn-today" onclick="goTab('today')">
+        <svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>
+        Сегодня
+      </button>
+      <button id="bn-schedule" onclick="goTab('schedule')">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8"/><circle cx="4.5" cy="12" r=".8"/><circle cx="4.5" cy="18" r=".8"/></svg>
+        Пары
+      </button>
+      <button id="bn-reviews" onclick="goTab('reviews')">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4.5"/></svg>
+        Отзывы
+      </button>
+      <button id="bn-settings" onclick="goTab('settings')">
+        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6"/></svg>
+        Меню
+      </button>
     </div>
   </nav>
 
@@ -241,9 +515,9 @@
   <script>
     const API_PRIMARY = 'https://petrsu.egipti.com/api/v2';
     const API_LOCAL = '../api';
-    const GH_REPO = 'Wasyliy/PetrSU.Widgets';
     const BELLS = [['08:00','09:35'],['09:45','11:20'],['11:30','13:05'],['13:25','15:00'],['15:10','16:45'],['16:55','18:30'],['18:40','20:15']];
-    const DAYS_SHORT = ['пн','вт','ср','чт','пт','сб','вс'];
+    const DAYS_SHORT = ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+    const DAYS_FULL = ['Понедельник','Вторник','Среда','Четверг','Пятница','Суббота','Воскресенье'];
     const MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
     const THEMES = [
       { id:'graphite', label:'Графит', bg:'#0f1014', ac:'#8cb2ff' },
@@ -256,7 +530,12 @@
       { id:'light', label:'Бумага', bg:'#f6f4ee', ac:'#2850a8' },
     ];
 
-    // Фильтр матов и оскорблений (идентичен Android-версии)
+    const WAVE_PATH = (() => {
+      let d = 'M-24 8';
+      for (let x = -24; x < 312; x += 24) d += ' q6 -5 12 0 q6 5 12 0';
+      return d;
+    })();
+
     const LEET = {'0':'о','o':'о','a':'а','@':'а','e':'е','3':'з','c':'с','p':'р','x':'х','y':'у','k':'к','m':'м','t':'т','h':'н','b':'в','6':'б','1':'и','i':'и','ё':'е','u':'у','n':'п'};
     const BANNED_RE = [
       /(?:^|[^а-я])(?:ху[йяеиюё]|хер(?:о|а|н|ь|$)|пизд|бля(?:д|т|х|$|\s)|еб(?:а|у|и|л|н|т|ш)|ёб|наеб|заеб|уеб|проеб|отъеб|съеб|поеб|сук[аи]|сучк|мудак|мудил|пидор|пидар|педик|гандон|гондон|шлюх|шалав|мраз|твар[ьи]|урод|дебил|даун|идиот|кретин|тупиц|долбоеб|долбаеб|чмо|лох(?:и|а|о|$)|хуес|залуп|сран|говн|дерьм|жоп)/i,
@@ -271,7 +550,7 @@
     }
 
     const store = {
-      get: (k, def) => { try { const v = localStorage.getItem('pw_' + k); return v ? JSON.parse(v) : def; } catch { return def; } },
+      get: (k, def) => { try { const v = localStorage.getItem('pw_' + k); return v !== null ? JSON.parse(v) : def; } catch { return def; } },
       set: (k, v) => { try { localStorage.setItem('pw_' + k, JSON.stringify(v)); } catch {} }
     };
 
@@ -429,6 +708,21 @@
     }
 
     function toMin(hhmm) { const [h, m] = (hhmm || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); }
+    function durText(m) {
+      const h = Math.floor(m / 60), r = m % 60;
+      return h ? (r ? `${h} ч ${r} мин` : `${h} ч`) : `${r} мин`;
+    }
+    function pluralPairs(n) {
+      const m10 = n % 10, m100 = n % 100;
+      if (m10 === 1 && m100 !== 11) return `${n} пара`;
+      if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return `${n} пары`;
+      return `${n} пар`;
+    }
+    function mixHex(a, b, t) {
+      const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+      const ch = (s) => Math.round(((pa >> s) & 255) * t + ((pb >> s) & 255) * (1 - t));
+      return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
+    }
     function fmtDate(d) { return String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + '.' + d.getFullYear(); }
     function weekDates(offset) {
       const now = new Date();
@@ -446,6 +740,13 @@
       if (t.includes('лабор')) return 'var(--c-lab)';
       if (t.includes('экз') || t.includes('зач')) return 'var(--c-exam)';
       return 'var(--c-lecture)';
+    }
+    function kindHex(type) {
+      const t = (type || '').toLowerCase();
+      if (t.includes('практ')) return '#e2b95b';
+      if (t.includes('лабор')) return '#b9a3f0';
+      if (t.includes('экз') || t.includes('зач')) return '#f07b88';
+      return '#8cb2ff';
     }
     function noteKey(l, dateStr) { return `${dateStr}|${l.startTime}|${l.title}`; }
     function esc(s) { return String(s || '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -471,10 +772,11 @@
       const ex = state.notes[k] || { text: '', tag: 'normal' };
       const att = !!state.attended[k];
       openModal(`
-        <div style="font-size:18px;font-weight:600;margin-bottom:4px">${esc(l.title)}</div>
-        <div class="sub" style="margin-bottom:12px">${esc(dateStr)} · ${esc(l.startTime)}–${esc(l.endTime)} · ауд. ${esc(l.classroom || '—')}</div>
-        <button class="btn ${att ? '' : 'btn-out'}" style="margin-bottom:12px" onclick="toggleAttend('${esc(k)}','${encodeURIComponent(JSON.stringify(l))}','${esc(dateStr)}')">
-          ${att ? 'Отмечено: был на паре ✓' : 'Отметить посещение пары'}
+        <div style="font-size:18px;font-weight:600;letter-spacing:-0.015em;margin-bottom:4px">${esc(l.title)}</div>
+        <div class="sub" style="margin-bottom:14px">${esc(dateStr)} · ${esc(l.startTime)}–${esc(l.endTime)} · ауд. ${esc(l.classroom || '—')}</div>
+        <button class="btn ${att ? '' : 'btn-out'}" style="margin-bottom:14px" onclick="toggleAttend('${esc(k)}','${encodeURIComponent(JSON.stringify(l))}','${esc(dateStr)}')">
+          <svg class="ic" style="width:17px;height:17px" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
+          ${att ? 'Отмечено: был на паре' : 'Отметить посещение'}
         </button>
         <div class="sub" style="margin-bottom:6px">Метка</div>
         <div class="chips" style="margin-bottom:10px" id="tagChips">
@@ -510,43 +812,96 @@
     function renderHeader(title, sub, rightHtml = '') {
       return `
         <div class="topbar">
-          <div style="display:flex;align-items:center;gap:10px">
+          <div class="topbar-left">
             <button class="icon-btn" aria-label="Меню" onclick="toggleDrawer(true)">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+              <svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
             </button>
-            <div><div class="h1">${title}</div><div class="sub">${sub}</div></div>
+            <div style="min-width:0"><div class="h1">${title}</div><div class="sub">${sub}</div></div>
           </div>
-          <div>${rightHtml}</div>
+          <div style="flex:none">${rightHtml}</div>
         </div>
       `;
     }
 
-    function renderLessonItem(l, dateStr, showLine) {
-      const k = noteKey(l, dateStr);
-      const nt = state.notes[k];
-      const att = !!state.attended[k];
-      const c = kindColor(l.type);
+    function renderTimeline(lessons, dateStr, nowMin, isToday) {
+      if (!lessons.length) return '';
       const tagColors = { deadline: 'var(--danger)', exam: 'var(--purple)', important: 'var(--success)', normal: 'var(--warn)' };
       const tagNames = { deadline: 'ДЕДЛАЙН', exam: 'КОНТРОЛЬНАЯ', important: 'ВАЖНО', normal: 'ЗАМЕТКА' };
-      return `
-        <div class="lesson-row">
-          <div><div class="l-time">${esc(l.startTime)}</div><div class="l-end">${esc(l.endTime)}</div></div>
-          <div class="l-line">
-            <div class="l-dot" style="background:${nt && nt.tag==='deadline' ? 'var(--danger)' : c}"></div>
-            ${showLine ? `<div class="l-bar" style="background:${c}"></div>` : ''}
-          </div>
-          <div class="l-card ${nt && (nt.tag==='deadline'||nt.tag==='exam') ? 'dl' : ''}" onclick="openLessonModal('${encodeURIComponent(JSON.stringify(l))}','${esc(dateStr)}')">
-            <div class="row">
-              <div style="font-weight:600;font-size:15px">${esc(l.title)}</div>
-              ${att ? `<span style="color:var(--success);font-weight:700">✓</span>` : ''}
+      let html = '<div class="tl-list">';
+      lessons.forEach((l, i) => {
+        const k = noteKey(l, dateStr);
+        const nt = state.notes[k];
+        const att = !!state.attended[k];
+        const c = kindColor(l.type);
+        const stM = toMin(l.startTime), enM = toMin(l.endTime);
+        const isPast = isToday && nowMin > enM;
+        const isCur = isToday && nowMin >= stM && nowMin <= enM;
+        const showLine = i < lessons.length - 1;
+
+        html += `
+          <div class="lesson-row ${isPast ? 'past' : ''}">
+            <div class="l-time">${esc(l.startTime)}<div class="l-end">${esc(l.endTime)}</div></div>
+            <div class="l-line">
+              <div class="l-dot" style="background:${nt && nt.tag==='deadline' ? 'var(--danger)' : c}"></div>
+              ${showLine ? `<div class="l-bar" style="background:${c}"></div>` : ''}
             </div>
-            <div class="sub">${esc([l.type, l.lecturer].filter(Boolean).join(' · '))}</div>
-            <div style="font-size:12.5px;color:${c};font-weight:500;margin-top:3px">ауд. ${esc(l.classroom || '—')}</div>
-            ${nt ? `<span class="note-tag" style="background:rgba(255,255,255,0.08);color:${tagColors[nt.tag]}">${tagNames[nt.tag]}: ${esc(nt.text)}</span>` : ''}
-          </div>
-        </div>
-      `;
+            <div class="l-card ${isCur ? 'now' : ''} ${nt && (nt.tag==='deadline'||nt.tag==='exam') ? 'dl' : ''}" onclick="openLessonModal('${encodeURIComponent(JSON.stringify(l))}','${esc(dateStr)}')">
+              <div class="row">
+                <div class="l-title">${esc(l.title)}</div>
+                ${att ? `<svg class="ic" style="width:16px;height:16px;color:var(--success)" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>` : ''}
+              </div>
+              <div class="l-meta">${esc([l.type, l.lecturer].filter(Boolean).join(' · '))}</div>
+              <div class="l-room" style="color:${c}">${esc(l.classroom || 'ауд. не указана')}</div>
+              ${nt ? `<div class="note-tag" style="color:${tagColors[nt.tag]}">${tagNames[nt.tag]}: ${esc(nt.text)}</div>` : ''}
+            </div>
+          </div>`;
+
+        if (showLine) {
+          const next = lessons[i + 1];
+          const gap = toMin(next.startTime) - enM;
+          if (gap > 30) {
+            html += `
+              <div class="win-row">
+                <div class="l-time">${esc(l.endTime)}</div>
+                <div></div>
+                <div class="win-label">Окно ${durText(gap)}</div>
+              </div>`;
+          }
+        }
+      });
+      return html + '</div>';
     }
+
+    function renderWeekStrip(dates, wk, activeIdx, onSelectFn) {
+      return `
+        <div class="days-grid">
+          ${DAYS_SHORT.map((lb, idx) => {
+            const dStr = fmtDate(dates[idx]);
+            const dList = state.bundle ? filterSubgroups((state.bundle[wk] && state.bundle[wk][idx]) || []) : [];
+            const hasDl = dList.some((l) => { const n = state.notes[noteKey(l, dStr)]; return n && (n.tag==='deadline'||n.tag==='exam'); });
+            return `
+              <button type="button" class="day-cell ${idx===activeIdx?'active':''} ${hasDl?'has-dl':''}" onclick="${onSelectFn}(${idx})">
+                <span class="d-lbl">${lb}</span>
+                <span class="d-num">${dates[idx].getDate()}</span>
+                <span class="day-dots">
+                  ${hasDl ? `<span class="day-dot" style="background:var(--danger)"></span>` : ''}
+                  ${dList.slice(0, 3).map((l) => `<span class="day-dot" style="background:${idx===activeIdx?'var(--pill-ink)':kindColor(l.type)}"></span>`).join('')}
+                </span>
+              </button>`;
+          }).join('')}
+        </div>`;
+    }
+
+    window.jumpDayFromToday = (idx) => {
+      state.weekOffset = 0;
+      state.selectedDay = idx;
+      state.tab = 'schedule';
+      render();
+    };
+    window.selectScheduleDay = (idx) => {
+      state.selectedDay = idx;
+      render();
+    };
 
     function renderOnboarding() {
       document.getElementById('bnav').style.display = 'none';
@@ -555,10 +910,14 @@
         const q = state.onboardQuery.trim().toLowerCase();
         const list = (q ? state.groupsList.filter(([c, t]) => c.toLowerCase().includes(q) || t.toLowerCase().includes(q)) : state.groupsList).slice(0, 50);
         el.innerHTML = `
-          <div style="padding-top:14px">
-            <div class="h1" style="margin-bottom:6px">Добро пожаловать в PetrSU.Widgets</div>
-            <div class="sub" style="margin-bottom:16px">Выберите вашу группу ПетрГУ — сразу загрузим расписание и подгруппы.</div>
-            <input id="obSearch" class="input" placeholder="Поиск группы (например 11101)..." value="${esc(state.onboardQuery)}" oninput="state.onboardQuery=this.value;renderOnboarding()" />
+          <div style="padding-top:16px">
+            <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px">
+              <img src="../icon.svg" alt="" width="32" height="32" style="border-radius:9px" />
+              <span style="font-weight:600;font-size:15px">PetrSU.Widgets</span>
+            </div>
+            <div class="h1" style="margin-bottom:6px">Выбор группы</div>
+            <div class="sub" style="margin-bottom:18px;font-size:14px">Загрузим расписание и автоматически найдём ваши подгруппы.</div>
+            <input id="obSearch" class="input" placeholder="Поиск группы (например, 11101)..." value="${esc(state.onboardQuery)}" oninput="state.onboardQuery=this.value;renderOnboarding()" />
             <div style="margin-top:12px;display:grid;gap:8px">
               ${q.length >= 4 && !list.some(([c]) => c.toLowerCase() === q) ? `
                 <div class="card" style="background:var(--hero);color:#fff;cursor:pointer;margin:0" onclick="pickOnboardGroup('${esc(state.onboardQuery.trim())}')">
@@ -566,8 +925,8 @@
                 </div>` : ''}
               ${list.length ? list.map(([c, t]) => `
                 <div class="card" style="margin:0;cursor:pointer;padding:13px 16px" onclick="pickOnboardGroup('${esc(c)}')">
-                  <div class="row"><strong>${esc(c)}</strong><span class="sub">${esc(t)}</span></div>
-                </div>`).join('') : '<div class="sub" style="padding:20px;text-align:center">Загружаем список групп...</div>'}
+                  <div class="row"><strong style="font-weight:600;flex:none">${esc(c)}</strong><span class="sub" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right">${esc(t)}</span></div>
+                </div>`).join('') : '<div class="sub" style="padding:24px;text-align:center">Загружаем список групп...</div>'}
             </div>
           </div>
         `;
@@ -577,19 +936,19 @@
         const sgs = detectSubgroups(state.bundle);
         const keys = Object.keys(sgs);
         el.innerHTML = `
-          <div style="padding-top:14px">
+          <div style="padding-top:16px">
             <div class="h1" style="margin-bottom:4px">Выбор подгрупп</div>
-            <div class="sub" style="margin-bottom:16px">Группа ${esc(state.group)}</div>
+            <div class="sub" style="margin-bottom:18px;font-size:14px">Группа ${esc(state.group)}</div>
             ${keys.length ? keys.map((subj) => `
               <div class="card">
-                <div style="font-weight:600;margin-bottom:8px">${esc(subj)}</div>
+                <div style="font-weight:500;margin-bottom:10px">${esc(subj)}</div>
                 <div class="chips">
                   <span class="chip ${!state.subgroups[subj] ? 'active' : ''}" onclick="setSg('${esc(subj)}','')">Все</span>
                   ${sgs[subj].map((sg) => `<span class="chip ${state.subgroups[subj]===sg ? 'active' : ''}" onclick="setSg('${esc(subj)}','${esc(sg)}')">${esc(sg.replace(/^\d+\s*/,''))}</span>`).join('')}
                 </div>
               </div>
-            `).join('') : `<div class="card"><div class="sub">В текущей неделе разделения на подгруппы не найдено — при необходимости их можно настроить позже в «Меню».</div></div>`}
-            <button class="btn" style="margin-top:12px" onclick="finishOnboarding()">Начать работу</button>
+            `).join('') : `<div class="card"><div class="sub">В текущей неделе разделения на подгруппы не найдено. При необходимости их можно настроить позже в меню.</div></div>`}
+            <button class="btn" style="margin-top:12px" onclick="finishOnboarding()">Перейти к расписанию</button>
           </div>
         `;
       }
@@ -599,7 +958,7 @@
       state.group = code;
       store.set('group', code);
       state.onboardStep = 1;
-      document.getElementById('app').innerHTML = `<div style="padding:40px;text-align:center" class="sub">Загружаем расписание группы ${esc(code)}...</div>`;
+      document.getElementById('app').innerHTML = `<div style="padding:48px 16px;text-align:center" class="sub">Загружаем расписание группы ${esc(code)}...</div>`;
       try { await loadSchedule(code); } catch {}
       renderOnboarding();
     };
@@ -620,17 +979,22 @@
         return;
       }
       document.getElementById('bnav').style.display = 'block';
-      document.getElementById('drawerSub').textContent = `Группа ${state.group} · v3.3.0`;
+      document.getElementById('drawerSub').textContent = `Группа ${state.group} · v3.6.0`;
       ['today','schedule','reviews','settings'].forEach((t) => {
         const b = document.getElementById('bn-' + t);
         if (b) b.classList.toggle('active', state.tab === t);
+      });
+      document.querySelectorAll('.drawer .d-item[data-tab]').forEach((d) => {
+        d.classList.toggle('active', d.dataset.tab === state.tab);
       });
 
       const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) && !window.navigator.standalone;
       const iosBanner = (isIOS && !state.iosTipDismissed) ? `
         <div class="ios-tip">
-          <span>На iPhone нажмите <strong>«Поделиться» -> «На экран Домой»</strong>, чтобы поставить иконку.</span>
-          <button style="background:none;border:none;color:var(--accent);font-weight:600;cursor:pointer" onclick="state.iosTipDismissed=true;store.set('iosTip',true);render()">✕</button>
+          <span>На iPhone нажмите <strong>«Поделиться» → «На экран Домой»</strong>, чтобы поставить как приложение.</span>
+          <button class="icon-btn" style="width:30px;height:30px;border-radius:8px" aria-label="Скрыть" onclick="state.iosTipDismissed=true;store.set('iosTip',true);render()">
+            <svg class="ic" style="width:15px;height:15px" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
         </div>` : '';
 
       const el = document.getElementById('app');
@@ -641,91 +1005,128 @@
 
       if (state.tab === 'today') {
         const wk = activeWeekFor(0);
+        const dates = weekDates(0);
         const todayList = state.bundle ? filterSubgroups((state.bundle[wk] && state.bundle[wk][todayIdx]) || []) : [];
         let hero = todayList.find((l) => nowMin >= toMin(l.startTime) && nowMin <= toMin(l.endTime));
         let isNow = !!hero;
         if (!hero) hero = todayList.find((l) => toMin(l.startTime) > nowMin);
-        const pct = hero && isNow ? Math.max(0.06, Math.min(1, (nowMin - toMin(hero.startTime)) / Math.max(1, toMin(hero.endTime) - toMin(hero.startTime)))) : 0.1;
-        const left = hero ? (isNow ? toMin(hero.endTime) - nowMin : toMin(hero.startTime) - nowMin) : 0;
 
-        el.innerHTML = iosBanner + renderHeader('Сегодня', `Группа ${state.group} · ${wk==='denominator'?'Знаменатель':'Числитель'}`,
-          `<button class="icon-btn" onclick="refreshAll()" aria-label="Обновить">↻</button>`) +
-          (hero ? `
-            <div class="hero-card" onclick="openLessonModal('${encodeURIComponent(JSON.stringify(hero))}','${todayStr}')">
-              <div class="row" style="font-size:12px;color:#d0defa;margin-bottom:6px">
-                <span>${isNow ? 'Сейчас' : 'Ближайшая пара'}</span>
-                <span>${isNow ? 'ещё ' + left + ' мин' : 'через ' + left + ' мин'}</span>
+        let heroHtml = '';
+        if (hero) {
+          const hex = kindHex(hero.type);
+          const bgMix = state.theme === 'light' ? 'var(--hero)' : mixHex(hex, '#151821', isNow ? 0.25 : 0.14);
+          const pct = isNow ? Math.max(0.05, Math.min(1, (nowMin - toMin(hero.startTime)) / Math.max(1, toMin(hero.endTime) - toMin(hero.startTime)))) : 0;
+          const left = isNow ? toMin(hero.endTime) - nowMin : toMin(hero.startTime) - nowMin;
+          const x = 4 + pct * 272;
+          heroHtml = `
+            <div class="now-card" style="--c:${hex};background-color:${bgMix}" onclick="openLessonModal('${encodeURIComponent(JSON.stringify(hero))}','${todayStr}')">
+              <div class="nc-top">
+                <span>${isNow ? 'Сейчас' : 'Следующая пара'}${hero.type ? ' · ' + esc(hero.type) : ''}</span>
+                <span>${isNow ? 'ещё ' + durText(left) : 'через ' + durText(left)}</span>
               </div>
-              <div style="font-family:'Space Grotesk',sans-serif;font-size:20px;font-weight:600;margin-bottom:4px">${esc(hero.title)}</div>
-              <div style="font-size:13px;color:#c0d0f2;margin-bottom:12px">${esc([hero.type, hero.lecturer].filter(Boolean).join(' · '))}</div>
-              <div class="row" style="margin-bottom:12px">
-                <span style="font-family:'Space Grotesk',sans-serif;font-size:32px;font-weight:700">${esc(hero.classroom || '—')}</span>
-                <span class="pill">${esc(hero.startTime)}–${esc(hero.endTime)}</span>
+              <div class="nc-title">${esc(hero.title)}</div>
+              ${hero.lecturer ? `<div class="nc-sub">${esc(hero.lecturer)}</div>` : ''}
+              <div class="nc-row">
+                <span class="nc-room">${esc(hero.classroom || '—')}</span>
+                <span class="nc-pill">${esc(hero.startTime)}–${esc(hero.endTime)}</span>
               </div>
-              <svg viewBox="0 0 300 18" width="100%" height="18"><line x1="${Math.round(pct*290)}" y1="9" x2="296" y2="9" stroke="rgba(184,203,250,0.35)" stroke-width="3.5" stroke-linecap="round"/><path d="M4 9 Q 16 2, 28 9 T 52 9 T 76 9 T 100 9 T 124 9 T 148 9 T 172 9 T 196 9 T 220 9 T 244 9 T 268 9 T 292 9" fill="none" stroke="#c5d4ff" stroke-width="3.8" stroke-linecap="round" stroke-dasharray="${Math.round(pct*320)} 400"/></svg>
-            </div>` : '') +
-          `<div class="row" style="margin:6px 0 10px"><strong>Пары на сегодня</strong><span class="sub">${todayList.length} шт.</span></div>` +
-          (todayList.length ? todayList.map((l, i) => renderLessonItem(l, todayStr, i < todayList.length - 1)).join('') :
-            `<div class="card" style="text-align:center;padding:24px"><div style="font-weight:600">Сегодня пар нет</div><div class="sub">Листайте будущие недели во вкладке «Пары»</div></div>`);
+              ${isNow ? `
+                <svg class="wave" viewBox="0 0 280 16" aria-hidden="true">
+                  <defs><clipPath id="appWclip"><rect x="0" y="-4" width="${x}" height="24"/></clipPath></defs>
+                  <line x1="${x}" y1="8" x2="276" y2="8"/>
+                  <g clip-path="url(#appWclip)"><path class="wave-path" d="${WAVE_PATH}"/></g>
+                  <circle cx="${x}" cy="8" r="4.5"/>
+                </svg>
+                <div class="nc-times"><span>${esc(hero.startTime)}</span><span>${esc(hero.endTime)}</span></div>
+              ` : ''}
+            </div>`;
+        } else if (todayList.length) {
+          heroHtml = `
+            <div class="now-card" style="background-color:var(--surface);color:var(--fg);border-color:var(--border);cursor:default">
+              <div class="nc-top" style="color:var(--muted)"><span>Пары закончились</span></div>
+              <div class="nc-title">На сегодня всё</div>
+              <div class="nc-sub" style="color:var(--muted)">Все занятия завершены</div>
+            </div>`;
+        }
+
+        el.innerHTML = iosBanner + renderHeader(
+          'Сегодня',
+          `${DAYS_FULL[todayIdx]} · ${wk==='denominator'?'знаменатель':'числитель'} · гр. ${esc(state.group)}`,
+          `<button class="icon-btn" onclick="refreshAll()" aria-label="Обновить расписание">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          </button>`
+        ) +
+        renderWeekStrip(dates, wk, todayIdx, 'jumpDayFromToday') +
+        heroHtml +
+        `<div class="tl-head"><strong>Весь день</strong><span>${todayList.length ? pluralPairs(todayList.length) : 'Выходной'}</span></div>` +
+        (todayList.length ? renderTimeline(todayList, todayStr, nowMin, true) :
+          `<div class="card" style="text-align:center;padding:24px"><div style="font-weight:500">Сегодня пар нет</div><div class="sub" style="margin-top:4px">Откройте вкладку «Пары», чтобы посмотреть другие дни</div></div>`);
+
       } else if (state.tab === 'schedule') {
         const wk = activeWeekFor(state.weekOffset);
         const dates = weekDates(state.weekOffset);
         const selDate = dates[state.selectedDay];
         const selStr = fmtDate(selDate);
         const lessons = state.bundle ? filterSubgroups((state.bundle[wk] && state.bundle[wk][state.selectedDay]) || []) : [];
+        const isCurrentToday = state.weekOffset === 0 && state.selectedDay === todayIdx;
 
         el.innerHTML = renderHeader(
           MONTHS[selDate.getMonth()],
-          `${wk==='denominator'?'Знаменатель':'Числитель'} · гр. ${state.group}` + (state.weekOffset ? ` · ${state.weekOffset>0?'+':''}${state.weekOffset} нед.` : ''),
+          `${wk==='denominator'?'Знаменатель':'Числитель'} · гр. ${esc(state.group)}` + (state.weekOffset ? ` · ${state.weekOffset>0?'+':''}${state.weekOffset} нед.` : ''),
           `<div style="display:flex;gap:6px">
-            ${state.weekOffset ? `<button class="icon-btn" style="width:auto;padding:0 10px;font-size:12px" onclick="state.weekOffset=0;state.selectedDay=${todayIdx};render()">Сег.</button>` : ''}
-            <button class="icon-btn" onclick="state.weekOffset--;render()">‹</button>
-            <button class="icon-btn" onclick="state.weekOffset++;render()">›</button>
+            ${state.weekOffset ? `<button class="icon-btn text" onclick="state.weekOffset=0;state.selectedDay=${todayIdx};render()">Сег.</button>` : ''}
+            <button class="icon-btn" aria-label="Предыдущая неделя" onclick="state.weekOffset--;render()">
+              <svg class="ic" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <button class="icon-btn" aria-label="Следующая неделя" onclick="state.weekOffset++;render()">
+              <svg class="ic" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
           </div>`
         ) +
-        `<div class="days-grid">
-          ${DAYS_SHORT.map((lb, idx) => {
-            const dStr = fmtDate(dates[idx]);
-            const dList = state.bundle ? filterSubgroups((state.bundle[wk] && state.bundle[wk][idx]) || []) : [];
-            const hasDl = dList.some((l) => { const n = state.notes[noteKey(l, dStr)]; return n && (n.tag==='deadline'||n.tag==='exam'); });
-            return `<div class="day-cell ${idx===state.selectedDay?'active':''} ${hasDl?'has-dl':''}" onclick="state.selectedDay=${idx};render()">
-              <div style="font-size:11px;opacity:0.75">${lb}</div>
-              <div style="font-size:16px;font-weight:600">${dates[idx].getDate()}</div>
-              <div class="day-dots">
-                ${hasDl ? `<span class="day-dot" style="background:var(--danger)"></span>` : ''}
-                ${dList.slice(0, 3).map((l) => `<span class="day-dot" style="background:${idx===state.selectedDay?'var(--pill-ink)':kindColor(l.type)}"></span>`).join('')}
-              </div>
-            </div>`;
-          }).join('')}
-        </div>` +
-        (lessons.length ? lessons.map((l, i) => renderLessonItem(l, selStr, i < lessons.length - 1)).join('') :
-          `<div class="card" style="text-align:center;padding:24px"><div style="font-weight:600">В этот день пар нет</div></div>`);
+        renderWeekStrip(dates, wk, state.selectedDay, 'selectScheduleDay') +
+        (lessons.length ? renderTimeline(lessons, selStr, nowMin, isCurrentToday) :
+          `<div class="card" style="text-align:center;padding:24px"><div style="font-weight:500">В этот день пар нет</div></div>`);
+
       } else if (state.tab === 'reviews') {
         const teachers = state.bundle ? [...new Set([...state.bundle.numerator.flat(), ...state.bundle.denominator.flat()].map((l) => l.lecturer.trim()).filter((x) => x.length > 3))].sort() : [];
         const q = state.reviewQuery.trim().toLowerCase();
         const filtered = q ? state.reviews.filter((r) => r.teacher.toLowerCase().includes(q) || r.text.toLowerCase().includes(q)) : state.reviews;
         el.innerHTML = renderHeader('Преподаватели', 'Отзывы с фильтром мата и оскорблений',
-          `<button class="icon-btn" style="width:auto;padding:0 12px;font-size:12.5px;color:var(--accent)" onclick="openAddReviewModal()">+ Отзыв</button>`) +
+          `<button class="icon-btn text" style="color:var(--accent)" onclick="openAddReviewModal()">+ Отзыв</button>`) +
           `<input class="input" style="margin-bottom:10px" placeholder="Поиск преподавателя..." value="${esc(state.reviewQuery)}" oninput="state.reviewQuery=this.value;render()" />` +
           (teachers.length && !q ? `<div class="chips" style="margin-bottom:12px">${teachers.slice(0, 4).map((t) => `<span class="chip" onclick="openAddReviewModal('${esc(t)}')">${esc(t.split(' ')[0])}</span>`).join('')}</div>` : '') +
           (filtered.length ? filtered.map((r) => `
             <div class="card">
-              <div class="row" style="margin-bottom:4px"><strong>${esc(r.teacher)}</strong><span style="color:var(--warn);font-weight:700">★ ${r.rating}/5</span></div>
+              <div class="row" style="margin-bottom:5px">
+                <strong style="font-weight:500">${esc(r.teacher)}</strong>
+                <span style="color:var(--warn);font-weight:600;display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums">
+                  <svg class="ic" style="width:14px;height:14px;fill:currentColor" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.3L5.8 21 7 14.2 2 9.3l6.9-1z"/></svg>
+                  ${r.rating}/5
+                </span>
+              </div>
               <div style="font-size:14px;color:var(--muted);margin-bottom:6px">${esc(hasProfanity(r.text) ? '[Скрыто фильтром]' : r.text)}</div>
               <div class="sub">${esc(r.author || 'Студент ПетрГУ')} · ${esc(r.date || '')}</div>
             </div>`).join('') :
-            `<div class="card" style="text-align:center;padding:22px"><div class="sub">Отзывов пока нет. Нажмите «+ Отзыв», чтобы добавить первый.</div></div>`);
+            `<div class="card" style="text-align:center;padding:24px"><div class="sub">Отзывов пока нет. Нажмите «+ Отзыв», чтобы добавить первый.</div></div>`);
+
       } else if (state.tab === 'announcements') {
-        el.innerHTML = renderHeader('Объявления', 'Новости от разработчика', `<button class="icon-btn" onclick="loadCommunity().then(render)">↻</button>`) +
+        el.innerHTML = renderHeader('Объявления', 'Новости и обновления', `
+          <button class="icon-btn" aria-label="Обновить" onclick="loadCommunity().then(render)">
+            <svg class="ic" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+          </button>`) +
           (state.announcements.length ? state.announcements.map((a) => `
             <div class="card">
-              <div class="row" style="margin-bottom:6px">
-                <span class="chip active" style="font-size:11px">${a.pinned ? '📌 ' : ''}${a.level==='important'?'ВАЖНО':a.level==='update'?'ОБНОВЛЕНИЕ':'ИНФО'}</span>
-                <span class="sub">${esc(a.date)}</span>
+              <div class="row" style="margin-bottom:8px">
+                <span class="chip active" style="font-size:11px">
+                  ${a.pinned ? `<svg class="ic" style="width:12px;height:12px" viewBox="0 0 24 24"><path d="m12 17 5 3-1.5-5.5L20 10h-5.8L12 4.5 9.8 10H4l4.5 4.5L7 20z"/></svg>` : ''}
+                  ${a.level==='important'?'ВАЖНО':a.level==='update'?'ОБНОВЛЕНИЕ':'ИНФО'}
+                </span>
+                <span class="sub" style="font-variant-numeric:tabular-nums">${esc(a.date)}</span>
               </div>
-              <div style="font-weight:600;font-size:16px;margin-bottom:4px">${esc(a.title)}</div>
+              <div style="font-weight:500;font-size:16px;margin-bottom:4px">${esc(a.title)}</div>
               <div class="sub" style="font-size:13.5px">${esc(a.body)}</div>
             </div>`).join('') : '<div class="card"><div class="sub">Объявлений пока нет.</div></div>');
+
       } else if (state.tab === 'stats') {
         const num = state.bundle ? state.bundle.numerator.flatMap((d) => filterSubgroups(d)) : [];
         const den = state.bundle ? state.bundle.denominator.flatMap((d) => filterSubgroups(d)) : [];
@@ -733,39 +1134,39 @@
         const early = [...num, ...den].filter((l) => l.startTime.startsWith('08:')).length;
         const attCount = Object.keys(state.attended).length;
         const notesCount = Object.keys(state.notes).length;
-        el.innerHTML = renderHeader('Статистика', `Группа ${state.group} · челленджи`,
-          `<button class="icon-btn" style="width:auto;padding:0 12px;font-size:12px;color:var(--accent)" onclick="openAddChallengeModal()">+ Цель</button>`) +
+        el.innerHTML = renderHeader('Статистика', `Группа ${esc(state.group)} · челленджи`,
+          `<button class="icon-btn text" style="color:var(--accent)" onclick="openAddChallengeModal()">+ Цель</button>`) +
           `<div class="stat-grid">
-            <div class="card" style="margin:0"><div class="sub">Пар в неделю</div><div class="h1">${avg.toFixed(1)}</div><div class="sub">${num.length} числ. / ${den.length} знам.</div></div>
-            <div class="card" style="margin:0"><div class="sub">Часов учёбы</div><div class="h1">${Math.round(avg*1.5)} ч</div><div class="sub">в среднем за неделю</div></div>
-            <div class="card" style="margin:0"><div class="sub">К 08:00</div><div class="h1">${early}</div><div class="sub">ранних пар за 2 нед.</div></div>
-            <div class="card" style="margin:0"><div class="sub">Посещено / заметок</div><div class="h1">${attCount} / ${notesCount}</div><div class="sub">ваша активность</div></div>
+            <div class="card" style="margin:0"><div class="sub">Пар в неделю</div><div class="stat-val">${avg.toFixed(1)}</div><div class="sub">${num.length} числ. / ${den.length} знам.</div></div>
+            <div class="card" style="margin:0"><div class="sub">Часов учёбы</div><div class="stat-val">${Math.round(avg*1.5)} ч</div><div class="sub">в среднем за неделю</div></div>
+            <div class="card" style="margin:0"><div class="sub">К 08:00</div><div class="stat-val">${early}</div><div class="sub">ранних пар за 2 нед.</div></div>
+            <div class="card" style="margin:0"><div class="sub">Посещено / заметок</div><div class="stat-val">${attCount} / ${notesCount}</div><div class="sub">ваша активность</div></div>
           </div>` +
-          `<div style="font-weight:600;margin:8px 0">Челленджи</div>` +
+          `<div style="font-weight:500;margin:8px 0 10px;font-size:14px;color:var(--muted)">Челленджи</div>` +
           [...state.challenges,
             { id:'c1', title:'Учебный марафон', sub:'Отметить 15 посещённых пар', cur:attCount, tgt:15 },
             { id:'c2', title:'Охотник за дедлайнами', sub:'Добавить 3 заметки', cur:notesCount, tgt:3 }
           ].map((c) => {
             const pct = Math.min(100, Math.round((c.cur / Math.max(1, c.tgt)) * 100));
             return `<div class="card">
-              <div class="row"><strong>${esc(c.title)}</strong><span style="color:var(--accent);font-weight:600">${c.cur}/${c.tgt}</span></div>
+              <div class="row"><strong style="font-weight:500">${esc(c.title)}</strong><span style="color:var(--accent);font-weight:500;font-variant-numeric:tabular-nums">${c.cur}/${c.tgt}</span></div>
               <div class="sub">${esc(c.sub)}</div>
               <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
             </div>`;
           }).join('');
+
       } else {
-        // Settings: Group, Subgroups, 8 Themes
         const sgs = detectSubgroups(state.bundle);
         const sgKeys = Object.keys(sgs);
-        el.innerHTML = renderHeader('Настройки', 'Группа, подгруппы и дизайн') +
+        el.innerHTML = renderHeader('Настройки', 'Группа, подгруппы и оформление') +
           `<div class="card" style="cursor:pointer" onclick="state.onboardStep=0;store.set('onboardDone',false);loadGroups().then(renderOnboarding)">
-            <div class="row"><div><div class="sub">Учебная группа</div><div class="h1">${esc(state.group)}</div></div><span class="pill">Сменить</span></div>
+            <div class="row"><div><div class="sub">Учебная группа</div><div class="h1" style="margin-top:2px">${esc(state.group)}</div></div><span class="pill">Сменить</span></div>
           </div>` +
           `<div class="card">
-            <div style="font-weight:600;margin-bottom:6px">Подгруппы по предметам</div>
+            <div style="font-weight:500;margin-bottom:6px">Подгруппы по предметам</div>
             ${sgKeys.length ? sgKeys.map((subj) => `
-              <div style="margin-top:8px">
-                <div style="font-size:13.5px;margin-bottom:5px">${esc(subj)}</div>
+              <div style="margin-top:10px">
+                <div style="font-size:13px;color:var(--muted);margin-bottom:6px">${esc(subj)}</div>
                 <div class="chips">
                   <span class="chip ${!state.subgroups[subj]?'active':''}" onclick="setSg('${esc(subj)}','')">Все</span>
                   ${sgs[subj].map((sg) => `<span class="chip ${state.subgroups[subj]===sg?'active':''}" onclick="setSg('${esc(subj)}','${esc(sg)}')">${esc(sg.replace(/^\d+\s*/,''))}</span>`).join('')}
@@ -773,19 +1174,19 @@
               </div>`).join('') : '<div class="sub">У текущей группы нет деления на подгруппы в этой неделе.</div>'}
           </div>` +
           `<div class="card">
-            <div style="font-weight:600;margin-bottom:12px">Дизайн приложения (8 тем)</div>
+            <div style="font-weight:500;margin-bottom:12px">Восемь тем оформления</div>
             <div class="theme-grid">
               ${THEMES.map((t) => `
-                <div class="theme-dot ${state.theme===t.id?'active':''}" onclick="applyTheme('${t.id}');render()">
-                  <div class="theme-circle" style="background:${t.bg}"><span style="width:14px;height:14px;border-radius:99px;background:${t.ac}"></span></div>
+                <button type="button" class="theme-dot ${state.theme===t.id?'active':''}" onclick="applyTheme('${t.id}');render()">
+                  <div class="theme-circle" style="background:${t.bg}"><span style="width:12px;height:12px;border-radius:99px;background:${t.ac}"></span></div>
                   <span>${t.label}</span>
-                </div>`).join('')}
+                </button>`).join('')}
             </div>
           </div>` +
           `<div class="card">
-            <div style="font-weight:600;margin-bottom:6px">Нативное приложение Android</div>
-            <div class="sub" style="margin-bottom:10px">Виджеты на рабочий стол с «Жидким стеклом», встроенный ИАИС и автообновление.</div>
-            <a class="btn btn-out" href="https://github.com/Wasyliy/PetrSU.Widgets/releases/latest">Скачать Android APK v3.3.0</a>
+            <div style="font-weight:500;margin-bottom:4px">Приложение для Android</div>
+            <div class="sub" style="margin-bottom:12px">Виджеты на рабочий стол с «Жидким стеклом», встроенный ИАИС и автообновление.</div>
+            <a class="btn btn-out" href="https://github.com/Wasyliy/PetrSU.Widgets/releases/latest">Скачать APK v3.6.0</a>
           </div>`;
       }
     }
@@ -796,13 +1197,13 @@
       window.__allTeachers = allT;
       openModal(`
         <div style="font-size:18px;font-weight:600;margin-bottom:4px">Новый отзыв о преподавателе</div>
-        <div class="sub" style="margin-bottom:10px">Введите фамилию — полное ФИО подставится автоматически. Мат и оскорбления блокируются.</div>
+        <div class="sub" style="margin-bottom:12px">Введите фамилию — полное ФИО подставится автоматически. Мат и оскорбления блокируются.</div>
         <input id="rvTeacher" class="input" style="margin-bottom:6px" placeholder="Фамилия / ФИО преподавателя" value="${esc(presetTeacher)}" oninput="updateTeacherSugs(this.value)" />
-        <div id="rvSugs" style="display:grid;gap:4px;margin-bottom:8px"></div>
+        <div id="rvSugs" style="display:grid;gap:4px;margin-bottom:10px"></div>
         <div class="chips" style="margin-bottom:10px" id="rvStars">
-          ${[1,2,3,4,5].map((n) => `<span class="chip ${n===5?'active':''}" onclick="window.__revRating=${n};document.querySelectorAll('#rvStars .chip').forEach(c=>c.classList.remove('active'));this.classList.add('active')">${n} ★</span>`).join('')}
+          ${[1,2,3,4,5].map((n) => `<span class="chip ${n===5?'active':''}" onclick="window.__revRating=${n};document.querySelectorAll('#rvStars .chip').forEach(c=>c.classList.remove('active'));this.classList.add('active')">${n} / 5</span>`).join('')}
         </div>
-        <textarea id="rvText" rows="3" placeholder="Как объясняет, как принимает зачёты..."></textarea>
+        <textarea id="rvText" rows="3" placeholder="Как объясняет материал, как принимает зачёты..."></textarea>
         <div id="rvErr" style="color:var(--danger);font-size:12.5px;margin:8px 0"></div>
         <button class="btn" onclick="submitReview()">Опубликовать отзыв</button>
       `);
@@ -813,7 +1214,7 @@
       const q = (val || '').trim().toLowerCase();
       if (q.length < 2) { box.innerHTML = ''; return; }
       const matches = (window.__allTeachers || []).filter((t) => t.toLowerCase().includes(q) && t.toLowerCase() !== q).slice(0, 4);
-      box.innerHTML = matches.map((m) => `<div style="padding:7px 11px;border-radius:10px;background:var(--elevated);color:var(--accent);font-size:13px;cursor:pointer" onclick="document.getElementById('rvTeacher').value='${esc(m)}';document.getElementById('rvSugs').innerHTML=''">${esc(m)}</div>`).join('');
+      box.innerHTML = matches.map((m) => `<div style="padding:8px 12px;border-radius:10px;background:var(--elevated);color:var(--accent);font-size:13px;cursor:pointer" onclick="document.getElementById('rvTeacher').value='${esc(m)}';document.getElementById('rvSugs').innerHTML=''">${esc(m)}</div>`).join('');
     };
     window.submitReview = async () => {
       const teacher = document.getElementById('rvTeacher').value.trim();
@@ -841,14 +1242,14 @@
         store.set('reviews', state.reviews);
         closeModal(); render();
       } catch (e) {
-        err.textContent = 'Не удалось отправить отзыв в облако, проверьте интернет';
+        err.textContent = 'Не удалось отправить отзыв, проверьте интернет';
       }
     };
     window.openAddChallengeModal = () => {
       openModal(`
-        <div style="font-size:18px;font-weight:600;margin-bottom:10px">Новый челлендж</div>
-        <input id="chTitle" class="input" style="margin-bottom:8px" placeholder="Название (напр. Не прогулять лекции)" />
-        <input id="chTgt" class="input" type="number" style="margin-bottom:12px" value="10" placeholder="Цель" />
+        <div style="font-size:18px;font-weight:600;margin-bottom:12px">Новый челлендж</div>
+        <input id="chTitle" class="input" style="margin-bottom:8px" placeholder="Название (например, Не пропускать лекции)" />
+        <input id="chTgt" class="input" type="number" style="margin-bottom:14px" value="10" placeholder="Цель" />
         <button class="btn" onclick="const t=document.getElementById('chTitle').value.trim();if(t){state.challenges.unshift({id:'u_'+Date.now(),title:t,sub:'Личная цель',cur:0,tgt:Number(document.getElementById('chTgt').value)||10});store.set('challenges',state.challenges);closeModal();render();}">Создать</button>
       `);
     };
@@ -860,12 +1261,12 @@
     };
 
     // Новогодний снег (canvas overlay, отключается в шторке)
-    let snowEnabled = store.get('snow', true);
+    let snowEnabled = store.get('snow', false);
     let snowCanvas = null, snowRaf = null;
     function initSnow() {
       const lbl = document.getElementById('snowStateLabel');
       if (lbl) lbl.textContent = snowEnabled ? 'Вкл' : 'Выкл';
-      if (!snowEnabled) {
+      if (!snowEnabled || matchMedia('(prefers-reduced-motion: reduce)').matches) {
         if (snowRaf) cancelAnimationFrame(snowRaf);
         if (snowCanvas) { snowCanvas.remove(); snowCanvas = null; }
         return;
@@ -879,14 +1280,14 @@
       resize(); window.addEventListener('resize', resize);
       const flakes = Array.from({ length: 36 }, () => ({
         x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight,
-        r: 1.8 + Math.random() * 2.8, vy: 0.6 + Math.random() * 1.1, a: 0.25 + Math.random() * 0.4, ph: Math.random() * 6.28
+        r: 1.5 + Math.random() * 2.2, vy: 0.5 + Math.random() * 0.9, a: 0.25 + Math.random() * 0.4, ph: Math.random() * 6.28
       }));
       const step = () => {
         if (!snowCanvas) return;
         ctx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
         ctx.fillStyle = state.theme === 'light' ? 'rgba(130,165,220,0.55)' : 'rgba(255,255,255,0.6)';
         for (const f of flakes) {
-          f.y += f.vy; f.ph += 0.015; f.x += Math.sin(f.ph) * 0.45;
+          f.y += f.vy; f.ph += 0.015; f.x += Math.sin(f.ph) * 0.4;
           if (f.y > snowCanvas.height) { f.y = -4; f.x = Math.random() * snowCanvas.width; }
           ctx.globalAlpha = f.a; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.28); ctx.fill();
         }
@@ -906,6 +1307,7 @@
       loadCommunity();
     }
     render();
+    setInterval(() => { if (state.tab === 'today' && state.group) render(); }, 30000);
   </script>
 </body>
 </html>
