@@ -168,16 +168,27 @@
     .cam { position: absolute; top: 12px; left: 50%; width: 11px; height: 11px; margin-left: -5.5px; border-radius: 50%; background: #050506; box-shadow: inset 0 0 0 2px #1b1c20; }
     .sbar { height: 38px; padding: 12px 24px 0; display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
     .sbar svg { width: 38px; height: 12px; }
-    .app { flex: 1; padding: 6px 16px 0; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+    .app { flex: 1; padding: 6px 16px 0; display: flex; flex-direction: column; gap: 11px; min-height: 0; overflow: hidden; }
+    .app[hidden] { display: none !important; }
     .app-h, .week, .now-card, .list-h { flex: none; }
     .tl { flex: 1; min-height: 0; }
     .app-h { display: flex; justify-content: space-between; align-items: center; }
-    .app-t { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+    .app-t { font-size: 23px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
     .app-s { font-size: 12px; color: var(--app-muted); }
-    .app-av { width: 32px; height: 32px; border-radius: 50%; background: var(--app-surface); display: grid; place-items: center; color: var(--app-muted); }
+    .app-av {
+      width: 32px; height: 32px; border-radius: 50%; background: var(--app-surface); border: 0;
+      display: grid; place-items: center; color: var(--app-muted); cursor: pointer;
+      transition: background-color 140ms var(--ease), color 140ms var(--ease);
+    }
+    .app-av:hover { color: var(--app-fg); background: rgba(255, 255, 255, 0.12); }
     .app-av svg { width: 17px; height: 17px; }
     .week { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
-    .day { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0 7px; border-radius: 12px; font-size: 10.5px; color: var(--app-muted); }
+    .day {
+      display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0 7px;
+      border-radius: 12px; font-size: 10.5px; color: var(--app-muted); background: transparent; border: 0; cursor: pointer;
+      transition: background-color 140ms var(--ease), color 140ms var(--ease);
+    }
+    .day:hover:not(.on) { background: rgba(255, 255, 255, 0.05); }
     .day b { font-size: 14px; font-weight: 500; color: var(--app-fg); }
     .day i { display: flex; gap: 2px; height: 4px; }
     .day i::before, .day i::after { content: ''; width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: 0.55; }
@@ -185,11 +196,12 @@
     .day.on b { color: #0b1630; }
 
     .now-card {
-      --c: #8cb2ff; border-radius: 20px; padding: 14px 14px 12px; min-height: 172px;
-      display: flex; flex-direction: column; gap: 4px;
+      --c: #8cb2ff; border-radius: 20px; padding: 14px 14px 12px; min-height: 168px;
+      display: flex; flex-direction: column; gap: 4px; cursor: pointer;
       background-color: #1c2333; border: 1px solid rgba(255, 255, 255, 0.07);
-      transition: background-color 260ms var(--ease);
+      transition: background-color 260ms var(--ease), transform 120ms var(--ease);
     }
+    .now-card:active { transform: scale(0.985); }
     .nc-top { display: flex; justify-content: space-between; font-size: 11.5px; color: rgba(238, 240, 244, 0.72); font-variant-numeric: tabular-nums; }
     .nc-title { font-size: 16.5px; font-weight: 600; line-height: 1.25; margin-top: 4px; letter-spacing: -0.01em; }
     .nc-sub { font-size: 12px; color: rgba(238, 240, 244, 0.7); }
@@ -206,6 +218,8 @@
     .list-h { font-size: 12px; color: var(--app-muted); margin-top: 2px; }
     .tl { list-style: none; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
     .tl li { display: grid; grid-template-columns: 38px 10px 1fr; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 12px; transition: opacity 200ms var(--ease), background-color 200ms var(--ease); }
+    .tl li[data-jump] { cursor: pointer; }
+    .tl li[data-jump]:hover { background: rgba(255, 255, 255, 0.05); }
     .tl-t { font-family: var(--font-mono); font-size: 11px; color: var(--app-muted); }
     .tl-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
     .tl-b { min-width: 0; display: flex; flex-direction: column; }
@@ -217,12 +231,39 @@
     .tl li.win .tl-b small { border-top: 1px dashed rgba(255, 255, 255, 0.14); padding-top: 3px; }
     .tl li.win.on { background: var(--app-surface); }
     .tabbar {
-      height: 64px; display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px 12px 14px;
-      border-top: 1px solid rgba(255, 255, 255, 0.06); background: #121319;
+      height: 64px; display: grid; grid-template-columns: repeat(4, 1fr); padding: 6px 8px 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06); background: #121319; flex: none;
     }
-    .tab { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; color: var(--app-muted); }
-    .tab svg { width: 20px; height: 20px; }
-    .tab.on { color: var(--app-accent); }
+    .tab {
+      display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; color: var(--app-muted);
+      background: transparent; border: 0; cursor: pointer; transition: color 140ms var(--ease);
+    }
+    .tab:hover { color: var(--app-fg); }
+    .tab svg { width: 19px; height: 19px; }
+    .tab.on { color: var(--app-accent); font-weight: 500; }
+    .p-card {
+      background: var(--app-surface); border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px; padding: 12px;
+    }
+    .p-seg {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 3px;
+      background: rgba(255, 255, 255, 0.05); border-radius: 12px;
+    }
+    .p-seg button {
+      height: 28px; border-radius: 9px; border: 0; background: transparent;
+      color: var(--app-muted); font-size: 11.5px; cursor: pointer;
+    }
+    .p-seg button.on { background: var(--app-accent); color: #0c162b; font-weight: 600; }
+    .p-chip {
+      padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.04); color: var(--app-muted); font-size: 11.5px; cursor: pointer;
+    }
+    .p-chip.on { background: var(--app-accent); color: #0c162b; border-color: var(--app-accent); font-weight: 600; }
+    .p-mini-btn {
+      width: 24px; height: 24px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06); color: var(--app-fg); font-size: 13px; cursor: pointer;
+      display: grid; place-items: center;
+    }
     .phone-cap { text-align: center; font-size: 12.5px; color: var(--faint); margin-top: 16px; }
 
     /* ---------- Общие секции ---------- */
@@ -543,37 +584,32 @@
         </div>
 
         <div class="phone-wrap">
-          <div class="phone" aria-label="Экран приложения «Сегодня» с примером расписания" role="img">
-            <div class="screen">
+          <div class="phone" aria-label="Интерактивный макет приложения PetrSU.Widgets">
+            <div class="screen" id="phoneScreen">
               <span class="cam"></span>
               <div class="sbar">
                 <span id="sbTime">10:05</span>
                 <svg viewBox="0 0 38 12" fill="currentColor" aria-hidden="true"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.5" y="5.5" width="3" height="6.5" rx="1"/><rect x="9" y="3" width="3" height="9" rx="1"/><rect x="13.5" y="0.5" width="3" height="11.5" rx="1" opacity=".4"/><rect x="21" y="1" width="15" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".6"/><rect x="23" y="3" width="9" height="6" rx="1.5"/></svg>
               </div>
-              <div class="app">
+              <div class="app" id="phoneBody">
                 <div class="app-h">
-                  <div><div class="app-t">Сегодня</div><div class="app-s">Четверг · числитель</div></div>
-                  <span class="app-av"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6"/></svg></span>
+                  <div><div class="app-t" id="pTitle">Сегодня</div><div class="app-s" id="pSub">Четверг · числитель</div></div>
+                  <button type="button" class="app-av" id="pAvatar" aria-label="Настройки"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6"/></svg></button>
                 </div>
-                <div class="week">
-                  <span class="day">Пн<b>1</b><i></i></span>
-                  <span class="day">Вт<b>2</b><i></i></span>
-                  <span class="day">Ср<b>3</b><i></i></span>
-                  <span class="day on">Чт<b>4</b><i></i></span>
-                  <span class="day">Пт<b>5</b><i></i></span>
-                  <span class="day">Сб<b>6</b><i></i></span>
-                </div>
+                <div class="week" id="pWeek"></div>
                 <div class="now-card" id="nowCard"></div>
                 <ol class="tl" id="tl" aria-label="Весь день"></ol>
               </div>
-              <div class="tabbar">
-                <span class="tab on"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Сегодня</span>
-                <span class="tab"><svg class="ic" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".6"/><circle cx="4.5" cy="12" r=".6"/><circle cx="4.5" cy="18" r=".6"/></svg>Пары</span>
-                <span class="tab"><svg class="ic" viewBox="0 0 24 24"><path d="m3 9 9-4.5L21 9l-9 4.5z"/><path d="M7 11v4.5c1.4 1.3 3 2 5 2s3.6-.7 5-2V11"/></svg>ИАИС</span>
+              <div class="app" id="phoneAlt" hidden></div>
+              <div class="tabbar" role="tablist" aria-label="Разделы приложения">
+                <button type="button" class="tab on" data-ptab="today"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Сегодня</button>
+                <button type="button" class="tab" data-ptab="schedule"><svg class="ic" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".6"/><circle cx="4.5" cy="12" r=".6"/><circle cx="4.5" cy="18" r=".6"/></svg>Пары</button>
+                <button type="button" class="tab" data-ptab="iais"><svg class="ic" viewBox="0 0 24 24"><path d="m3 9 9-4.5L21 9l-9 4.5z"/><path d="M7 11v4.5c1.4 1.3 3 2 5 2s3.6-.7 5-2V11"/></svg>ИАИС</button>
+                <button type="button" class="tab" data-ptab="settings"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.2" fill="currentColor"/><circle cx="15" cy="17" r="2.2" fill="currentColor"/></svg>Настройки</button>
               </div>
             </div>
           </div>
-          <p class="phone-cap">Пример расписания. В приложении будет ваша группа.</p>
+          <p class="phone-cap">Макет кликабельный · нажимайте на вкладки, дни и пары</p>
         </div>
       </div>
     </section>
@@ -801,36 +837,75 @@
       return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
     };
 
-    /* ---------- Пример дня ---------- */
-    const L = [
-      { s: 480, e: 575, name: 'Языки программирования высокого уровня', short: 'Языки программирования', type: 'Лабораторные', who: 'Ермаков В. А.', room: '341 ГК', c: '#8cb2ff' },
-      { s: 585, e: 680, name: 'Безопасность жизнедеятельности', short: 'Безопасность жизнедеятельности', type: 'Лекция', who: 'Пашкова А. А.', room: '356 ГК', c: '#b9a3f0' },
-      { s: 805, e: 900, name: 'Дискретная математика', short: 'Дискретная математика', type: 'Практика', who: 'Кузнецов В. А.', room: '361 ГК', c: '#e2b95b' },
-      { s: 910, e: 1005, name: 'Математический анализ', short: 'Математический анализ', type: 'Лекция', who: 'Старков В. В.', room: '461 ГК', c: '#7fd4a0' }
+    /* ---------- Пример дня и интерактивность телефона ---------- */
+    const WEEK_DAYS = [
+      { short: 'Пн', full: 'Понедельник', num: 1, lessons: [
+        { s: 585, e: 680, name: 'Математический анализ', short: 'Математический анализ', type: 'Лекция', who: 'Старков В. В.', room: '461 ГК', c: '#8cb2ff' },
+        { s: 690, e: 785, name: 'Иностранный язык', short: 'Иностранный язык', type: 'Практика', who: 'Никифорова О. В.', room: '348 ГК', c: '#e2b95b' }
+      ]},
+      { short: 'Вт', full: 'Вторник', num: 2, lessons: [
+        { s: 480, e: 575, name: 'Иностранный язык', short: 'Иностранный язык', type: 'Практика', who: 'Никифорова О. В.', room: '348 ГК', c: '#e2b95b' },
+        { s: 585, e: 680, name: 'Математический анализ', short: 'Математический анализ', type: 'Лекция', who: 'Старков В. В.', room: '461 ГК', c: '#8cb2ff' },
+        { s: 915, e: 1010, name: 'Языки программирования высокого уровня', short: 'Языки программирования', type: 'Лабораторные', who: 'Ермаков В. А.', room: '337 ГК', c: '#b9a3f0' }
+      ]},
+      { short: 'Ср', full: 'Среда', num: 3, lessons: [
+        { s: 585, e: 680, name: 'Дискретная математика', short: 'Дискретная математика', type: 'Лекция', who: 'Кузнецов В. А.', room: '361 ГК', c: '#8cb2ff' },
+        { s: 805, e: 900, name: 'Основы российской государственности', short: 'История и право', type: 'Семинар', who: 'Смирнова Е. Л.', room: '215 ГК', c: '#e2b95b' }
+      ]},
+      { short: 'Чт', full: 'Четверг', num: 4, lessons: [
+        { s: 480, e: 575, name: 'Языки программирования высокого уровня', short: 'Языки программирования', type: 'Лабораторные', who: 'Ермаков В. А.', room: '341 ГК', c: '#8cb2ff' },
+        { s: 585, e: 680, name: 'Безопасность жизнедеятельности', short: 'Безопасность жизнедеятельности', type: 'Лекция', who: 'Пашкова А. А.', room: '356 ГК', c: '#b9a3f0' },
+        { s: 805, e: 900, name: 'Дискретная математика', short: 'Дискретная математика', type: 'Практика', who: 'Кузнецов В. А.', room: '361 ГК', c: '#e2b95b' },
+        { s: 910, e: 1005, name: 'Математический анализ', short: 'Математический анализ', type: 'Лекция', who: 'Старков В. В.', room: '461 ГК', c: '#7fd4a0' }
+      ]},
+      { short: 'Пт', full: 'Пятница', num: 5, lessons: [
+        { s: 585, e: 680, name: 'Физическая культура', short: 'Физкультура', type: 'Практика', who: 'Спортзал ГК', room: 'СЗ ГК', c: '#7fd4a0' },
+        { s: 690, e: 785, name: 'Языки программирования высокого уровня', short: 'Языки программирования', type: 'Практика', who: 'Ермаков В. А.', room: '341 ГК', c: '#e2b95b' }
+      ]},
+      { short: 'Сб', full: 'Суббота', num: 6, lessons: [
+        { s: 690, e: 785, name: 'Физика', short: 'Физика', type: 'Лабораторные', who: 'Иванов С. П.', room: '218 УК-1', c: '#b9a3f0' }
+      ]}
     ];
+    const L = WEEK_DAYS[3].lessons;
     const MIN = 450, MAX = 1080, SPAN = MAX - MIN;
     const pct = (m) => ((m - MIN) / SPAN) * 100;
 
     let WAVE = 'M-24 8';
     for (let x = -24; x < 276; x += 24) WAVE += ' q6 -5 12 0 q6 5 12 0';
 
-    function stateAt(t) {
-      const ci = L.findIndex((l) => l.s <= t && t < l.e);
-      if (ci >= 0) { const l = L[ci]; return { kind: 'now', i: ci, l, left: l.e - t, p: (t - l.s) / (l.e - l.s) }; }
-      const ni = L.findIndex((l) => l.s > t);
+    const pState = { tab: 'today', day: 3, weekKind: 'числитель', attended: {}, iaisTab: 'sport', sportGoal: 54, floor: 2, sg: '1' };
+
+    function stateAt(t, list) {
+      const ci = list.findIndex((l) => l.s <= t && t < l.e);
+      if (ci >= 0) { const l = list[ci]; return { kind: 'now', i: ci, l, left: l.e - t, p: (t - l.s) / (l.e - l.s) }; }
+      const ni = list.findIndex((l) => l.s > t);
       if (ni < 0) return { kind: 'after', i: -1 };
-      const n = L[ni];
+      const n = list[ni];
       if (ni === 0) return { kind: 'before', i: 0, l: n, wait: n.s - t };
-      const gap = n.s - L[ni - 1].e;
+      const gap = n.s - list[ni - 1].e;
       return { kind: gap > 30 ? 'window' : 'break', i: ni, l: n, wait: n.s - t, gap };
     }
 
-    const card = $('#nowCard'), tl = $('#tl');
+    const card = $('#nowCard'), tl = $('#tl'), pWeek = $('#pWeek'), pBody = $('#phoneBody'), pAlt = $('#phoneAlt');
     let lastKey = '';
     const LABEL = { before: 'До первой пары', break: 'Перемена', window: 'Окно' };
 
-    function renderCard(st) {
-      const key = st.kind + st.i;
+    function renderPhoneWeek() {
+      pWeek.innerHTML = WEEK_DAYS.map((d, i) => `
+        <button type="button" class="day ${i === pState.day ? 'on' : ''}" data-pday="${i}">
+          ${d.short}<b>${d.num}</b><i></i>
+        </button>`).join('');
+      $$('[data-pday]', pWeek).forEach((b) => b.addEventListener('click', () => {
+        pState.day = +b.dataset.pday;
+        lastKey = '';
+        update();
+      }));
+    }
+
+    function renderCard(st, t) {
+      const attKey = `${pState.day}_${st.i}`;
+      const isAtt = !!pState.attended[attKey];
+      const key = `${pState.day}|${st.kind}|${st.i}|${isAtt}`;
       if (key !== lastKey) {
         lastKey = key;
         if (st.kind === 'after') {
@@ -838,7 +913,7 @@
           card.style.backgroundColor = '#181a21';
           card.innerHTML = `<div class="nc-top"><span>Пары закончились</span></div>
             <div class="nc-title">На сегодня все</div>
-            <div class="nc-sub">Завтра первая пара в 09:45</div>
+            <div class="nc-sub">Нажмите на любой день выше, чтобы посмотреть пары</div>
             <div class="nc-row"><span class="nc-room" style="color:var(--app-muted)">Свободно</span></div>`;
         } else {
           const l = st.l;
@@ -849,15 +924,20 @@
             : `<span>${LABEL[st.kind]}${st.kind === 'window' ? ' · ' + dur(st.gap) : ''}</span><span data-left></span>`;
           const bottom = st.kind === 'now'
             ? `<svg class="wave" viewBox="0 0 252 16" aria-hidden="true"><defs><clipPath id="wclip"><rect data-clip x="0" y="-4" width="0" height="24"/></clipPath></defs><line data-rest x1="4" y1="8" x2="248" y2="8"/><g clip-path="url(#wclip)"><path class="wave-path" d="${WAVE}"/></g><circle data-knob cx="4" cy="8" r="4.5"/></svg>
-               <div class="nc-times"><span>${fmt(l.s)}</span><span>${fmt(l.e)}</span></div>`
-            : `<div class="nc-times" style="margin-top:8px"><span>Следующая пара</span><span>${fmt(l.s)}</span></div>`;
+               <div class="nc-times"><span>${fmt(l.s)}</span><span>${isAtt ? 'Отмечено: был ✓' : 'Нажмите для отметки'}</span><span>${fmt(l.e)}</span></div>`
+            : `<div class="nc-times" style="margin-top:8px"><span>Следующая пара</span><span>${isAtt ? 'Отмечено: был ✓' : fmt(l.s)}</span></div>`;
           card.innerHTML = `<div class="nc-top">${top}</div>
             <div class="nc-title">${l.name}</div>
-            <div class="nc-sub">${l.type === 'Лабораторные' ? 'Лабораторные, подгруппа 1' : l.type} · ${l.who}</div>
+            <div class="nc-sub">${l.type === 'Лабораторные' ? 'Лабораторные, подгруппа ' + pState.sg : l.type} · ${l.who}</div>
             <div class="nc-row"><span class="nc-room">${l.room}</span><span class="nc-pill">${fmt(l.s)}–${fmt(l.e)}</span></div>
             ${bottom}`;
         }
       }
+      card.onclick = st.kind === 'after' ? null : () => {
+        pState.attended[attKey] = !pState.attended[attKey];
+        lastKey = '';
+        renderCard(st, t);
+      };
       const left = $('[data-left]', card);
       if (st.kind === 'now') {
         left.textContent = 'еще ' + dur(st.left);
@@ -870,19 +950,175 @@
       }
     }
 
-    function renderList(t, st) {
+    function renderList(t, st, list) {
       let html = '';
-      L.forEach((l, i) => {
+      list.forEach((l, i) => {
         let cls = l.e <= t ? 'past' : '';
         if (st.kind === 'now' && st.i === i) cls = 'now';
-        html += `<li class="${cls}" style="--c:${l.c}"><span class="tl-t">${fmt(l.s)}</span><span class="tl-dot"></span><span class="tl-b"><b>${l.short}</b><small>${l.type} · ${l.room}</small></span></li>`;
-        if (i === 1) {
-          const on = t >= L[1].e && t < L[2].s;
-          html += `<li class="win ${on ? 'on' : ''} ${t >= L[2].s ? 'past' : ''}"><span class="tl-t">${fmt(L[1].e)}</span><span></span><span class="tl-b"><small>Окно ${dur(L[2].s - L[1].e)}</small></span></li>`;
+        html += `<li class="${cls}" style="--c:${l.c}" data-jump="${l.s + 25}"><span class="tl-t">${fmt(l.s)}</span><span class="tl-dot"></span><span class="tl-b"><b>${l.short}</b><small>${l.type} · ${l.room}</small></span></li>`;
+        if (i < list.length - 1 && list[i + 1].s - l.e > 30) {
+          const on = t >= l.e && t < list[i + 1].s;
+          html += `<li class="win ${on ? 'on' : ''} ${t >= list[i + 1].s ? 'past' : ''}"><span class="tl-t">${fmt(l.e)}</span><span></span><span class="tl-b"><small>Окно ${dur(list[i + 1].s - l.e)}</small></span></li>`;
         }
       });
       tl.innerHTML = html;
+      $$('[data-jump]', tl).forEach((el) => el.addEventListener('click', () => {
+        range.value = Math.min(MAX, Math.max(MIN, Math.round(+el.dataset.jump / 5) * 5));
+        update();
+      }));
     }
+
+    function renderAltTab() {
+      const tab = pState.tab;
+      if (tab === 'schedule') {
+        const d = WEEK_DAYS[pState.day];
+        pAlt.innerHTML = `
+          <div class="app-h">
+            <div><div class="app-t">Декабрь</div><div class="app-s">Гр. 22105 · ${pState.weekKind}</div></div>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="p-mini-btn" data-wk>‹</button>
+              <button type="button" class="p-mini-btn" data-wk>›</button>
+            </div>
+          </div>
+          <div class="week">${WEEK_DAYS.map((wd, i) => `<button type="button" class="day ${i === pState.day ? 'on' : ''}" data-sday="${i}">${wd.short}<b>${wd.num}</b><i></i></button>`).join('')}</div>
+          <ol class="tl" style="overflow-y:auto">
+            ${d.lessons.map((l, i) => `
+              <li style="--c:${l.c}" data-sjump="${l.s + 25}"><span class="tl-t">${fmt(l.s)}</span><span class="tl-dot"></span><span class="tl-b"><b>${l.name}</b><small>${l.type} · ${l.room} · ${l.who}</small></span></li>
+              ${i < d.lessons.length - 1 && d.lessons[i + 1].s - l.e > 30 ? `<li class="win"><span class="tl-t">${fmt(l.e)}</span><span></span><span class="tl-b"><small>Окно ${dur(d.lessons[i + 1].s - l.e)}</small></span></li>` : ''}
+            `).join('')}
+          </ol>`;
+        $$('[data-wk]', pAlt).forEach((b) => b.addEventListener('click', () => {
+          pState.weekKind = pState.weekKind === 'числитель' ? 'знаменатель' : 'числитель';
+          renderAltTab();
+        }));
+        $$('[data-sday]', pAlt).forEach((b) => b.addEventListener('click', () => {
+          pState.day = +b.dataset.sday;
+          renderAltTab();
+        }));
+        $$('[data-sjump]', pAlt).forEach((b) => b.addEventListener('click', () => {
+          range.value = Math.min(MAX, Math.max(MIN, Math.round(+b.dataset.sjump / 5) * 5));
+          switchPhoneTab('today');
+        }));
+      } else if (tab === 'iais') {
+        const sub = pState.iaisTab;
+        const pctSport = Math.min(1, 52 / pState.sportGoal);
+        const circ = 2 * Math.PI * 24;
+        let inner = '';
+        if (sub === 'sport') {
+          inner = `
+            <div class="p-card" style="display:flex;align-items:center;gap:14px">
+              <div style="width:58px;height:58px;position:relative;display:grid;place-items:center;flex:none">
+                <svg viewBox="0 0 60 60" width="58" height="58" style="transform:rotate(-90deg)"><circle cx="30" cy="30" r="24" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="5"/><circle cx="30" cy="30" r="24" fill="none" stroke="var(--app-accent)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(circ * pctSport).toFixed(1)} ${circ.toFixed(1)}"/></svg>
+                <span style="position:absolute;font-family:var(--font-mono);font-size:15px;font-weight:600">52</span>
+              </div>
+              <div style="min-width:0;flex:1">
+                <div style="font-size:14px;font-weight:600">Баллы за семестр</div>
+                <div style="font-size:11.5px;color:var(--app-muted)">${pState.sportGoal > 52 ? `До зачёта ещё ${pState.sportGoal - 52}` : 'Зачёт набран ✓'}</div>
+                <div style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:11.5px">
+                  <span style="color:var(--app-muted)">Порог:</span>
+                  <button type="button" class="p-mini-btn" data-sg="-1">−</button>
+                  <b style="font-family:var(--font-mono)">${pState.sportGoal}</b>
+                  <button type="button" class="p-mini-btn" data-sg="1">+</button>
+                </div>
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <div class="p-card"><div style="font-size:11px;color:var(--app-muted)">Походы</div><div style="font-size:18px;font-weight:600;margin-top:2px">2</div></div>
+              <div class="p-card"><div style="font-size:11px;color:var(--app-muted)">Доп. занятия</div><div style="font-size:18px;font-weight:600;margin-top:2px">24</div></div>
+              <div class="p-card"><div style="font-size:11px;color:var(--app-muted)">Нормативы</div><div style="font-size:18px;font-weight:600;margin-top:2px">0</div></div>
+              <div class="p-card"><div style="font-size:11px;color:var(--app-muted)">Прочая акт.</div><div style="font-size:18px;font-weight:600;margin-top:2px">26</div></div>
+            </div>`;
+        } else if (sub === 'map') {
+          inner = `
+            <div class="p-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                <strong style="font-size:13px">Главный корпус · ${pState.floor} этаж</strong>
+                <div style="display:flex;gap:4px">
+                  <button type="button" class="p-chip ${pState.floor === 2 ? 'on' : ''}" data-fl="2">2 эт</button>
+                  <button type="button" class="p-chip ${pState.floor === -1 ? 'on' : ''}" data-fl="-1">−1 эт</button>
+                </div>
+              </div>
+              <svg viewBox="0 0 240 120" width="100%" height="118">
+                <rect x="4" y="6" width="232" height="108" rx="8" fill="rgba(255,255,255,0.02)" stroke="rgba(255,255,255,0.12)"/>
+                <rect x="14" y="20" width="54" height="30" rx="4" fill="rgba(82,209,138,0.12)" stroke="#52d18a"/>
+                <text x="41" y="39" text-anchor="middle" fill="#52d18a" font-size="9">${pState.floor === -1 ? 'Гардероб' : 'Лестница'}</text>
+                <rect x="168" y="20" width="58" height="30" rx="4" fill="rgba(140,178,255,0.16)" stroke="#8cb2ff"/>
+                <text x="197" y="39" text-anchor="middle" fill="#c5d4ff" font-size="9">${pState.floor === -1 ? 'Столовая' : 'Ауд. 341'}</text>
+                <path d="M41 50 V82 H197 V50" fill="none" stroke="var(--app-accent)" stroke-width="2" stroke-dasharray="4 3"/>
+                <circle cx="41" cy="50" r="3.5" fill="#52d18a"/><circle cx="197" cy="50" r="3.5" fill="var(--app-accent)"/>
+              </svg>
+              <div style="font-size:11.5px;color:var(--app-muted);margin-top:6px">Маршрут построен · ~2 мин пешком</div>
+            </div>`;
+        } else {
+          inner = `
+            <div class="p-card"><div style="font-size:13px;font-weight:500">Математический анализ</div><div style="font-size:11.5px;color:var(--app-muted);margin-top:2px">Уведомление · Выставлен балл БРС (84)</div></div>
+            <div class="p-card"><div style="font-size:13px;font-weight:500">Языки программирования</div><div style="font-size:11.5px;color:var(--app-muted);margin-top:2px">Зачёт · Никифорова / Ермаков</div></div>
+            <div class="p-card"><div style="font-size:13px;font-weight:500">Сессия Google / Keycloak</div><div style="font-size:11.5px;color:#52d18a;margin-top:2px">Активна · сохраняется локально</div></div>`;
+        }
+        pAlt.innerHTML = `
+          <div class="app-h"><div><div class="app-t">ИАИС ПетрГУ</div><div class="app-s">Спорт, карта ГК и зачётка</div></div></div>
+          <div class="p-seg">
+            <button type="button" class="${sub === 'sport' ? 'on' : ''}" data-it="sport">Спорт</button>
+            <button type="button" class="${sub === 'map' ? 'on' : ''}" data-it="map">Карта ГК</button>
+            <button type="button" class="${sub === 'grades' ? 'on' : ''}" data-it="grades">Зачётка</button>
+          </div>
+          ${inner}`;
+        $$('[data-it]', pAlt).forEach((b) => b.addEventListener('click', () => { pState.iaisTab = b.dataset.it; renderAltTab(); }));
+        $$('[data-sg]', pAlt).forEach((b) => b.addEventListener('click', () => { pState.sportGoal = Math.max(40, Math.min(80, pState.sportGoal + +b.dataset.sg)); renderAltTab(); }));
+        $$('[data-fl]', pAlt).forEach((b) => b.addEventListener('click', () => { pState.floor = +b.dataset.fl; renderAltTab(); }));
+      } else if (tab === 'settings') {
+        const phoneThemes = [
+          { id: 'graphite', n: 'Графит', bg: '#0f1014', surf: '#181a21', fg: '#eef0f4', ac: '#8cb2ff' },
+          { id: 'forest', n: 'Карелия', bg: '#0c1411', surf: '#131f1a', fg: '#ecf7f2', ac: '#6ee7b7' },
+          { id: 'espresso', n: 'Янтарь', bg: '#14110f', surf: '#1c1715', fg: '#f3efec', ac: '#f6c177' },
+          { id: 'slate', n: 'Гранит', bg: '#121417', surf: '#1a1d22', fg: '#f2f2f4', ac: '#e07a5f' }
+        ];
+        pAlt.innerHTML = `
+          <div class="app-h"><div><div class="app-t">Настройки</div><div class="app-s">Группа и оформление</div></div></div>
+          <div class="p-card" style="display:flex;justify-content:space-between;align-items:center">
+            <div><div style="font-size:11px;color:var(--app-muted)">Подгруппа ИЯ / ЯПВУ</div><div style="font-size:14px;font-weight:600;margin-top:2px">${pState.sg} подгруппа</div></div>
+            <div style="display:flex;gap:4px">
+              <button type="button" class="p-chip ${pState.sg === '1' ? 'on' : ''}" data-psg="1">1 п/г</button>
+              <button type="button" class="p-chip ${pState.sg === '2' ? 'on' : ''}" data-psg="2">2 п/г</button>
+            </div>
+          </div>
+          <div class="p-card">
+            <div style="font-size:12.5px;font-weight:600;margin-bottom:8px">Тема в макете телефона</div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">
+              ${phoneThemes.map((pt) => `<button type="button" data-pth="${pt.id}" style="display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:0;color:var(--app-muted);font-size:10.5px;cursor:pointer"><span style="width:28px;height:28px;border-radius:50%;background:${pt.bg};border:1.5px solid rgba(255,255,255,0.2);display:grid;place-items:center"><span style="width:10px;height:10px;border-radius:50%;background:${pt.ac}"></span></span>${pt.n}</button>`).join('')}
+            </div>
+          </div>
+          <a class="btn btn-primary" href="./app/" style="height:40px;font-size:13px;margin-top:auto;margin-bottom:10px">Открыть веб-приложение</a>`;
+        $$('[data-psg]', pAlt).forEach((b) => b.addEventListener('click', () => { pState.sg = b.dataset.psg; lastKey = ''; renderAltTab(); }));
+        $$('[data-pth]', pAlt).forEach((b) => b.addEventListener('click', () => {
+          const pt = phoneThemes.find((x) => x.id === b.dataset.pth);
+          if (!pt) return;
+          const scr = $('#phoneScreen');
+          scr.style.setProperty('--app-bg', pt.bg);
+          scr.style.setProperty('--app-surface', pt.surf);
+          scr.style.setProperty('--app-fg', pt.fg);
+          scr.style.setProperty('--app-accent', pt.ac);
+        }));
+      }
+    }
+
+    function switchPhoneTab(next) {
+      pState.tab = next;
+      $$('[data-ptab]').forEach((b) => b.classList.toggle('on', b.dataset.ptab === next));
+      if (next === 'today') {
+        pBody.hidden = false;
+        pAlt.hidden = true;
+        lastKey = '';
+        update();
+      } else {
+        pBody.hidden = true;
+        pAlt.hidden = false;
+        renderAltTab();
+      }
+    }
+
+    $$('[data-ptab]').forEach((b) => b.addEventListener('click', () => switchPhoneTab(b.dataset.ptab)));
+    $('#pAvatar').addEventListener('click', () => switchPhoneTab('settings'));
 
     function stateText(st) {
       if (st.kind === 'now') return `Идет «${st.l.short}», до конца ${dur(st.left)}. Виджет на рабочем столе показывает то же самое.`;
@@ -895,12 +1131,15 @@
     const range = $('#tRange'), out = $('#tOut'), sb = $('#sbTime'), note = $('#tState');
     function update() {
       const t = +range.value;
-      const st = stateAt(t);
+      const list = WEEK_DAYS[pState.day].lessons;
+      const st = stateAt(t, list);
       out.value = fmt(t);
       sb.textContent = fmt(t);
       range.setAttribute('aria-valuetext', fmt(t));
-      renderCard(st);
-      renderList(t, st);
+      $('#pSub').textContent = `${WEEK_DAYS[pState.day].full} · ${pState.weekKind}`;
+      renderPhoneWeek();
+      renderCard(st, t);
+      renderList(t, st, list);
       note.textContent = stateText(st);
     }
 
@@ -930,7 +1169,10 @@
     // Если сейчас учебное время, начинаем с реального времени
     const now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
     if (now.getDay() !== 0 && nm >= 480 && nm <= 1005) range.value = Math.round(nm / 5) * 5;
-    range.addEventListener('input', update);
+    range.addEventListener('input', () => {
+      if (pState.tab !== 'today') switchPhoneTab('today');
+      else update();
+    });
     update();
 
     /* ---------- Конструктор виджета ---------- */
