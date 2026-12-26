@@ -428,6 +428,91 @@
       .wave-path { animation: none; }
       .modal { animation: none; }
     }
+
+    /* ---------- Адаптация под ПК (>= 960px) ---------- */
+    .pc-only { display: none; }
+    .pc-side { display: flex; flex-direction: column; gap: 12px; }
+    .week-board { display: none; }
+    .cards-grid { display: flex; flex-direction: column; }
+    .onboard-grid { display: grid; gap: 8px; margin-top: 12px; }
+
+    @media (min-width: 960px) {
+      body {
+        padding-left: 264px;
+        padding-bottom: 40px;
+      }
+      .shell { max-width: 1140px; padding: 28px 36px 40px; }
+      .drawer {
+        transform: translateX(0) !important;
+        width: 264px;
+        z-index: 30;
+        padding: 24px 14px;
+      }
+      .drawer-bg { display: none !important; }
+      .bnav { display: none !important; }
+      .menu-toggle { display: none !important; }
+      .pc-only { display: block; }
+      .mob-only { display: none !important; }
+
+      .today-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+        gap: 24px;
+        align-items: start;
+      }
+      .week-board {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+        align-items: start;
+      }
+      .wb-day {
+        background: var(--surface); border: 1px solid var(--border);
+        border-radius: 20px; padding: 14px; min-width: 0;
+      }
+      .wb-day.today { border-color: var(--accent); }
+      .wb-head {
+        display: flex; justify-content: space-between; align-items: baseline;
+        padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--border);
+      }
+      .wb-head strong { font-size: 15px; font-weight: 600; }
+      .wb-head span { font-family: var(--font-mono); font-size: 12px; color: var(--muted); }
+      .wb-item {
+        padding: 9px 10px; border-radius: 12px; background: var(--elevated);
+        margin-bottom: 7px; cursor: pointer; border: 1px solid transparent;
+        transition: border-color 140ms var(--ease);
+      }
+      .wb-item:last-child { margin-bottom: 0; }
+      .wb-item:hover { border-color: var(--border-strong); }
+      .wb-item.dl { border-color: rgba(240, 106, 120, 0.65); }
+      .wb-t { font-family: var(--font-mono); font-size: 11px; color: var(--muted); display: flex; justify-content: space-between; }
+      .wb-n { font-size: 13px; font-weight: 500; line-height: 1.3; margin-top: 3px; }
+      .wb-m { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+      .cards-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        align-items: start;
+      }
+      .cards-grid .card { margin-bottom: 0; }
+      .stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .settings-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        align-items: start;
+      }
+      .settings-grid .card { margin-bottom: 0; }
+      .onboard-wrap { max-width: 780px; margin: 20px auto 0; }
+      .onboard-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+
+      .modal-bg { align-items: center; padding: 24px; }
+      .modal {
+        border-radius: 24px; border: 1px solid var(--border-strong);
+        padding: 24px; max-width: 480px;
+      }
+    }
   </style>
 </head>
 <body>
@@ -814,7 +899,7 @@
       return `
         <div class="topbar">
           <div class="topbar-left">
-            <button class="icon-btn" aria-label="Меню" onclick="toggleDrawer(true)">
+            <button class="icon-btn menu-toggle" aria-label="Меню" onclick="toggleDrawer(true)">
               <svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
             </button>
             <div style="min-width:0"><div class="h1">${title}</div><div class="sub">${sub}</div></div>
@@ -911,7 +996,7 @@
         const q = state.onboardQuery.trim().toLowerCase();
         const list = (q ? state.groupsList.filter(([c, t]) => c.toLowerCase().includes(q) || t.toLowerCase().includes(q)) : state.groupsList).slice(0, 50);
         el.innerHTML = `
-          <div style="padding-top:16px">
+          <div class="onboard-wrap">
             <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px">
               <img src="../icon.svg" alt="" width="32" height="32" style="border-radius:9px" />
               <span style="font-weight:600;font-size:15px">PetrSU.Widgets</span>
@@ -919,15 +1004,15 @@
             <div class="h1" style="margin-bottom:6px">Выбор группы</div>
             <div class="sub" style="margin-bottom:18px;font-size:14px">Загрузим расписание и автоматически найдём ваши подгруппы.</div>
             <input id="obSearch" class="input" placeholder="Поиск группы (например, 11101)..." value="${esc(state.onboardQuery)}" oninput="state.onboardQuery=this.value;renderOnboarding()" />
-            <div style="margin-top:12px;display:grid;gap:8px">
+            <div class="onboard-grid">
               ${q.length >= 4 && !list.some(([c]) => c.toLowerCase() === q) ? `
-                <div class="card" style="background:var(--hero);color:#fff;cursor:pointer;margin:0" onclick="pickOnboardGroup('${esc(state.onboardQuery.trim())}')">
+                <div class="card" style="background:var(--hero);color:#fff;cursor:pointer;margin:0;grid-column:1/-1" onclick="pickOnboardGroup('${esc(state.onboardQuery.trim())}')">
                   <strong>Использовать группу «${esc(state.onboardQuery.trim())}»</strong>
                 </div>` : ''}
               ${list.length ? list.map(([c, t]) => `
                 <div class="card" style="margin:0;cursor:pointer;padding:13px 16px" onclick="pickOnboardGroup('${esc(c)}')">
                   <div class="row"><strong style="font-weight:600;flex:none">${esc(c)}</strong><span class="sub" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right">${esc(t)}</span></div>
-                </div>`).join('') : '<div class="sub" style="padding:24px;text-align:center">Загружаем список групп...</div>'}
+                </div>`).join('') : '<div class="sub" style="padding:24px;text-align:center;grid-column:1/-1">Загружаем список групп...</div>'}
             </div>
           </div>
         `;
@@ -1050,6 +1135,10 @@
             </div>`;
         }
 
+        const noteEntries = Object.entries(state.notes).slice(0, 6);
+        const weekLessons = state.bundle ? state.bundle[wk].flatMap((d) => filterSubgroups(d)) : [];
+        const attCount = Object.keys(state.attended).length;
+
         el.innerHTML = iosBanner + renderHeader(
           'Сегодня',
           `${DAYS_FULL[todayIdx]} · ${wk==='denominator'?'знаменатель':'числитель'} · гр. ${esc(state.group)}`,
@@ -1057,11 +1146,58 @@
             <svg class="ic" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
           </button>`
         ) +
-        renderWeekStrip(dates, wk, todayIdx, 'jumpDayFromToday') +
-        heroHtml +
-        `<div class="tl-head"><strong>Весь день</strong><span>${todayList.length ? pluralPairs(todayList.length) : 'Выходной'}</span></div>` +
-        (todayList.length ? renderTimeline(todayList, todayStr, nowMin, true) :
-          `<div class="card" style="text-align:center;padding:24px"><div style="font-weight:500">Сегодня пар нет</div><div class="sub" style="margin-top:4px">Откройте вкладку «Пары», чтобы посмотреть другие дни</div></div>`);
+        `<div class="today-grid">
+          <div>
+            ${renderWeekStrip(dates, wk, todayIdx, 'jumpDayFromToday')}
+            ${heroHtml}
+            <div class="tl-head"><strong>Весь день</strong><span>${todayList.length ? pluralPairs(todayList.length) : 'Выходной'}</span></div>
+            ${todayList.length ? renderTimeline(todayList, todayStr, nowMin, true) :
+              `<div class="card" style="text-align:center;padding:24px"><div style="font-weight:500">Сегодня пар нет</div><div class="sub" style="margin-top:4px">Откройте вкладку «Пары», чтобы посмотреть другие дни</div></div>`}
+          </div>
+          <aside class="pc-only pc-side">
+            <div class="card" style="margin:0">
+              <div class="row" style="margin-bottom:10px">
+                <strong style="font-weight:500">Сводка недели</strong>
+                <button type="button" class="sub" style="color:var(--accent);cursor:pointer" onclick="goTab('stats')">Статистика →</button>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                <div style="padding:10px 12px;border-radius:14px;background:var(--elevated)">
+                  <div class="sub">Пар на неделе</div>
+                  <div style="font-size:22px;font-weight:600;font-variant-numeric:tabular-nums">${weekLessons.length}</div>
+                </div>
+                <div style="padding:10px 12px;border-radius:14px;background:var(--elevated)">
+                  <div class="sub">Посещено</div>
+                  <div style="font-size:22px;font-weight:600;font-variant-numeric:tabular-nums">${attCount}</div>
+                </div>
+              </div>
+            </div>
+            <div class="card" style="margin:0">
+              <div class="row" style="margin-bottom:10px">
+                <strong style="font-weight:500">Заметки и дедлайны</strong>
+                <span class="sub">${noteEntries.length}</span>
+              </div>
+              ${noteEntries.length ? noteEntries.map(([k, n]) => {
+                const [dStr, tm, title] = k.split('|');
+                return `<div style="padding:9px 11px;border-radius:12px;background:var(--elevated);margin-bottom:6px">
+                  <div class="row"><strong style="font-size:13px;font-weight:500">${esc(title)}</strong><span class="sub" style="font-family:var(--font-mono)">${esc(dStr.slice(0,5))}</span></div>
+                  <div class="sub" style="margin-top:2px;color:${n.tag==='deadline'?'var(--danger)':'var(--accent)'}">${esc(n.text)}</div>
+                </div>`;
+              }).join('') : `<div class="sub">Нажмите на любую пару в расписании, чтобы добавить заметку, дедлайн или отметить посещение.</div>`}
+            </div>
+            <div class="card" style="margin:0">
+              <div class="row" style="margin-bottom:10px">
+                <strong style="font-weight:500">Быстрая смена темы</strong>
+                <span class="sub">${esc(THEMES.find(t=>t.id===state.theme)?.label || '')}</span>
+              </div>
+              <div class="theme-grid">
+                ${THEMES.map((t) => `
+                  <button type="button" class="theme-dot ${state.theme===t.id?'active':''}" onclick="applyTheme('${t.id}');render()" style="padding:6px 2px">
+                    <div class="theme-circle" style="width:28px;height:28px;background:${t.bg}"><span style="width:10px;height:10px;border-radius:99px;background:${t.ac}"></span></div>
+                  </button>`).join('')}
+              </div>
+            </div>
+          </aside>
+        </div>`;
 
       } else if (state.tab === 'schedule') {
         const wk = activeWeekFor(state.weekOffset);
@@ -1070,12 +1206,14 @@
         const selStr = fmtDate(selDate);
         const lessons = state.bundle ? filterSubgroups((state.bundle[wk] && state.bundle[wk][state.selectedDay]) || []) : [];
         const isCurrentToday = state.weekOffset === 0 && state.selectedDay === todayIdx;
+        const sunLessons = state.bundle ? filterSubgroups((state.bundle[wk] && state.bundle[wk][6]) || []) : [];
+        const daysToShow = sunLessons.length ? 7 : 6;
 
         el.innerHTML = renderHeader(
           MONTHS[selDate.getMonth()],
           `${wk==='denominator'?'Знаменатель':'Числитель'} · гр. ${esc(state.group)}` + (state.weekOffset ? ` · ${state.weekOffset>0?'+':''}${state.weekOffset} нед.` : ''),
           `<div style="display:flex;gap:6px">
-            ${state.weekOffset ? `<button class="icon-btn text" onclick="state.weekOffset=0;state.selectedDay=${todayIdx};render()">Сег.</button>` : ''}
+            ${state.weekOffset ? `<button class="icon-btn text" onclick="state.weekOffset=0;state.selectedDay=${todayIdx};render()">Сегодня</button>` : ''}
             <button class="icon-btn" aria-label="Предыдущая неделя" onclick="state.weekOffset--;render()">
               <svg class="ic" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
             </button>
@@ -1084,9 +1222,34 @@
             </button>
           </div>`
         ) +
-        renderWeekStrip(dates, wk, state.selectedDay, 'selectScheduleDay') +
-        (lessons.length ? renderTimeline(lessons, selStr, nowMin, isCurrentToday) :
-          `<div class="card" style="text-align:center;padding:24px"><div style="font-weight:500">В этот день пар нет</div></div>`);
+        `<div class="mob-only">
+          ${renderWeekStrip(dates, wk, state.selectedDay, 'selectScheduleDay')}
+          ${lessons.length ? renderTimeline(lessons, selStr, nowMin, isCurrentToday) :
+            `<div class="card" style="text-align:center;padding:24px"><div style="font-weight:500">В этот день пар нет</div></div>`}
+        </div>
+        <div class="week-board">
+          ${Array.from({ length: daysToShow }, (_, idx) => {
+            const dStr = fmtDate(dates[idx]);
+            const dList = state.bundle ? filterSubgroups((state.bundle[wk] && state.bundle[wk][idx]) || []) : [];
+            const isTodayCell = state.weekOffset === 0 && idx === todayIdx;
+            return `<div class="wb-day ${isTodayCell ? 'today' : ''}">
+              <div class="wb-head">
+                <strong>${DAYS_FULL[idx]}</strong>
+                <span>${dStr.slice(0, 5)}</span>
+              </div>
+              ${dList.length ? dList.map((l) => {
+                const nt = state.notes[noteKey(l, dStr)];
+                const c = kindColor(l.type);
+                return `<div class="wb-item ${nt && (nt.tag==='deadline'||nt.tag==='exam') ? 'dl' : ''}" onclick="openLessonModal('${encodeURIComponent(JSON.stringify(l))}','${esc(dStr)}')">
+                  <div class="wb-t"><span>${esc(l.startTime)}–${esc(l.endTime)}</span><span style="color:${c}">${esc(l.classroom || '—')}</span></div>
+                  <div class="wb-n">${esc(l.title)}</div>
+                  <div class="wb-m">${esc([l.type, l.lecturer].filter(Boolean).join(' · '))}</div>
+                  ${nt ? `<div style="font-size:11px;margin-top:4px;color:${nt.tag==='deadline'?'var(--danger)':'var(--warn)'}">${esc(nt.text)}</div>` : ''}
+                </div>`;
+              }).join('') : `<div class="sub" style="padding:14px 0;text-align:center">Пар нет</div>`}
+            </div>`;
+          }).join('')}
+        </div>`;
 
       } else if (state.tab === 'reviews') {
         const teachers = state.bundle ? [...new Set([...state.bundle.numerator.flat(), ...state.bundle.denominator.flat()].map((l) => l.lecturer.trim()).filter((x) => x.length > 3))].sort() : [];
@@ -1096,6 +1259,7 @@
           `<button class="icon-btn text" style="color:var(--accent)" onclick="openAddReviewModal()">+ Отзыв</button>`) +
           `<input class="input" style="margin-bottom:10px" placeholder="Поиск преподавателя..." value="${esc(state.reviewQuery)}" oninput="state.reviewQuery=this.value;render()" />` +
           (teachers.length && !q ? `<div class="chips" style="margin-bottom:12px">${teachers.slice(0, 4).map((t) => `<span class="chip" onclick="openAddReviewModal('${esc(t)}')">${esc(t.split(' ')[0])}</span>`).join('')}</div>` : '') +
+          `<div class="cards-grid">` +
           (filtered.length ? filtered.map((r) => `
             <div class="card">
               <div class="row" style="margin-bottom:5px">
@@ -1108,13 +1272,15 @@
               <div style="font-size:14px;color:var(--muted);margin-bottom:6px">${esc(hasProfanity(r.text) ? '[Скрыто фильтром]' : r.text)}</div>
               <div class="sub">${esc(r.author || 'Студент ПетрГУ')} · ${esc(r.date || '')}</div>
             </div>`).join('') :
-            `<div class="card" style="text-align:center;padding:24px"><div class="sub">Отзывов пока нет. Нажмите «+ Отзыв», чтобы добавить первый.</div></div>`);
+            `<div class="card" style="text-align:center;padding:24px;grid-column:1/-1"><div class="sub">Отзывов пока нет. Нажмите «+ Отзыв», чтобы добавить первый.</div></div>`) +
+          `</div>`;
 
       } else if (state.tab === 'announcements') {
         el.innerHTML = renderHeader('Объявления', 'Новости и обновления', `
           <button class="icon-btn" aria-label="Обновить" onclick="loadCommunity().then(render)">
             <svg class="ic" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
           </button>`) +
+          `<div class="cards-grid">` +
           (state.announcements.length ? state.announcements.map((a) => `
             <div class="card">
               <div class="row" style="margin-bottom:8px">
@@ -1126,7 +1292,8 @@
               </div>
               <div style="font-weight:500;font-size:16px;margin-bottom:4px">${esc(a.title)}</div>
               <div class="sub" style="font-size:13.5px">${esc(a.body)}</div>
-            </div>`).join('') : '<div class="card"><div class="sub">Объявлений пока нет.</div></div>');
+            </div>`).join('') : '<div class="card" style="grid-column:1/-1"><div class="sub">Объявлений пока нет.</div></div>') +
+          `</div>`;
 
       } else if (state.tab === 'stats') {
         const num = state.bundle ? state.bundle.numerator.flatMap((d) => filterSubgroups(d)) : [];
@@ -1144,6 +1311,7 @@
             <div class="card" style="margin:0"><div class="sub">Посещено / заметок</div><div class="stat-val">${attCount} / ${notesCount}</div><div class="sub">ваша активность</div></div>
           </div>` +
           `<div style="font-weight:500;margin:8px 0 10px;font-size:14px;color:var(--muted)">Челленджи</div>` +
+          `<div class="cards-grid">` +
           [...state.challenges,
             { id:'c1', title:'Учебный марафон', sub:'Отметить 15 посещённых пар', cur:attCount, tgt:15 },
             { id:'c2', title:'Охотник за дедлайнами', sub:'Добавить 3 заметки', cur:notesCount, tgt:3 }
@@ -1154,40 +1322,43 @@
               <div class="sub">${esc(c.sub)}</div>
               <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
             </div>`;
-          }).join('');
+          }).join('') +
+          `</div>`;
 
       } else {
         const sgs = detectSubgroups(state.bundle);
         const sgKeys = Object.keys(sgs);
         el.innerHTML = renderHeader('Настройки', 'Группа, подгруппы и оформление') +
-          `<div class="card" style="cursor:pointer" onclick="state.onboardStep=0;store.set('onboardDone',false);loadGroups().then(renderOnboarding)">
-            <div class="row"><div><div class="sub">Учебная группа</div><div class="h1" style="margin-top:2px">${esc(state.group)}</div></div><span class="pill">Сменить</span></div>
-          </div>` +
-          `<div class="card">
-            <div style="font-weight:500;margin-bottom:6px">Подгруппы по предметам</div>
-            ${sgKeys.length ? sgKeys.map((subj) => `
-              <div style="margin-top:10px">
-                <div style="font-size:13px;color:var(--muted);margin-bottom:6px">${esc(subj)}</div>
-                <div class="chips">
-                  <span class="chip ${!state.subgroups[subj]?'active':''}" onclick="setSg('${esc(subj)}','')">Все</span>
-                  ${sgs[subj].map((sg) => `<span class="chip ${state.subgroups[subj]===sg?'active':''}" onclick="setSg('${esc(subj)}','${esc(sg)}')">${esc(sg.replace(/^\d+\s*/,''))}</span>`).join('')}
-                </div>
-              </div>`).join('') : '<div class="sub">У текущей группы нет деления на подгруппы в этой неделе.</div>'}
-          </div>` +
-          `<div class="card">
-            <div style="font-weight:500;margin-bottom:12px">Восемь тем оформления</div>
-            <div class="theme-grid">
-              ${THEMES.map((t) => `
-                <button type="button" class="theme-dot ${state.theme===t.id?'active':''}" onclick="applyTheme('${t.id}');render()">
-                  <div class="theme-circle" style="background:${t.bg}"><span style="width:12px;height:12px;border-radius:99px;background:${t.ac}"></span></div>
-                  <span>${t.label}</span>
-                </button>`).join('')}
+          `<div class="settings-grid">
+            <div class="card" style="cursor:pointer" onclick="state.onboardStep=0;store.set('onboardDone',false);loadGroups().then(renderOnboarding)">
+              <div class="row"><div><div class="sub">Учебная группа</div><div class="h1" style="margin-top:2px">${esc(state.group)}</div></div><span class="pill">Сменить</span></div>
             </div>
-          </div>` +
-          `<div class="card">
-            <div style="font-weight:500;margin-bottom:4px">Приложение для Android</div>
-            <div class="sub" style="margin-bottom:12px">Виджеты на рабочий стол с «Жидким стеклом», встроенный ИАИС и автообновление.</div>
-            <a class="btn btn-out" href="https://github.com/Wasyliy/PetrSU.Widgets/releases/latest">Скачать APK v3.6.0</a>
+            <div class="card">
+              <div style="font-weight:500;margin-bottom:4px">Приложение для Android</div>
+              <div class="sub" style="margin-bottom:12px">Виджеты на рабочий стол с «Жидким стеклом», встроенный ИАИС и автообновление.</div>
+              <a class="btn btn-out" href="https://github.com/Wasyliy/PetrSU.Widgets/releases/latest">Скачать APK v3.6.0</a>
+            </div>
+            <div class="card">
+              <div style="font-weight:500;margin-bottom:6px">Подгруппы по предметам</div>
+              ${sgKeys.length ? sgKeys.map((subj) => `
+                <div style="margin-top:10px">
+                  <div style="font-size:13px;color:var(--muted);margin-bottom:6px">${esc(subj)}</div>
+                  <div class="chips">
+                    <span class="chip ${!state.subgroups[subj]?'active':''}" onclick="setSg('${esc(subj)}','')">Все</span>
+                    ${sgs[subj].map((sg) => `<span class="chip ${state.subgroups[subj]===sg?'active':''}" onclick="setSg('${esc(subj)}','${esc(sg)}')">${esc(sg.replace(/^\d+\s*/,''))}</span>`).join('')}
+                  </div>
+                </div>`).join('') : '<div class="sub">У текущей группы нет деления на подгруппы в этой неделе.</div>'}
+            </div>
+            <div class="card">
+              <div style="font-weight:500;margin-bottom:12px">Восемь тем оформления</div>
+              <div class="theme-grid">
+                ${THEMES.map((t) => `
+                  <button type="button" class="theme-dot ${state.theme===t.id?'active':''}" onclick="applyTheme('${t.id}');render()">
+                    <div class="theme-circle" style="background:${t.bg}"><span style="width:12px;height:12px;border-radius:99px;background:${t.ac}"></span></div>
+                    <span>${t.label}</span>
+                  </button>`).join('')}
+              </div>
+            </div>
           </div>`;
       }
     }
