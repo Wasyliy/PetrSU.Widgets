@@ -180,7 +180,10 @@ export default function Dashboard() {
 
           <div className="hero-room-row">
             <div className="hero-room-num mono">{heroLesson.classroom || '—'}</div>
-            <Link href="/app/map" className="route-pill">
+            <Link
+              href={heroLesson.classroom ? `/app/map?room=${encodeURIComponent(heroLesson.classroom)}` : '/app/map'}
+              className="route-pill"
+            >
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 2 22 12 12 22 2 12 12 2Z" />
                 <path d="M10 14v-3a1 1 0 0 1 1-1h4m0 0-2-2m2 2-2 2" />

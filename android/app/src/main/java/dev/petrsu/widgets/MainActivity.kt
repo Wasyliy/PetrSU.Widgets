@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import dev.petrsu.widgets.data.*
 import dev.petrsu.widgets.ui.AdminScreen
 import dev.petrsu.widgets.ui.AnnouncementsScreen
+import dev.petrsu.widgets.ui.GkMapScreen
 import dev.petrsu.widgets.ui.IaisScreen
 import dev.petrsu.widgets.ui.OnboardingScreen
 import dev.petrsu.widgets.ui.TeacherReviewsScreen
@@ -218,6 +219,7 @@ fun PetrsuApp() {
     val p = remember(themeId) { APP_PALETTES.firstOrNull { it.id == themeId } ?: APP_PALETTES[0] }
 
     var group by remember { mutableStateOf(PetrsuRepository.getSelectedGroup(context)) }
+    var isIaisLoggedIn by remember { mutableStateOf(IaisClient.isLoggedIn(context)) }
     var isAdmin by remember { mutableStateOf(IaisClient.isAdmin(context)) }
     var bundle by remember { mutableStateOf(if (group.isNotBlank()) PetrsuRepository.getCachedBundle(context, group) else null) }
     var colors by remember { mutableStateOf(PetrsuRepository.getLessonColors(context)) }
@@ -351,6 +353,14 @@ fun PetrsuApp() {
                                 icon = { Icon(Icons.Rounded.School, null) },
                                 modifier = Modifier.padding(horizontal = 12.dp),
                             )
+                            if (isIaisLoggedIn) {
+                                NavigationDrawerItem(
+                                    label = { Text("Карта ГК (2 и −1 эт.)") }, selected = tab == 9,
+                                    onClick = { tab = 9; scope.launch { drawerState.close() } },
+                                    icon = { Icon(Icons.Rounded.Map, null, tint = p.accent) },
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                )
+                            }
                             Spacer(Modifier.height(6.dp))
                             HorizontalDivider(color = p.border)
                             Spacer(Modifier.height(6.dp))
@@ -520,7 +530,10 @@ fun PetrsuApp() {
                                     PetrsuRepository.setSportGoal(context, g)
                                 },
                                 onSportUpdated = { sportTotal = it },
-                                onAuthChanged = { isAdmin = it },
+                                onAuthChanged = {
+                                    isAdmin = it
+                                    isIaisLoggedIn = IaisClient.isLoggedIn(context)
+                                },
                                 onOpenDrawer = openDrawer,
                             )
                             3 -> StatsScreen(
@@ -603,6 +616,11 @@ fun PetrsuApp() {
                                 p = p,
                                 onGlobalChallengesChanged = { globalChallenges = it },
                                 onOpenDrawer = openDrawer,
+                            )
+                            9 -> GkMapScreen(
+                                p = p,
+                                onOpenDrawer = openDrawer,
+                                onOpenIais = { tab = 2 },
                             )
                             else -> ProfileScreen(
                                 p = p, currentGroup = group, bundle = bundle, themeId = themeId,
