@@ -1050,7 +1050,7 @@
         }));
       } else if (tab === 'iais') {
         const sub = pState.iaisTab;
-        const pctSport = Math.min(1, 52 / pState.sportGoal);
+        const pctSport = Math.min(1, 41 / pState.sportGoal);
         const circ = 2 * Math.PI * 26;
         let inner = '';
         if (sub === 'sport') {
@@ -1063,13 +1063,13 @@
                     <circle cx="32" cy="32" r="26" fill="none" stroke="#e97288" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="${(circ * pctSport).toFixed(1)} ${circ.toFixed(1)}"/>
                   </svg>
                   <div style="position:absolute;text-align:center;line-height:1">
-                    <div style="font-size:16px;font-weight:700">52</div>
+                    <div style="font-size:16px;font-weight:700">41</div>
                     <div style="font-size:8.5px;color:rgba(220,230,252,0.8);margin-top:2px">из ${pState.sportGoal}</div>
                   </div>
                 </div>
                 <div style="min-width:0;flex:1">
                   <div style="font-size:14.5px;font-weight:600">Баллы за семестр</div>
-                  <div style="font-size:11.5px;color:rgba(220,230,252,0.8);margin-top:2px">${pState.sportGoal > 52 ? `До зачёта (${pState.sportGoal}) ещё ${pState.sportGoal - 52}` : 'Зачёт набран ✓'}</div>
+                  <div style="font-size:11.5px;color:rgba(220,230,252,0.8);margin-top:2px">${pState.sportGoal > 41 ? `До зачёта (${pState.sportGoal}) ещё ${pState.sportGoal - 41}` : 'Зачёт набран ✓'}</div>
                   <div style="display:flex;align-items:center;gap:8px;margin-top:7px;font-size:11.5px">
                     <span style="color:rgba(220,230,252,0.78)">Порог:</span>
                     <button type="button" class="p-mini-btn" data-sg="-1">−</button>
@@ -1080,10 +1080,10 @@
               </div>
             </div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-              <div class="p-card"><div style="font-size:11px;color:var(--app-muted)">Нормативы</div><div style="font-size:21px;font-weight:700;margin-top:4px">0</div></div>
-              <div class="p-card"><div style="font-size:11px;color:var(--app-muted)">Походы</div><div style="font-size:21px;font-weight:700;margin-top:4px">2</div></div>
-              <div class="p-card"><div style="font-size:11px;color:var(--app-muted)">Доп. занятия</div><div style="font-size:21px;font-weight:700;margin-top:4px">24</div></div>
-              <div class="p-card"><div style="font-size:11px;color:var(--app-muted)">Прочая активность</div><div style="font-size:21px;font-weight:700;margin-top:4px">26</div></div>
+              <div class="p-card"><div style="font-size:11px;color:var(--app-muted)">Нормативы</div><div style="font-size:21px;font-weight:700;margin-top:4px">10</div></div>
+              <div class="p-card"><div style="font-size:11px;color:var(--app-muted)">Походы</div><div style="font-size:21px;font-weight:700;margin-top:4px">3</div></div>
+              <div class="p-card"><div style="font-size:11px;color:var(--app-muted)">Доп. занятия</div><div style="font-size:21px;font-weight:700;margin-top:4px">16</div></div>
+              <div class="p-card"><div style="font-size:11px;color:var(--app-muted)">Прочая активность</div><div style="font-size:21px;font-weight:700;margin-top:4px">12</div></div>
             </div>`;
         } else if (sub === 'notifs') {
           inner = `
