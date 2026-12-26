@@ -34,10 +34,10 @@
 
 <table>
   <tr>
-    <td align="center"><img src="./docs/screenshots/screen-today.png" width="200" alt="Экран Сегодня" /><br /><sub><b>Сегодня</b></sub></td>
-    <td align="center"><img src="./docs/screenshots/screen-schedule.png" width="200" alt="Расписание по неделям" /><br /><sub><b>Пары</b></sub></td>
-    <td align="center"><img src="./docs/screenshots/screen-iais.png" width="200" alt="ИАИС и Карта ГК" /><br /><sub><b>ИАИС и Карта ГК</b></sub></td>
-    <td align="center"><img src="./docs/screenshots/screen-settings.png" width="200" alt="Настройки и сервисы" /><br /><sub><b>Настройки</b></sub></td>
+    <td align="center"><img src="./docs/screenshots/screen-today.jpg" width="200" alt="Экран Сегодня" /><br /><sub><b>Сегодня</b></sub></td>
+    <td align="center"><img src="./docs/screenshots/screen-schedule.jpg" width="200" alt="Расписание по неделям" /><br /><sub><b>Пары</b></sub></td>
+    <td align="center"><img src="./docs/screenshots/screen-iais.jpg" width="200" alt="ИАИС и спорт" /><br /><sub><b>ИАИС</b></sub></td>
+    <td align="center"><img src="./docs/screenshots/screen-map.jpg" width="200" alt="Карта Главного корпуса" /><br /><sub><b>Карта ГК</b></sub></td>
   </tr>
 </table>
 
