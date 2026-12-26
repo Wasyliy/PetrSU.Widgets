@@ -458,9 +458,10 @@ fun PetrsuApp() {
                 containerColor = p.bg,
                 bottomBar = {
                     NavigationBar(containerColor = p.navBg, tonalElevation = 0.dp) {
-                        NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Rounded.Today, "Сегодня") }, label = { Text("Сегодня", maxLines = 1, fontSize = 12.sp) })
-                        NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Rounded.CalendarMonth, "Пары") }, label = { Text("Пары", maxLines = 1, fontSize = 12.sp) })
-                        NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Rounded.School, "ИАИС") }, label = { Text("ИАИС", maxLines = 1, fontSize = 12.sp) })
+                        NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Rounded.Today, "Сегодня") }, label = { Text("Сегодня", maxLines = 1, fontSize = 11.5.sp) })
+                        NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Rounded.CalendarMonth, "Пары") }, label = { Text("Пары", maxLines = 1, fontSize = 11.5.sp) })
+                        NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Rounded.School, "ИАИС") }, label = { Text("ИАИС", maxLines = 1, fontSize = 11.5.sp) })
+                        NavigationBarItem(selected = tab !in 0..2, onClick = { tab = 4 }, icon = { Icon(Icons.Rounded.Tune, "Настройки") }, label = { Text("Настройки", maxLines = 1, fontSize = 11.5.sp) })
                     }
                 },
             ) { padding ->
@@ -483,10 +484,13 @@ fun PetrsuApp() {
                         targetState = tab,
                         modifier = Modifier.fillMaxSize(),
                         transitionSpec = {
+                            val order = { t: Int -> when (t) { 0, 1, 2 -> t; 4 -> 3; else -> -1 } }
+                            val fromOrd = order(initialState)
+                            val toOrd = order(targetState)
                             if (reducedMotion) {
                                 EnterTransition.None togetherWith ExitTransition.None
-                            } else if (initialState in 0..2 && targetState in 0..2) {
-                                val dir = if (targetState >= initialState) 1 else -1
+                            } else if (fromOrd >= 0 && toOrd >= 0) {
+                                val dir = if (toOrd >= fromOrd) 1 else -1
                                 (fadeIn(tween(180, easing = StandardMotionEasing)) +
                                     slideInHorizontally(tween(210, easing = StandardMotionEasing)) { dir * (it / 12) })
                                     .togetherWith(
@@ -625,6 +629,9 @@ fun PetrsuApp() {
                             else -> ProfileScreen(
                                 p = p, currentGroup = group, bundle = bundle, themeId = themeId,
                                 colors = colors, subgroups = subgroups,
+                                isIaisLoggedIn = isIaisLoggedIn,
+                                isAdmin = isAdmin,
+                                snowMode = snowMode,
                                 reducedMotion = reducedMotion,
                                 onGroupSelected = { newGroup ->
                                     PetrsuRepository.setSelectedGroup(context, newGroup)
@@ -640,6 +647,11 @@ fun PetrsuApp() {
                                 },
                                 onSubgroupChanged = onSubgroupUpdate,
                                 onBulkSubgroup = onBulkSubgroupUpdate,
+                                onSnowModeChanged = { enabled ->
+                                    snowMode = enabled
+                                    PetrsuRepository.setSnowMode(context, enabled)
+                                },
+                                onNavigateTab = { nextTab -> tab = nextTab },
                                 onOpenWidgetBuilder = { tab = 5 },
                                 onOpenDrawer = openDrawer,
                             )
@@ -1676,12 +1688,17 @@ fun ProfileScreen(
     themeId: String,
     colors: LessonColors,
     subgroups: Map<String, String>,
+    isIaisLoggedIn: Boolean,
+    isAdmin: Boolean,
+    snowMode: Boolean,
     reducedMotion: Boolean,
     onGroupSelected: (String) -> Unit,
     onThemeChanged: (String) -> Unit,
     onColorsChanged: (LessonColors) -> Unit,
     onSubgroupChanged: (String, String?) -> Unit,
     onBulkSubgroup: (Int?) -> Unit,
+    onSnowModeChanged: (Boolean) -> Unit,
+    onNavigateTab: (Int) -> Unit,
     onOpenWidgetBuilder: () -> Unit,
     onOpenDrawer: () -> Unit,
 ) {
@@ -1695,13 +1712,82 @@ fun ProfileScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(top = 14.dp, bottom = 28.dp),
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.Menu, "Меню", tint = p.textPrimary) }
-                Text("Настройки", fontSize = 25.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.Menu, "Меню", tint = p.textPrimary) }
+                    Text("Настройки", fontSize = 25.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                }
+                Surface(shape = RoundedCornerShape(99.dp), color = p.surface, border = BorderStroke(1.dp, p.border)) {
+                    Text(
+                        "v${AppUpdater.CURRENT_VERSION}",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = p.textMuted,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    )
+                }
+            }
+        }
+
+        // Быстрые плитки сервисов и разделов
+        item {
+            val tiles = buildList {
+                add(Triple("Виджеты", "Стекло, цвета, ФИО", Icons.Rounded.Widgets to { onOpenWidgetBuilder() }))
+                add(
+                    Triple(
+                        "Карта ГК",
+                        if (isIaisLoggedIn) "2 и −1 эт. · маршрут" else "Вход через ИАИС",
+                        Icons.Rounded.Map to { onNavigateTab(if (isIaisLoggedIn) 9 else 2) },
+                    )
+                )
+                add(Triple("Статистика", "Часы, окна, цели", Icons.Rounded.EmojiEvents to { onNavigateTab(3) }))
+                add(Triple("Отзывы", "Преподаватели и рейтинг", Icons.Rounded.RateReview to { onNavigateTab(6) }))
+                add(Triple("Объявления", "Новости и релизы", Icons.Rounded.Campaign to { onNavigateTab(7) }))
+                if (isAdmin) {
+                    add(Triple("Админ-панель", "2621142 · управление", Icons.Rounded.AdminPanelSettings to { onNavigateTab(8) }))
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                tiles.chunked(2).forEach { rowTiles ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        rowTiles.forEach { (title, sub, iconAction) ->
+                            val (icon, onClick) = iconAction
+                            val tileInteraction = remember { MutableInteractionSource() }
+                            val tileScale = rememberPressScale(tileInteraction, reducedMotion, 0.97f)
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = p.surface,
+                                border = BorderStroke(1.dp, p.border),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .graphicsLayer { scaleX = tileScale; scaleY = tileScale }
+                                    .clickable(interactionSource = tileInteraction, indication = LocalIndication.current) { onClick() },
+                            ) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Icon(
+                                        icon,
+                                        null,
+                                        tint = if (title == "Админ-панель") Color(0xFF52D18A) else p.accent,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                    Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary, maxLines = 1)
+                                    Text(sub, fontSize = 11.5.sp, color = p.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                        if (rowTiles.size == 1) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
             }
         }
 
@@ -1749,7 +1835,7 @@ fun ProfileScreen(
             }
         }
 
-        // Темы приложения
+        // Темы приложения и Новогодний снег
         item {
             Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1774,27 +1860,18 @@ fun ProfileScreen(
                             }
                         }
                     }
-                }
-            }
-        }
-
-        // Переход в Конструктор виджета
-        item {
-            val wInteraction = remember { MutableInteractionSource() }
-            val wScale = rememberPressScale(wInteraction, reducedMotion, 0.98f)
-            Surface(
-                shape = RoundedCornerShape(18.dp), color = p.hero,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer { scaleX = wScale; scaleY = wScale }
-                    .clickable(interactionSource = wInteraction, indication = LocalIndication.current) { onOpenWidgetBuilder() },
-            ) {
-                Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Конструктор виджета", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                        Text("Прозрачность, жидкое стекло, цвета капсулы и фона", fontSize = 12.5.sp, color = Color(0xFFD0DEFA))
+                    HorizontalDivider(color = p.border)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(Icons.Rounded.AcUnit, null, tint = p.accent, modifier = Modifier.size(18.dp))
+                            Text("Новогодний снег", fontSize = 14.sp, color = p.textPrimary)
+                        }
+                        Switch(checked = snowMode, onCheckedChange = onSnowModeChanged)
                     }
-                    Icon(Icons.Rounded.ChevronRight, null, tint = Color.White)
                 }
             }
         }
