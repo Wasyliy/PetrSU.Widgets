@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <title>PetrSU.Widgets — расписание, виджеты и сервисы ПетрГУ</title>
-  <meta name="description" content="Расписание ПетрГУ, конструктор виджетов (Жидкое стекло, прозрачность), подгруппы, ИАИС, Moodle 2, отзывы о преподавателях, MCP-сервер и веб-приложение для iOS." />
-  <meta name="theme-color" content="#121010" />
+  <title>PetrSU.Widgets · расписание ПетрГУ на рабочем столе</title>
+  <meta name="description" content="Расписание ПетрГУ с виджетами для Android, веб-версия для iPhone, подгруппы, ИАИС, физкультура, карта Главного корпуса, отзывы о преподавателях и MCP-сервер." />
+  <meta name="theme-color" content="#121011" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="ПетрГУ" />
@@ -14,388 +14,774 @@
   <link rel="apple-touch-icon" href="./icon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #110f10;
-      --surface: #181619;
-      --surface-2: #221f24;
-      --fg: #f5f3f2;
-      --muted: #a69e9a;
-      --border: rgba(255, 255, 255, 0.09);
-      --border-strong: rgba(255, 255, 255, 0.16);
-      --orange: #e25822;
-      --orange-glow: #c84b1a;
-      --blue-hero: #253860;
-      --pill-blue: #c3d3ff;
-      --pill-ink: #0f1c3a;
-      --font-ui: 'Golos Text', -apple-system, BlinkMacSystemFont, sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+      --bg: #121011;
+      --surface: #1a1718;
+      --surface-2: #241f20;
+      --fg: #f3efec;
+      --muted: #a8a09b;
+      --faint: #756c67;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.15);
+      --accent: #e8692e;
+      --accent-ink: #1c0d06;
+      --font-ui: 'Golos Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+      --ease: cubic-bezier(0.2, 0, 0, 1);
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      /* Цвета приложения (тема «Графит») для макетов */
+      --app-bg: #0f1014;
+      --app-surface: #181a21;
+      --app-fg: #eef0f4;
+      --app-muted: #8d94a3;
+      --app-accent: #8cb2ff;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { scroll-behavior: smooth; }
     body {
-      background: var(--bg);
-      color: var(--fg);
-      font-family: var(--font-ui);
-      font-size: 16px;
-      line-height: 1.55;
-      -webkit-font-smoothing: antialiased;
-      overflow-x: hidden;
+      background: var(--bg); color: var(--fg);
+      font-family: var(--font-ui); font-size: 16px; line-height: 1.55;
+      -webkit-font-smoothing: antialiased; overflow-x: hidden;
     }
     a { color: inherit; text-decoration: none; }
-    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 22px; }
+    button { font: inherit; color: inherit; }
+    :focus-visible { outline: 2px solid var(--fg); outline-offset: 3px; border-radius: 6px; }
+    .wrap { max-width: 1140px; margin: 0 auto; padding: 0 24px; }
+    .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    svg.ic { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
-    /* Теплый терракотово-оранжевый верх, мягко растворяющийся в темный фон */
-    .hero-band {
-      position: relative;
-      padding: 20px 0 88px;
-      background:
-        radial-gradient(1100px 640px at 50% -6%, #cf5522 0%, #9b3b18 36%, #4d2013 68%, var(--bg) 100%);
+    /* ---------- Навигация ---------- */
+    .nav {
+      position: fixed; inset: 0 0 auto; z-index: 50;
+      border-bottom: 1px solid transparent;
+      transition: background-color 200ms var(--ease), border-color 200ms var(--ease);
     }
-
-    /* Плавающая темная капсула навигации как на скрине */
-    .nav-wrap { display: flex; justify-content: center; margin-bottom: 44px; position: sticky; top: 14px; z-index: 40; }
-    .nav-pill {
-      display: flex; align-items: center; gap: 26px;
-      padding: 8px 10px 8px 14px;
-      border-radius: 999px;
-      background: rgba(20, 15, 14, 0.78);
-      backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-      border: 1px solid rgba(255, 255, 255, 0.13);
-      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+    .nav.scrolled {
+      background: rgba(18, 16, 17, 0.82);
+      backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3);
+      border-bottom-color: var(--border);
     }
-    .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 15px; letter-spacing: -0.01em; color: #fff; }
-    .brand-mark {
-      width: 26px; height: 26px; border-radius: 8px; background: var(--orange);
-      display: grid; place-items: center; font-weight: 700; font-size: 13px; color: #fff;
-    }
-    .nav-links { display: flex; align-items: center; gap: 20px; font-size: 13.5px; color: rgba(255, 255, 255, 0.8); }
-    .nav-links a:hover { color: #fff; }
+    .nav-in { height: 64px; display: flex; align-items: center; gap: 32px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
+    .brand img { width: 28px; height: 28px; border-radius: 8px; }
+    .nav-links { display: flex; gap: 24px; font-size: 14px; color: var(--muted); margin-left: auto; }
+    .nav-links a { transition: color 120ms var(--ease); }
+    .nav-links a:hover { color: var(--fg); }
     .nav-cta {
-      height: 36px; padding: 0 18px; border-radius: 999px;
-      background: #ffffff; color: #161312; font-weight: 600; font-size: 13.5px;
-      display: inline-flex; align-items: center;
-      transition: transform 130ms ease, background 130ms ease;
+      height: 36px; padding: 0 16px; border-radius: 999px; display: inline-flex; align-items: center;
+      background: var(--fg); color: #151213; font-size: 14px; font-weight: 500; letter-spacing: 0.01em;
+      transition: background-color 120ms var(--ease);
     }
-    .nav-cta:hover { background: #f2ece8; }
+    .nav-cta:hover { background: #ffffff; }
 
-    .hero-center { text-align: center; max-width: 780px; margin: 0 auto; }
+    /* ---------- Hero ---------- */
+    .hero { position: relative; padding: 128px 0 96px; overflow: hidden; }
+    .hero::before {
+      content: ''; position: absolute; pointer-events: none;
+      width: 1100px; height: 900px; right: -240px; top: -260px;
+      background: radial-gradient(closest-side, rgba(232, 105, 46, 0.30), rgba(232, 105, 46, 0.08) 55%, transparent);
+    }
+    .hero-grid {
+      position: relative; display: grid;
+      grid-template-columns: minmax(0, 1fr) 340px;
+      grid-template-areas: "copy phone" "scrub phone";
+      column-gap: 72px; row-gap: 40px; align-items: center;
+    }
+    .copy { grid-area: copy; align-self: end; }
+    .scrub { align-self: start; }
     h1 {
-      font-size: clamp(34px, 5.2vw, 56px); line-height: 1.07; letter-spacing: -0.03em; font-weight: 700;
-      color: #fff; margin-bottom: 16px;
+      font-size: clamp(38px, 5.6vw, 66px); line-height: 1.02; letter-spacing: -0.035em; font-weight: 600;
+      margin-bottom: 24px;
     }
-    .hero-lead {
-      font-size: 17px; color: rgba(255, 244, 238, 0.84); max-width: 56ch; margin: 0 auto 26px;
+    h1 span { color: var(--muted); display: block; }
+    .lead { font-size: 18px; color: #cfc6c1; max-width: 46ch; margin-bottom: 32px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+    .btn {
+      height: 48px; padding: 0 22px; border-radius: 999px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+      font-size: 15px; font-weight: 500; letter-spacing: 0.01em; cursor: pointer; border: 0;
+      transition: background-color 120ms var(--ease), transform 120ms var(--ease), border-color 120ms var(--ease);
     }
-    .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 26px; }
-    .btn-white {
-      height: 44px; padding: 0 22px; border-radius: 999px;
-      background: #ffffff; color: #161312; font-weight: 600; font-size: 14.5px;
-      display: inline-flex; align-items: center; gap: 8px;
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
-      transition: transform 130ms ease;
-    }
-    .btn-white:hover { transform: translateY(-1px); }
-    .btn-glass {
-      height: 44px; padding: 0 20px; border-radius: 999px;
-      background: rgba(20, 14, 12, 0.56); color: #f6efe9;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      font-size: 14px; font-weight: 500;
-      display: inline-flex; align-items: center; gap: 8px;
-      transition: background 140ms ease;
-    }
-    .btn-glass:hover { background: rgba(20, 14, 12, 0.78); }
-    .btn-mono { font-family: var(--font-mono); font-size: 13px; }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--accent); color: var(--accent-ink); }
+    .btn-primary:hover { background: #f07a42; }
+    .btn-ghost { background: rgba(255, 255, 255, 0.04); color: var(--fg); border: 1px solid var(--border-strong); }
+    .btn-ghost:hover { background: rgba(255, 255, 255, 0.08); }
+    .meta { font-size: 13.5px; color: var(--faint); letter-spacing: 0.01em; }
+    .meta b { color: var(--muted); font-weight: 500; }
 
-    /* Табы превью как на скрине */
-    .preview-tabs {
-      display: inline-flex; gap: 4px; padding: 5px; border-radius: 999px;
-      background: rgba(26, 15, 11, 0.62); border: 1px solid rgba(255, 255, 255, 0.12);
-      margin-bottom: 20px; flex-wrap: wrap; justify-content: center;
+    /* Ползунок времени */
+    .scrub {
+      grid-area: scrub; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 22px; padding: 18px 20px 14px; max-width: 560px;
     }
-    .ptab {
-      height: 34px; padding: 0 16px; border-radius: 999px; border: none; background: transparent;
-      color: rgba(255, 240, 232, 0.8); font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer;
-      transition: background 150ms ease, color 150ms ease;
+    .scrub-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 14px; }
+    .scrub-head label { font-size: 14px; color: var(--muted); }
+    .scrub-head output { font-family: var(--font-mono); font-size: 20px; font-weight: 500; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+    .ruler { position: relative; height: 44px; }
+    .ruler-track { position: absolute; inset: 8px 0; border-radius: 8px; background: rgba(255, 255, 255, 0.04); }
+    .ruler-block { position: absolute; top: 8px; bottom: 8px; border-radius: 7px; opacity: 0.9; }
+    .ruler-gap {
+      position: absolute; top: 8px; bottom: 8px; display: grid; place-items: center;
+      font-size: 11.5px; color: var(--faint); letter-spacing: 0.02em;
+      border: 1px dashed rgba(255, 255, 255, 0.12); border-radius: 7px;
     }
-    .ptab.active { background: #ffffff; color: #181412; font-weight: 600; }
+    .ruler input {
+      position: absolute; inset: 0; width: 100%; height: 44px; margin: 0;
+      -webkit-appearance: none; appearance: none; background: transparent; cursor: ew-resize;
+    }
+    .ruler input:focus-visible { outline-offset: 4px; }
+    .ruler input::-webkit-slider-runnable-track { height: 44px; background: transparent; }
+    .ruler input::-moz-range-track { height: 44px; background: transparent; }
+    .ruler input::-webkit-slider-thumb {
+      -webkit-appearance: none; width: 16px; height: 44px; border: 0; border-radius: 8px;
+      background: linear-gradient(90deg, transparent 6px, var(--fg) 6px, var(--fg) 10px, transparent 10px);
+      filter: drop-shadow(0 0 6px rgba(0, 0, 0, 0.6));
+    }
+    .ruler input::-moz-range-thumb {
+      width: 16px; height: 44px; border: 0; border-radius: 8px;
+      background: linear-gradient(90deg, transparent 6px, var(--fg) 6px, var(--fg) 10px, transparent 10px);
+    }
+    .ruler-scale { position: relative; height: 18px; margin-top: 6px; font-family: var(--font-mono); font-size: 11px; color: var(--faint); }
+    .ruler-scale span { position: absolute; transform: translateX(-50%); }
+    .scrub-note { font-size: 12.5px; color: var(--faint); margin-top: 8px; }
 
-    /* Темная карточка-витрина приложения (точь-в-точь как на 1-м скрине) */
-    .showcase-frame {
-      max-width: 820px; margin: 0 auto;
-      background: #12141a; border: 1px solid rgba(255, 255, 255, 0.11);
-      border-radius: 26px; padding: 20px;
-      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.55);
-      text-align: left;
+    /* ---------- Телефон ---------- */
+    .phone-wrap { grid-area: phone; justify-self: center; align-self: center; }
+    .phone {
+      position: relative; width: 320px; height: 660px; border-radius: 52px; padding: 11px;
+      background: linear-gradient(155deg, #34302f 0%, #1a1718 40%, #100e0f 100%);
+      box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.12),
+        0 0 0 1px rgba(0, 0, 0, 0.5),
+        0 50px 100px -30px rgba(0, 0, 0, 0.8),
+        0 30px 60px -40px rgba(232, 105, 46, 0.5);
     }
-    .sc-grid { display: grid; grid-template-columns: 1.04fr 0.96fr; gap: 18px; align-items: stretch; }
-    .sc-hero {
-      background: var(--blue-hero); border-radius: 20px; padding: 20px;
-      display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
-      transition: background 180ms ease, border-color 180ms ease;
-      border: 1px solid rgba(255, 255, 255, 0.08);
+    .screen {
+      position: relative; height: 100%; border-radius: 42px; overflow: hidden;
+      background: var(--app-bg); color: var(--app-fg);
+      display: flex; flex-direction: column;
     }
-    .sc-hero.glass {
-      background: linear-gradient(180deg, rgba(255,255,255,0.18) 0%, rgba(37,56,96,0.34) 100%);
-      border-color: rgba(255,255,255,0.3);
-      backdrop-filter: blur(14px);
-    }
-    .sc-hero.transparent { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.2); }
-    .sc-top { display: flex; justify-content: space-between; font-size: 12px; color: #c7d6f5; }
-    .sc-title { font-size: 20px; font-weight: 700; color: #fff; line-height: 1.24; }
-    .sc-sub { font-size: 12.5px; color: #b8c8ea; }
-    .sc-room-row { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
-    .sc-room { font-size: 32px; font-weight: 700; color: #fff; letter-spacing: -0.02em; }
-    .sc-route {
-      background: var(--pill-blue); color: var(--pill-ink);
-      font-size: 13px; font-weight: 600; padding: 7px 16px; border-radius: 999px;
-    }
-    .sc-addr { font-size: 12px; color: #b9c9ea; }
-    .sc-times { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 11px; color: #a9bae0; }
+    .cam { position: absolute; top: 12px; left: 50%; width: 11px; height: 11px; margin-left: -5.5px; border-radius: 50%; background: #050506; box-shadow: inset 0 0 0 2px #1b1c20; }
+    .sbar { height: 38px; padding: 12px 24px 0; display: flex; justify-content: space-between; font-size: 12.5px; font-weight: 500; font-variant-numeric: tabular-nums; }
+    .sbar svg { width: 38px; height: 12px; }
+    .app { flex: 1; padding: 6px 16px 0; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+    .app-h, .week, .now-card, .list-h { flex: none; }
+    .tl { flex: 1; min-height: 0; }
+    .app-h { display: flex; justify-content: space-between; align-items: center; }
+    .app-t { font-size: 24px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+    .app-s { font-size: 12px; color: var(--app-muted); }
+    .app-av { width: 32px; height: 32px; border-radius: 50%; background: var(--app-surface); display: grid; place-items: center; color: var(--app-muted); }
+    .app-av svg { width: 17px; height: 17px; }
+    .week { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+    .day { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0 7px; border-radius: 12px; font-size: 10.5px; color: var(--app-muted); }
+    .day b { font-size: 14px; font-weight: 500; color: var(--app-fg); }
+    .day i { display: flex; gap: 2px; height: 4px; }
+    .day i::before, .day i::after { content: ''; width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: 0.55; }
+    .day.on { background: var(--app-accent); color: #102042; }
+    .day.on b { color: #0b1630; }
 
-    /* Таймлайн справа */
-    .tl { display: flex; flex-direction: column; gap: 10px; justify-content: center; }
-    .tl-item { display: grid; grid-template-columns: 44px 14px 1fr; gap: 10px; align-items: stretch; }
-    .tl-t { font-family: var(--font-mono); font-size: 12px; color: #d6dbe6; padding-top: 2px; }
-    .tl-t small { display: block; color: #717887; font-size: 10.5px; }
-    .tl-rail { display: flex; flex-direction: column; align-items: center; padding-top: 5px; }
-    .tl-dot { width: 9px; height: 9px; border-radius: 99px; }
-    .tl-line { width: 2px; flex: 1; background: rgba(140, 178, 255, 0.22); margin-top: 4px; }
-    .tl-box { padding: 8px 12px; border-radius: 14px; }
-    .tl-box.now { background: #1a1d26; border: 1px solid rgba(255, 255, 255, 0.12); }
-    .tl-name { font-size: 14px; font-weight: 600; color: #f2f4f8; }
-    .tl-meta { font-size: 12px; color: #8c94a6; }
-
-    /* Секции на гармоничном темном фоне */
-    section.block { padding: 64px 0; }
-    .sec-h2 { font-size: clamp(28px, 3.6vw, 40px); font-weight: 700; letter-spacing: -0.025em; margin-bottom: 10px; }
-    .sec-p { color: var(--muted); max-width: 56ch; font-size: 16px; margin-bottom: 30px; }
-
-    /* 3 цветные карточки как на 1-м скрине (сливовый, хвойный, кобальт) */
-    .tri-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-    .feat-card {
-      border-radius: 22px; padding: 24px;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      display: flex; flex-direction: column; gap: 10px;
-      min-height: 220px;
+    .now-card {
+      --c: #8cb2ff; border-radius: 20px; padding: 14px 14px 12px; min-height: 172px;
+      display: flex; flex-direction: column; gap: 4px;
+      background-color: #1c2333; border: 1px solid rgba(255, 255, 255, 0.07);
+      transition: background-color 260ms var(--ease);
     }
-    .fc-plum { background: linear-gradient(160deg, #2d1c38 0%, #201429 100%); }
-    .fc-green { background: linear-gradient(160deg, #162e1f 0%, #102117 100%); }
-    .fc-blue { background: linear-gradient(160deg, #1a2944 0%, #131d32 100%); }
-    .fc-amber { background: linear-gradient(160deg, #352116 0%, #231610 100%); }
-    .fc-slate { background: linear-gradient(160deg, #20232b 0%, #16181f 100%); }
-    .fc-rose { background: linear-gradient(160deg, #341b25 0%, #23121a 100%); }
-    .feat-card h3 { font-size: 20px; font-weight: 700; color: #fff; }
-    .feat-card p { font-size: 14.5px; color: rgba(240, 238, 242, 0.78); line-height: 1.55; }
-    .fc-tag {
-      margin-top: auto; padding-top: 12px; font-family: var(--font-mono); font-size: 11.5px;
-      color: rgba(255, 255, 255, 0.56);
+    .nc-top { display: flex; justify-content: space-between; font-size: 11.5px; color: rgba(238, 240, 244, 0.72); font-variant-numeric: tabular-nums; }
+    .nc-title { font-size: 16.5px; font-weight: 600; line-height: 1.25; margin-top: 4px; letter-spacing: -0.01em; }
+    .nc-sub { font-size: 12px; color: rgba(238, 240, 244, 0.7); }
+    .nc-row { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 8px; }
+    .nc-room { font-size: 26px; font-weight: 600; letter-spacing: -0.03em; }
+    .nc-pill { font-family: var(--font-mono); font-size: 11.5px; padding: 5px 11px; border-radius: 999px; background: var(--c); color: #10131b; font-weight: 500; }
+    .wave { width: 100%; height: 16px; margin-top: 8px; overflow: visible; }
+    .wave line { stroke: rgba(255, 255, 255, 0.18); stroke-width: 3; stroke-linecap: round; }
+    .wave-path { fill: none; stroke: var(--c); stroke-width: 3.2; stroke-linecap: round; animation: wave 1.6s linear infinite; }
+    .wave circle { fill: #fff; }
+    @keyframes wave { to { transform: translateX(24px); } }
+    .nc-times { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 10.5px; color: rgba(238, 240, 244, 0.55); }
+
+    .list-h { font-size: 12px; color: var(--app-muted); margin-top: 2px; }
+    .tl { list-style: none; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+    .tl li { display: grid; grid-template-columns: 38px 10px 1fr; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 12px; transition: opacity 200ms var(--ease), background-color 200ms var(--ease); }
+    .tl-t { font-family: var(--font-mono); font-size: 11px; color: var(--app-muted); }
+    .tl-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+    .tl-b { min-width: 0; display: flex; flex-direction: column; }
+    .tl-b b { font-size: 12.5px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tl-b small { font-size: 11px; color: var(--app-muted); }
+    .tl li.past { opacity: 0.4; }
+    .tl li.now { background: var(--app-surface); }
+    .tl li.win { padding-top: 2px; padding-bottom: 2px; }
+    .tl li.win .tl-b small { border-top: 1px dashed rgba(255, 255, 255, 0.14); padding-top: 3px; }
+    .tl li.win.on { background: var(--app-surface); }
+    .tabbar {
+      height: 64px; display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px 12px 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06); background: #121319;
+    }
+    .tab { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; color: var(--app-muted); }
+    .tab svg { width: 20px; height: 20px; }
+    .tab.on { color: var(--app-accent); }
+    .phone-cap { text-align: center; font-size: 12.5px; color: var(--faint); margin-top: 16px; }
+
+    /* ---------- Общие секции ---------- */
+    .sec { padding: 112px 0; }
+    .sec + .sec { border-top: 1px solid var(--border); }
+    h2 { font-size: clamp(30px, 4vw, 46px); line-height: 1.08; letter-spacing: -0.03em; font-weight: 600; margin-bottom: 16px; }
+    .sec-lead { color: var(--muted); font-size: 17px; max-width: 54ch; }
+    .sec-head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; align-items: end; margin-bottom: 48px; }
+    .sec-head h2 { margin: 0; max-width: 16ch; }
+
+    /* ---------- Виджет ---------- */
+    .wgrid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 40px; align-items: stretch; }
+    .home {
+      position: relative; border-radius: 32px; overflow: hidden; min-height: 520px;
+      border: 1px solid var(--border); isolation: isolate;
+    }
+    .home > svg.wall { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+    .home-clock { position: absolute; left: 32px; top: 28px; color: #fff; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.3); }
+    .home-clock b { display: block; font-size: 56px; font-weight: 500; letter-spacing: -0.04em; line-height: 1; }
+    .home-clock span { font-size: 14px; opacity: 0.85; }
+    .widgets { position: absolute; left: 32px; right: 32px; top: 132px; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+
+    /* Виджеты: общая основа */
+    .w {
+      --a: 0.4; --rad: 28px;
+      position: relative; isolation: isolate; overflow: hidden;
+      border-radius: var(--rad); padding: 18px 20px 16px; color: #fff;
+      display: flex; flex-direction: column; gap: 2px;
+      transition: background-color 220ms var(--ease), box-shadow 220ms var(--ease);
+    }
+    .w > * { position: relative; z-index: 1; }
+    .w::before, .w::after {
+      content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0;
+      opacity: 0; transition: opacity 220ms var(--ease);
     }
 
-    /* Блок AI / MCP как на 2-м скрине (с нижним теплым оранжевым свечением) */
-    .mcp-banner {
-      position: relative; overflow: hidden;
-      border-radius: 28px; padding: 38px 36px;
+    /* Жидкое стекло: размытие + насыщенность, световой кант, блик сверху и теплый отсвет снизу */
+    .w[data-style="glass"] {
+      background: linear-gradient(155deg,
+        rgba(255, 255, 255, calc(0.05 + var(--a) * 0.30)) 0%,
+        rgba(255, 255, 255, calc(0.02 + var(--a) * 0.10)) 48%,
+        rgba(255, 255, 255, calc(0.04 + var(--a) * 0.18)) 100%);
+      -webkit-backdrop-filter: blur(22px) saturate(1.9) brightness(1.06);
+      backdrop-filter: blur(22px) saturate(1.9) brightness(1.06);
+      box-shadow:
+        inset 0 1px 1px rgba(255, 255, 255, 0.45),
+        inset 0 -10px 24px -18px rgba(255, 255, 255, 0.35),
+        0 1px 2px rgba(0, 0, 0, 0.10),
+        0 24px 48px -20px rgba(0, 0, 0, 0.45);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+    }
+    .w[data-style="glass"]::before {
+      opacity: 1; padding: 1px;
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.85) 0%, rgba(255, 255, 255, 0.18) 28%, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, 0.12) 78%, rgba(255, 255, 255, 0.5) 100%);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor; mask-composite: exclude;
+    }
+    .w[data-style="glass"]::after {
+      opacity: 1;
       background:
-        radial-gradient(640px 240px at 36% 105%, rgba(226, 88, 34, 0.34), transparent 70%),
-        #141110;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 32px; align-items: center;
-    }
-    .mcp-badge {
-      display: inline-flex; padding: 5px 12px; border-radius: 999px;
-      background: rgba(226, 88, 34, 0.18); color: #ff9c6e; font-size: 12.5px; font-weight: 600;
-      margin-bottom: 14px;
-    }
-    .mcp-banner h2 { font-size: clamp(26px, 3.2vw, 38px); line-height: 1.1; letter-spacing: -0.025em; margin-bottom: 14px; color: #fff; }
-    .mcp-banner p { color: #b8aea8; font-size: 15px; margin-bottom: 22px; }
-    .code-card {
-      background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 20px; padding: 20px;
-    }
-    .code-card pre {
-      font-family: var(--font-mono); font-size: 13px; color: #e2dcd8; line-height: 1.6; overflow-x: auto;
-    }
-    .code-file { font-family: var(--font-mono); font-size: 12px; color: #8c8480; margin-bottom: 10px; }
-    .tool-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
-    .tool-chip {
-      font-family: var(--font-mono); font-size: 11.5px; color: #d5cfc9;
-      background: rgba(255, 255, 255, 0.06); padding: 5px 10px; border-radius: 8px;
+        radial-gradient(90% 60% at 12% -12%, rgba(255, 255, 255, 0.30), transparent 60%),
+        radial-gradient(70% 50% at 100% 120%, rgba(255, 196, 150, 0.22), transparent 70%);
     }
 
-    /* Блок iOS PWA + Android APK */
-    .install-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    .install-card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 26px;
-      display: flex; flex-direction: column; gap: 12px;
+    /* Сплошной: тональная поверхность Material You */
+    .w[data-style="solid"] {
+      background: rgba(27, 30, 40, calc(0.2 + var(--a) * 0.8));
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06), 0 20px 40px -20px rgba(0, 0, 0, 0.5);
     }
-    .install-card h3 { font-size: 20px; font-weight: 700; }
-    .install-card p, .install-card li { color: var(--muted); font-size: 14.5px; }
-    .install-card ol { padding-left: 18px; display: grid; gap: 6px; }
+    .w[data-style="solid"]::after { opacity: 1; background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 40%); }
 
-    footer {
-      border-top: 1px solid var(--border); padding: 34px 0; color: var(--muted); font-size: 13.5px;
+    /* Прозрачный: только текст и мягкая подложка для читаемости */
+    .w[data-style="clear"] {
+      background: radial-gradient(120% 120% at 30% 40%, rgba(0, 0, 0, calc(var(--a) * 0.45)), rgba(0, 0, 0, calc(var(--a) * 0.2)));
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 0 14px rgba(0, 0, 0, 0.35);
     }
-    .foot-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
 
-    @media (max-width: 900px) {
-      .sc-grid, .tri-cards, .mcp-banner, .install-grid { grid-template-columns: 1fr; }
+    /* Градиент: глубокий синий как карточка пары в приложении */
+    .w[data-style="grad"] {
+      background: linear-gradient(150deg, rgba(64, 88, 150, calc(0.15 + var(--a) * 0.85)) 0%, rgba(30, 40, 74, calc(0.15 + var(--a) * 0.85)) 100%);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 20px 40px -20px rgba(0, 0, 0, 0.5);
+    }
+    .w[data-style="grad"]::after { opacity: 1; background: radial-gradient(80% 60% at 85% 0%, rgba(140, 178, 255, 0.28), transparent 70%); }
+
+    .w-head { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 500; color: rgba(255, 255, 255, 0.86); }
+    .w-dot { width: 7px; height: 7px; border-radius: 50%; background: #c3d3ff; box-shadow: 0 0 0 3px rgba(195, 211, 255, 0.22); }
+    .w-chip {
+      margin-left: auto; font-size: 11.5px; font-weight: 500; padding: 3px 9px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.25);
+      font-variant-numeric: tabular-nums; text-shadow: none;
+    }
+    .w-title { font-size: 18px; font-weight: 600; line-height: 1.22; margin-top: 10px; letter-spacing: -0.015em; }
+    .w-sub { font-size: 12.5px; color: rgba(255, 255, 255, 0.74); margin-top: 2px; }
+    .w-foot { display: flex; align-items: flex-end; justify-content: space-between; margin-top: auto; padding-top: 14px; }
+    .w-room { font-size: 34px; font-weight: 600; letter-spacing: -0.04em; line-height: 0.9; }
+    .w-room small { font-size: 14px; font-weight: 500; letter-spacing: 0; margin-left: 4px; color: rgba(255, 255, 255, 0.7); }
+    .w-time { font-family: var(--font-mono); font-size: 12px; color: rgba(255, 255, 255, 0.78); }
+    .w .wave { margin-top: 10px; height: 14px; }
+    .w .wave line { stroke: rgba(255, 255, 255, 0.28); }
+    .w .wave-path { stroke: #fff; }
+    .w-small .w-room { font-size: 40px; margin-top: auto; }
+    .w-small .w-sub { margin-top: 6px; }
+    .w [data-teacher][hidden] { display: none; }
+
+    /* Док как на Android */
+    .dock {
+      position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%);
+      display: flex; gap: 14px; padding: 10px 14px; border-radius: 30px;
+      background: rgba(255, 255, 255, 0.10);
+      -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+      box-shadow: inset 0 1px 0.5px rgba(255, 255, 255, 0.35), 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+    }
+    .dock span { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, 0.12); color: #fff; }
+    .dock svg { width: 20px; height: 20px; }
+
+    .ctl { display: flex; flex-direction: column; gap: 28px; padding: 8px 0; }
+    .ctl-g { display: flex; flex-direction: column; gap: 12px; border: 0; }
+    .ctl-l { font-size: 14px; color: var(--muted); display: flex; justify-content: space-between; }
+    .ctl-l output { font-family: var(--font-mono); color: var(--fg); font-size: 13px; }
+    .seg { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .seg button {
+      display: flex; align-items: center; gap: 12px; padding: 10px 12px; min-height: 52px; text-align: left;
+      border-radius: 14px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; font-size: 14px;
+      transition: border-color 120ms var(--ease), background-color 120ms var(--ease);
+    }
+    .seg button:hover { border-color: var(--border-strong); }
+    .seg button[aria-pressed="true"] { border-color: rgba(243, 239, 236, 0.7); background: var(--surface-2); }
+    .sw {
+      width: 46px; height: 34px; border-radius: 10px; flex: none; position: relative; overflow: hidden;
+      background:
+        radial-gradient(60% 50% at 70% 62%, #ffcf9f 0%, rgba(255, 207, 159, 0) 100%),
+        linear-gradient(180deg, #232338 0%, #4a3650 45%, #c27650 66%, #16121a 67%, #0f0d13 100%);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+    .sw::after {
+      content: ''; position: absolute; inset: 7px 6px; border-radius: 6px;
+      --lines: linear-gradient(#fff, #fff) 5px 5px / 15px 2px no-repeat, linear-gradient(rgba(255,255,255,.7), rgba(255,255,255,.7)) 5px 10px / 9px 2px no-repeat;
+    }
+    .sw-glass::after {
+      background: var(--lines), linear-gradient(155deg, rgba(255,255,255,.38), rgba(255,255,255,.12));
+      -webkit-backdrop-filter: blur(4px) saturate(1.8); backdrop-filter: blur(4px) saturate(1.8);
+      box-shadow: inset 0 0.5px 0 rgba(255,255,255,.9), inset 0 0 0 0.5px rgba(255,255,255,.4);
+    }
+    .sw-solid::after { background: var(--lines), #1b1e28; }
+    .sw-clear::after { background: var(--lines); filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
+    .sw-grad::after { background: var(--lines), linear-gradient(150deg, #4058a0, #1e284a); }
+    .range { -webkit-appearance: none; appearance: none; width: 100%; height: 28px; background: transparent; cursor: pointer; --fill: 50%; }
+    .range::-webkit-slider-runnable-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--fg) var(--fill), var(--surface-2) var(--fill)); }
+    .range::-moz-range-track { height: 4px; border-radius: 4px; background: linear-gradient(90deg, var(--fg) var(--fill), var(--surface-2) var(--fill)); }
+    .range::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -8px; border-radius: 50%; background: #fff; border: 0; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
+    .range::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 0; }
+    .check { display: flex; align-items: center; gap: 12px; font-size: 15px; cursor: pointer; min-height: 44px; }
+    .check input { appearance: none; -webkit-appearance: none; width: 40px; height: 24px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border-strong); position: relative; cursor: pointer; transition: background-color 150ms var(--ease); flex: none; }
+    .check input::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); transition: transform 150ms var(--ease), background-color 150ms var(--ease); }
+    .check input:checked { background: var(--fg); }
+    .check input:checked::after { transform: translateX(16px); background: var(--bg); }
+    .ctl-note { font-size: 13px; color: var(--faint); }
+
+    /* ---------- Возможности ---------- */
+    .feats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--border); }
+    .feat { padding: 32px 32px 36px 0; border-bottom: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; }
+    .feat:not(:nth-child(3n + 1)) { padding-left: 32px; border-left: 1px solid var(--border); }
+    .feat .ic { color: var(--fg); width: 24px; height: 24px; }
+    .feat h3 { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; margin-top: 8px; }
+    .feat p { font-size: 15px; color: var(--muted); max-width: 40ch; }
+
+    /* ---------- Темы ---------- */
+    .themes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 64px; align-items: center; }
+    .swatches { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 32px; max-width: 460px; }
+    .swatch {
+      display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 4px 10px;
+      border-radius: 14px; border: 1px solid transparent; background: transparent; cursor: pointer; font-size: 13px; color: var(--muted);
+      transition: border-color 120ms var(--ease), color 120ms var(--ease), background-color 120ms var(--ease);
+    }
+    .swatch:hover { color: var(--fg); background: var(--surface); }
+    .swatch[aria-pressed="true"] { border-color: var(--border-strong); color: var(--fg); background: var(--surface); }
+    .swatch i { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); }
+    .swatch i::after { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--ac); }
+    .snow-toggle { margin-top: 20px; }
+
+    .tp {
+      --tbg: #0f1014; --tfg: #eef0f4; --tmuted: #8d94a3; --tsurf: rgba(255, 255, 255, 0.05); --tac: #8cb2ff;
+      position: relative; overflow: hidden; border-radius: 28px; padding: 28px; min-height: 400px;
+      background: var(--tbg); color: var(--tfg); border: 1px solid var(--border);
+      transition: background-color 280ms var(--ease), color 280ms var(--ease);
+    }
+    .tp canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .tp-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 18px; }
+    .tp-h b { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+    .tp-h span { font-size: 13px; color: var(--tmuted); transition: color 280ms var(--ease); }
+    .tp-row {
+      display: grid; grid-template-columns: 52px 1fr auto; gap: 14px; align-items: center;
+      padding: 14px 16px; border-radius: 16px; margin-bottom: 8px; background: var(--tsurf);
+      transition: background-color 280ms var(--ease);
+    }
+    .tp-row .t { font-family: var(--font-mono); font-size: 12.5px; color: var(--tmuted); line-height: 1.35; transition: color 280ms var(--ease); }
+    .tp-row b { display: block; font-size: 15px; font-weight: 500; }
+    .tp-row small { font-size: 12.5px; color: var(--tmuted); transition: color 280ms var(--ease); }
+    .tp-row .room { font-size: 13px; font-weight: 500; }
+    .tp-row.cur { box-shadow: inset 0 0 0 1.5px var(--tac); }
+    .tp-chip { font-size: 11.5px; padding: 3px 9px; border-radius: 999px; background: var(--tac); color: var(--tbg); font-weight: 500; transition: background-color 280ms var(--ease), color 280ms var(--ease); }
+
+    /* ---------- MCP ---------- */
+    .mcp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 64px; align-items: center; }
+    .mcp p { color: var(--muted); font-size: 16.5px; max-width: 46ch; margin-bottom: 28px; }
+    .term { border-radius: 22px; background: #0c0b0b; border: 1px solid var(--border); overflow: hidden; }
+    .term-h { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-bottom: 1px solid var(--border); font-family: var(--font-mono); font-size: 12px; color: var(--faint); }
+    .term-h i { display: flex; gap: 6px; }
+    .term-h i::before, .term-h i::after, .term-h i span { content: ''; width: 10px; height: 10px; border-radius: 50%; background: #2c2829; display: block; }
+    .term pre { font-family: var(--font-mono); font-size: 13px; line-height: 1.7; color: #d9d2cd; padding: 18px 20px; overflow-x: auto; }
+    .term pre .k { color: #9ab8ef; }
+    .term pre .s { color: #e3b588; }
+    .term pre .c { color: var(--faint); }
+    .term-chat { border-top: 1px solid var(--border); padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+    .term-chat .q { align-self: flex-end; background: var(--surface-2); padding: 8px 14px; border-radius: 14px 14px 4px 14px; max-width: 85%; }
+    .term-chat .call { font-family: var(--font-mono); font-size: 12px; color: var(--faint); }
+    .term-chat .a { color: #cfc6c1; max-width: 90%; }
+    .tools { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tools span { font-family: var(--font-mono); font-size: 12px; color: var(--muted); border: 1px solid var(--border); padding: 4px 10px; border-radius: 8px; }
+
+    /* ---------- Установка ---------- */
+    .inst { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .inst-c { background: var(--surface); border: 1px solid var(--border); border-radius: 26px; padding: 32px; display: flex; flex-direction: column; gap: 16px; }
+    .inst-c h3 { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; display: flex; align-items: center; gap: 12px; }
+    .inst-c ol { list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: 12px; }
+    .inst-c li { counter-increment: s; display: grid; grid-template-columns: 28px 1fr; gap: 12px; color: var(--muted); font-size: 15px; }
+    .inst-c li::before { content: counter(s); width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border-strong); display: grid; place-items: center; font-size: 12.5px; color: var(--fg); font-family: var(--font-mono); }
+    .inst-c .btn { margin-top: auto; align-self: flex-start; }
+    .inst-c .meta { margin-top: -4px; }
+
+    footer { border-top: 1px solid var(--border); padding: 40px 0 48px; color: var(--faint); font-size: 14px; }
+    .foot { display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+    .foot nav { display: flex; gap: 24px; flex-wrap: wrap; }
+    .foot a { color: var(--muted); transition: color 120ms var(--ease); }
+    .foot a:hover { color: var(--fg); }
+
+    /* ---------- Появление ---------- */
+    .js .reveal { opacity: 0; transform: translateY(18px); transition: opacity 700ms var(--ease-out), transform 700ms var(--ease-out); }
+    .js .reveal.in { opacity: 1; transform: none; }
+    .js .hero .copy, .js .hero .scrub, .js .hero .phone-wrap { animation: rise 800ms var(--ease-out) both; }
+    .js .hero .scrub { animation-delay: 120ms; }
+    .js .hero .phone-wrap { animation-delay: 60ms; animation-duration: 1000ms; }
+    @keyframes rise { from { opacity: 0; transform: translateY(24px); } }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .js .reveal { transform: none; transition: opacity 200ms linear; }
+      .js .hero .copy, .js .hero .scrub, .js .hero .phone-wrap { animation: none; }
+      .wave-path { animation: none; }
+    }
+
+    @media (max-width: 1000px) {
+      .hero-grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "copy" "phone" "scrub"; }
+      .scrub { max-width: none; }
+      .wgrid, .themes, .mcp, .sec-head { grid-template-columns: minmax(0, 1fr); }
+      .themes, .mcp { gap: 40px; }
+      .sec-head { gap: 16px; }
+      .feats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .feat:not(:nth-child(3n + 1)) { padding-left: 0; border-left: 0; }
+      .feat:nth-child(2n) { padding-left: 28px; border-left: 1px solid var(--border); }
+    }
+    @media (max-width: 760px) {
       .nav-links { display: none; }
-      .mcp-banner { padding: 26px 20px; }
+      .nav-in { justify-content: space-between; }
+      .hero { padding: 104px 0 64px; }
+      .lead { font-size: 16.5px; }
+      .sec { padding: 80px 0; }
+      .feats { grid-template-columns: minmax(0, 1fr); }
+      .feat, .feat:nth-child(2n) { padding: 26px 0; border-left: 0; }
+      .inst { grid-template-columns: minmax(0, 1fr); }
+      .inst-c { padding: 24px; }
+      .home { min-height: 460px; border-radius: 26px; }
+      .home-clock { left: 22px; top: 22px; }
+      .widgets { left: 16px; right: 16px; top: 112px; grid-template-columns: minmax(0, 1fr); }
+      .dock { gap: 10px; bottom: 18px; }
+      .w-small { display: none; }
+      .swatches { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .tp { padding: 20px; }
+    }
+    @media (max-width: 360px) {
+      .phone { transform: scale(0.9); transform-origin: top center; margin-bottom: -66px; }
     }
   </style>
 </head>
 <body>
-  <div class="hero-band">
-    <div class="wrap">
-      <div class="nav-wrap">
-        <nav class="nav-pill" aria-label="Навигация">
-          <a class="brand" href="./">
-            <span class="brand-mark">П</span>
-            <span>PetrSU.Widgets</span>
-          </a>
-          <div class="nav-links">
-            <a href="#inside">Внутри</a>
-            <a href="#mcp">Агент и MCP</a>
-            <a href="#install">iOS и Android</a>
-            <a href="https://github.com/Wasyliy/PetrSU.Widgets" target="_blank" rel="noopener">GitHub</a>
-          </div>
-          <a class="nav-cta" href="./app/">Открыть</a>
-        </nav>
-      </div>
+  <script>document.documentElement.classList.add('js');</script>
 
-      <div class="hero-center">
-        <h1>Расписание ПетрГУ, виджеты и сервисы</h1>
-        <p class="hero-lead">
-          Нативное Android-приложение с конструктором виджетов «Жидкое стекло», веб-версия (PWA) для iPhone,
-          умные подгруппы, ИАИС, отзывы о преподавателях с фильтром мата и локальный MCP-сервер.
-        </p>
-
-        <div class="hero-actions">
-          <a class="btn-white" href="./app/">Открыть веб-приложение</a>
-          <a class="btn-glass" href="https://github.com/Wasyliy/PetrSU.Widgets/releases/latest">Скачать Android APK v3.6.0</a>
-          <a class="btn-glass btn-mono" href="#mcp">$ node mcp/petrsu-mcp.mjs</a>
-        </div>
-
-        <div class="preview-tabs" role="tablist">
-          <button class="ptab active" onclick="switchPreview('today', this)">Сегодня</button>
-          <button class="ptab" onclick="switchPreview('widget', this)">Жидкое стекло</button>
-          <button class="ptab" onclick="switchPreview('sport', this)">Зачётка и спорт</button>
-        </div>
-
-        <div class="showcase-frame" id="showcase"></div>
-      </div>
+  <header class="nav" id="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="./"><img src="./icon.svg" alt="" width="28" height="28" />PetrSU.Widgets</a>
+      <nav class="nav-links" aria-label="Разделы">
+        <a href="#widget">Виджет</a>
+        <a href="#features">Возможности</a>
+        <a href="#themes">Темы</a>
+        <a href="#mcp">MCP</a>
+        <a href="#install">Установка</a>
+        <a href="https://github.com/Wasyliy/PetrSU.Widgets" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <a class="nav-cta" href="./app/">Веб-версия</a>
     </div>
-  </div>
+  </header>
 
-  <main class="wrap">
-    <section class="block" id="inside">
-      <h2 class="sec-h2">Сделано для реальной учёбы</h2>
-      <p class="sec-p">
-        Внутри — быстрый тёмный интерфейс с плавно бегущей синусоидой текущей пары, умным фильтром подгрупп ПетрГУ,
-        заметками с дедлайнами, чистым ИАИС и 8 авторскими темами оформления.
-      </p>
+  <main>
+    <!-- ================= HERO ================= -->
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div class="copy">
+          <h1>Расписание ПетрГУ <span>на рабочем столе</span></h1>
+          <p class="lead">
+            Android-приложение с виджетами, веб-версия для iPhone и ИАИС в одном месте.
+            Чужие подгруппы скрываются сами, расписание грузится даже под VPN.
+          </p>
+          <div class="actions">
+            <a class="btn btn-primary" href="https://github.com/Wasyliy/PetrSU.Widgets/releases/latest">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10.5 5 5 5-5"/><path d="M5 19.5h14"/></svg>
+              Скачать APK
+            </a>
+            <a class="btn btn-ghost" href="./app/">Открыть в браузере</a>
+          </div>
+          <p class="meta"><b>v<span data-ver>3.6.0</span></b> · Android 8.0+ · <span data-size>1.4 МБ</span> · iPhone через Safari · код открыт (MIT)</p>
+        </div>
 
-      <div class="tri-cards" style="margin-bottom: 16px;">
-        <article class="feat-card fc-plum">
-          <h3>Зачётка, спорт и карта ГК</h3>
-          <p>Оценки, чистые уведомления, кольцо баллов по физкультуре (цель 54 балла) и закрытая интерактивная карта Главного корпуса (2 и −1 этажи с раздевалкой) с прокладкой маршрутов — открывается только после входа в ИАИС.</p>
-          <div class="fc-tag">ИАИС · Спорт · Карта ГК</div>
-        </article>
+        <div class="scrub">
+          <div class="scrub-head">
+            <label for="tRange">Подвиньте время, экран телефона обновится</label>
+            <output id="tOut" for="tRange">10:05</output>
+          </div>
+          <div class="ruler" id="ruler">
+            <div class="ruler-track"></div>
+            <input type="range" id="tRange" min="450" max="1080" step="5" value="605" aria-describedby="tState" />
+          </div>
+          <div class="ruler-scale" id="rulerScale" aria-hidden="true"></div>
+          <p class="scrub-note" id="tState" aria-live="polite"></p>
+        </div>
 
-        <article class="feat-card fc-green">
-          <h3>Расписание, подгруппы и окна</h3>
-          <p>Полоса недели с цветными точками пар, живая синусоида, перелистывание будущих недель, заметки с метками «Дедлайн» и автоматический выбор подгрупп (английский, ЯПВУ и др.).</p>
-          <div class="fc-tag">Подгруппы · Дедлайны · Работа под VPN</div>
-        </article>
-
-        <article class="feat-card fc-blue">
-          <h3>Конструктор виджетов</h3>
-          <p>Жидкое стекло, прозрачность от 0 до 100%, цвета фона, основного и доп. текста, скругление углов и ФИО преподавателя прямо на рабочем столе Android.</p>
-          <div class="fc-tag">Liquid Glass · Прозрачность · 2 виджета</div>
-        </article>
-      </div>
-
-      <div class="tri-cards">
-        <article class="feat-card fc-amber">
-          <h3>Отзывы о преподавателях</h3>
-          <p>Автоподстановка ФИО по фамилии, рейтинг 1–5 и встроенный фильтр мата, завуалированной брани и оскорблений — чистое сообщество студентов.</p>
-          <div class="fc-tag">Автоподстановка ФИО · Модерация</div>
-        </article>
-
-        <article class="feat-card fc-slate">
-          <h3>8 тем + Новогодний снег</h3>
-          <p>Графит, Стекло, Карелия, Полночь, Янтарь, Гранит, AMOLED и Светлая бумага, настройка цветов пар и отключаемый снегопад в левой шторке.</p>
-          <div class="fc-tag">8 тем · Цвета пар · Снег</div>
-        </article>
-
-        <article class="feat-card fc-rose">
-          <h3>Статистика и челленджи</h3>
-          <p>Часы учёбы, окна в расписании, ранние пары в 08:00, отметка посещаемости, встроенные и собственные челленджи с прогресс-барами.</p>
-          <div class="fc-tag">Аналитика · Свои челленджи</div>
-        </article>
+        <div class="phone-wrap">
+          <div class="phone" aria-label="Экран приложения «Сегодня» с примером расписания" role="img">
+            <div class="screen">
+              <span class="cam"></span>
+              <div class="sbar">
+                <span id="sbTime">10:05</span>
+                <svg viewBox="0 0 38 12" fill="currentColor" aria-hidden="true"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="4.5" y="5.5" width="3" height="6.5" rx="1"/><rect x="9" y="3" width="3" height="9" rx="1"/><rect x="13.5" y="0.5" width="3" height="11.5" rx="1" opacity=".4"/><rect x="21" y="1" width="15" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".6"/><rect x="23" y="3" width="9" height="6" rx="1.5"/></svg>
+              </div>
+              <div class="app">
+                <div class="app-h">
+                  <div><div class="app-t">Сегодня</div><div class="app-s">Четверг · числитель</div></div>
+                  <span class="app-av"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6"/></svg></span>
+                </div>
+                <div class="week">
+                  <span class="day">Пн<b>1</b><i></i></span>
+                  <span class="day">Вт<b>2</b><i></i></span>
+                  <span class="day">Ср<b>3</b><i></i></span>
+                  <span class="day on">Чт<b>4</b><i></i></span>
+                  <span class="day">Пт<b>5</b><i></i></span>
+                  <span class="day">Сб<b>6</b><i></i></span>
+                </div>
+                <div class="now-card" id="nowCard"></div>
+                <ol class="tl" id="tl" aria-label="Весь день"></ol>
+              </div>
+              <div class="tabbar">
+                <span class="tab on"><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Сегодня</span>
+                <span class="tab"><svg class="ic" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".6"/><circle cx="4.5" cy="12" r=".6"/><circle cx="4.5" cy="18" r=".6"/></svg>Пары</span>
+                <span class="tab"><svg class="ic" viewBox="0 0 24 24"><path d="m3 9 9-4.5L21 9l-9 4.5z"/><path d="M7 11v4.5c1.4 1.3 3 2 5 2s3.6-.7 5-2V11"/></svg>ИАИС</span>
+              </div>
+            </div>
+          </div>
+          <p class="phone-cap">Пример расписания. В приложении будет ваша группа.</p>
+        </div>
       </div>
     </section>
 
-    <section class="block" id="mcp" style="padding-top: 20px;">
-      <div class="mcp-banner">
-        <div>
-          <div class="mcp-badge">MCP-сервер + фоновый Агент</div>
-          <h2>Подключите ПетрГУ к своему AI-ассистенту</h2>
-          <p>
-            Локальный MCP-сервер отдаёт Claude, Cursor и Antigravity расписание, текущую неделю,
-            поиск групп, преподавателей и корпусов. А фоновый агент отслеживает изменения пар
-            и отправляет уведомления на webhook.
-          </p>
-          <div style="display:flex;flex-wrap:wrap;gap:10px">
-            <a class="btn-white" href="https://github.com/Wasyliy/PetrSU.Widgets#mcp-сервер">Инструкция MCP</a>
-            <a class="btn-glass" href="./app/">Перейти к расписанию</a>
+    <!-- ================= ВИДЖЕТ ================= -->
+    <section class="sec" id="widget">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <h2>Виджет, который подстраивается под обои</h2>
+          <p class="sec-lead">В приложении есть конструктор: стиль, прозрачность от 0 до 100%, скругление, цвета и ФИО преподавателя. Здесь можно потрогать те же настройки.</p>
+        </div>
+        <div class="wgrid reveal">
+          <div class="home" id="home">
+            <svg class="wall" id="wall" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
+            <div class="home-clock"><b>08:25</b><span>Четверг, 4 число</span></div>
+            <div class="widgets">
+              <div class="w" data-style="glass">
+                <div class="w-head"><span class="w-dot"></span>Сейчас · Лабораторные<span class="w-chip">еще 1 ч 10 мин</span></div>
+                <div class="w-title">Языки программирования высокого уровня</div>
+                <div class="w-sub" data-teacher>Ермаков Владислав Александрович</div>
+                <div class="w-foot"><span class="w-room">341<small>ГК</small></span><span class="w-time">08:00–09:35</span></div>
+                <svg class="wave" data-w-wave viewBox="0 0 252 16" preserveAspectRatio="none" aria-hidden="true"></svg>
+              </div>
+              <div class="w w-small" data-style="glass">
+                <div class="w-head">Далее<span class="w-chip">09:45</span></div>
+                <div class="w-sub" style="margin-top:10px">БЖД, лекция</div>
+                <div class="w-sub" data-teacher>Пашкова А. А.</div>
+                <div class="w-room">356<small>ГК</small></div>
+              </div>
+            </div>
+            <div class="dock" aria-hidden="true">
+              <span><svg class="ic" viewBox="0 0 24 24"><path d="M6.5 4h3l1.5 4-2 1.5a10 10 0 0 0 5.5 5.5l1.5-2 4 1.5v3a2 2 0 0 1-2 2A15 15 0 0 1 4.5 6a2 2 0 0 1 2-2z"/></svg></span>
+              <span><svg class="ic" viewBox="0 0 24 24"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v8a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V17A2.5 2.5 0 0 1 4 14.5z"/></svg></span>
+              <span><svg class="ic" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span>
+              <span><svg class="ic" viewBox="0 0 24 24"><path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.8l1.4-2h4.6l1.4 2h1.8A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><circle cx="12" cy="12.5" r="3.3"/></svg></span>
+            </div>
+          </div>
+
+          <div class="ctl">
+            <fieldset class="ctl-g">
+              <legend class="ctl-l" style="margin-bottom:12px">Стиль</legend>
+              <div class="seg" id="wStyle">
+                <button type="button" data-v="glass" aria-pressed="true"><span class="sw sw-glass"></span>Жидкое стекло</button>
+                <button type="button" data-v="clear" aria-pressed="false"><span class="sw sw-clear"></span>Прозрачный</button>
+                <button type="button" data-v="solid" aria-pressed="false"><span class="sw sw-solid"></span>Сплошной</button>
+                <button type="button" data-v="grad" aria-pressed="false"><span class="sw sw-grad"></span>Градиент</button>
+              </div>
+            </fieldset>
+            <div class="ctl-g">
+              <label class="ctl-l" for="wAlpha">Плотность фона <output id="wAlphaOut">40%</output></label>
+              <input class="range" type="range" id="wAlpha" min="0" max="100" value="40" />
+            </div>
+            <div class="ctl-g">
+              <label class="ctl-l" for="wRad">Скругление углов <output id="wRadOut">28 px</output></label>
+              <input class="range" type="range" id="wRad" min="0" max="36" value="28" />
+            </div>
+            <label class="check"><input type="checkbox" id="wTeacher" checked /> Показывать преподавателя</label>
+            <p class="ctl-note">На телефоне два виджета: текущая пара и следующая. Обновляются сами, без открытия приложения.</p>
           </div>
         </div>
-        <div class="code-card">
-          <div class="code-file">mcp_config.json</div>
-          <pre>{
-  "mcpServers": {
-    "petrsu": {
-      "command": "node",
-      "args": ["mcp/petrsu-mcp.mjs"]
+      </div>
+    </section>
+
+    <!-- ================= ВОЗМОЖНОСТИ ================= -->
+    <section class="sec" id="features">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <h2>Что еще внутри</h2>
+          <p class="sec-lead">Всё, что обычно открывается в пяти вкладках браузера, собрано в одном приложении. Данные хранятся только на устройстве.</p>
+        </div>
+        <div class="feats reveal">
+          <article class="feat">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5C5.5 4 8.5 4 12 6c3.5-2 6.5-2 9-.5V19c-2.5-1.5-5.5-1.5-9 .5-3.5-2-6.5-2-9-.5z"/><path d="M12 6v13.5"/></svg>
+            <h3>ИАИС без браузера</h3>
+            <p>Оценки и уведомления без служебного мусора. Вход через Google или Keycloak сохраняется и не слетает после обновления.</p>
+          </article>
+          <article class="feat">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" opacity=".35"/><path d="M12 4a8 8 0 0 1 7.7 10.2"/><path d="M9.5 12.5 11.3 14l3.2-4"/></svg>
+            <h3>Баллы по физкультуре</h3>
+            <p>Кольцо прогресса показывает, сколько осталось до зачета. Порог по умолчанию 54 балла, его можно поменять.</p>
+          </article>
+          <article class="feat">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5z"/><path d="M9 4v13.5M15 6.5V20"/></svg>
+            <h3>Карта Главного корпуса</h3>
+            <p>Второй и минус первый этажи с раздевалкой, маршрут от точки А до точки Б. Открывается после входа в ИАИС.</p>
+          </article>
+          <article class="feat">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><path d="M15.5 5.6a3 3 0 0 1 0 5.8M17.5 14.6c1.6.6 2.7 2.2 3 4.4"/></svg>
+            <h3>Подгруппы без ручной фильтрации</h3>
+            <p>При первом запуске приложение находит подгруппы вашей группы, например английский или лабораторные. Общие лекции остаются у всех.</p>
+          </article>
+          <article class="feat">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4.5"/></svg>
+            <h3>Отзывы о преподавателях</h3>
+            <p>Оценка от 1 до 5 и короткий отзыв. ФИО подставляется по фамилии, мат и оскорбления отсекает встроенный фильтр.</p>
+          </article>
+          <article class="feat">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5M12 16V7M17 16v-8"/></svg>
+            <h3>Заметки и статистика</h3>
+            <p>Метка «Дедлайн» на паре, отметка посещаемости, часы учебы, окна, ранние пары и свои челленджи с прогрессом.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ТЕМЫ ================= -->
+    <section class="sec" id="themes">
+      <div class="wrap themes">
+        <div class="reveal">
+          <h2>Восемь тем оформления</h2>
+          <p class="sec-lead">Цвета подобраны под чтение в аудитории и в темноте общежития. Цвет каждой пары тоже можно поменять.</p>
+          <div class="swatches" id="swatches" role="group" aria-label="Тема"></div>
+          <label class="check snow-toggle"><input type="checkbox" id="snow" /> Новогодний снег</label>
+        </div>
+        <div class="tp reveal" id="tp">
+          <canvas id="snowCanvas" aria-hidden="true"></canvas>
+          <div class="tp-h"><b>Пары</b><span id="tpName">Графит</span></div>
+          <div class="tp-row"><span class="t">08:00<br>09:35</span><span><b>Языки программирования</b><small>Лабораторные · Ермаков В. А.</small></span><span class="room">341</span></div>
+          <div class="tp-row cur"><span class="t">09:45<br>11:20</span><span><b>Безопасность жизнедеятельности</b><small>Лекция · Пашкова А. А.</small></span><span class="tp-chip">сейчас</span></div>
+          <div class="tp-row"><span class="t">13:25<br>15:00</span><span><b>Дискретная математика</b><small>Практика · Кузнецов В. А.</small></span><span class="room">361</span></div>
+          <div class="tp-row"><span class="t">15:10<br>16:45</span><span><b>Математический анализ</b><small>Лекция · Старков В. В.</small></span><span class="room">461</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= MCP ================= -->
+    <section class="sec" id="mcp">
+      <div class="wrap mcp">
+        <div class="reveal">
+          <h2>Расписание для вашего AI-ассистента</h2>
+          <p>
+            Локальный MCP-сервер дает Claude, Cursor и Antigravity доступ к расписанию, текущей неделе,
+            поиску групп, преподавателей и корпусов. Фоновый агент следит за изменениями пар и шлет уведомление на webhook.
+          </p>
+          <div class="actions">
+            <a class="btn btn-ghost" href="https://github.com/Wasyliy/PetrSU.Widgets#mcp-сервер">Инструкция по MCP</a>
+          </div>
+          <div class="tools" aria-label="Инструменты сервера">
+            <span>get_schedule</span><span>get_week</span><span>search_groups</span><span>search_lecturers</span><span>get_buildings</span>
+          </div>
+        </div>
+        <div class="term reveal">
+          <div class="term-h"><i><span></span></i>mcp_config.json</div>
+<pre>{
+  <span class="k">"mcpServers"</span>: {
+    <span class="k">"petrsu"</span>: {
+      <span class="k">"command"</span>: <span class="s">"node"</span>,
+      <span class="k">"args"</span>: [<span class="s">"mcp/petrsu-mcp.mjs"</span>]
     }
   }
 }</pre>
-          <div class="tool-chips">
-            <span class="tool-chip">get_schedule</span>
-            <span class="tool-chip">get_week</span>
-            <span class="tool-chip">search_groups</span>
-            <span class="tool-chip">search_lecturers</span>
-            <span class="tool-chip">get_buildings</span>
+          <div class="term-chat">
+            <div class="q">Какие у меня завтра пары и где?</div>
+            <div class="call">→ get_schedule(group, date)</div>
+            <div class="a">Пример ответа: три пары, первая в 09:45 в 356 ГК, между второй и третьей окно на два часа.</div>
           </div>
         </div>
       </div>
     </section>
 
-    <section class="block" id="install" style="padding-top: 10px;">
-      <h2 class="sec-h2">Установка на Android и iPhone</h2>
-      <p class="sec-p">Открытый код под лицензией MIT, без рекламы и трекеров. Все данные хранятся локально на вашем устройстве.</p>
-      <div class="install-grid">
-        <div class="install-card">
-          <h3>Android (APK v3.6.0)</h3>
-          <p>Нативное приложение на Kotlin + Jetpack Compose (1.40 MB). Только базовые сетевые разрешения, обход VPN через полное зеркало и автообновление из приложения.</p>
-          <p style="font-size:13px">При установке файла вне Google Play нажмите «Подробнее -> Всё равно установить».</p>
-          <div style="margin-top:auto;padding-top:8px">
-            <a class="btn-white" href="https://github.com/Wasyliy/PetrSU.Widgets/releases/latest" style="width:100%;justify-content:center">Скачать Android APK v3.6.0</a>
-          </div>
+    <!-- ================= УСТАНОВКА ================= -->
+    <section class="sec" id="install">
+      <div class="wrap">
+        <div class="sec-head reveal">
+          <h2>Установка</h2>
+          <p class="sec-lead">Без рекламы и трекеров. Приложение просит только доступ к интернету.</p>
         </div>
-        <div class="install-card">
-          <h3>iPhone / iPad (iOS PWA)</h3>
-          <p>Полноценное веб-приложение работает без App Store, кэшируется офлайн и ставится как иконка на рабочий стол:</p>
-          <ol>
-            <li>Откройте веб-приложение в Safari.</li>
-            <li>Нажмите «Поделиться» в нижней панели.</li>
-            <li>Выберите «На экран Домой» и нажмите «Добавить».</li>
-          </ol>
-          <div style="margin-top:auto;padding-top:8px">
-            <a class="btn-glass" href="./app/" style="width:100%;justify-content:center">Открыть веб-приложение</a>
+        <div class="inst reveal">
+          <div class="inst-c">
+            <h3>
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg>
+              Android
+            </h3>
+            <ol>
+              <li>Скачайте APK со страницы релизов на GitHub.</li>
+              <li>Если система спросит, разрешите установку из браузера.</li>
+              <li>Если появится Play Protect, нажмите «Подробнее», затем «Все равно установить».</li>
+            </ol>
+            <p class="meta">Дальше обновления приходят прямо в приложении.</p>
+            <a class="btn btn-primary" href="https://github.com/Wasyliy/PetrSU.Widgets/releases/latest"><span>Скачать APK v<span data-ver>3.6.0</span></span></a>
+          </div>
+          <div class="inst-c">
+            <h3>
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="3.5"/><path d="M10 5h4"/></svg>
+              iPhone и iPad
+            </h3>
+            <ol>
+              <li>Откройте веб-версию в Safari.</li>
+              <li>Нажмите «Поделиться» в нижней панели.</li>
+              <li>Выберите «На экран Домой» и нажмите «Добавить».</li>
+            </ol>
+            <p class="meta">Работает без App Store и открывается без интернета.</p>
+            <a class="btn btn-ghost" href="./app/">Открыть веб-версию</a>
           </div>
         </div>
       </div>
@@ -403,114 +789,308 @@
   </main>
 
   <footer>
-    <div class="wrap foot-row">
-      <span>PetrSU.Widgets · Открытый проект для студентов ПетрГУ · MIT License</span>
-      <div style="display:flex;gap:18px">
-        <a href="./app/">Веб-приложение</a>
+    <div class="wrap foot">
+      <span>PetrSU.Widgets · открытый проект для студентов ПетрГУ · MIT</span>
+      <nav aria-label="Ссылки">
+        <a href="./app/">Веб-версия</a>
         <a href="https://t.me/petrsuwidgets">Telegram</a>
         <a href="https://github.com/Wasyliy/PetrSU.Widgets">GitHub</a>
-        <a href="https://github.com/Wasyliy/PetrSU.Widgets/releases">Релизы APK</a>
-      </div>
+        <a href="https://github.com/Wasyliy/PetrSU.Widgets/releases">Релизы</a>
+      </nav>
     </div>
   </footer>
 
   <script>
-    const VIEWS = {
-      today: `
-        <div class="sc-grid">
-          <div class="sc-hero">
-            <div>
-              <div class="sc-top"><span>Сейчас · Знаменатель</span><span>ещё 25 мин</span></div>
-              <div class="sc-title" style="margin-top:8px">Языки программирования высокого уровня</div>
-              <div class="sc-sub" style="margin-top:4px">Ермаков Владислав Александрович · Лабораторные занятия 1</div>
-            </div>
-            <div>
-              <div class="sc-room-row">
-                <span class="sc-room">341 ГК</span>
-                <span class="sc-route">08:00–09:35</span>
-              </div>
-              <div class="sc-addr" style="margin:4px 0 12px">пр. Ленина, 33 · Главный корпус</div>
-              <svg viewBox="0 0 320 18" width="100%" height="18" aria-hidden="true">
-                <line x1="204" y1="9" x2="316" y2="9" stroke="rgba(184,203,250,0.34)" stroke-width="3.2" stroke-linecap="round"/>
-                <path d="M4 9 Q 16 2, 28 9 T 52 9 T 76 9 T 100 9 T 124 9 T 148 9 T 172 9 T 196 9" fill="none" stroke="#c3d3ff" stroke-width="3.6" stroke-linecap="round"/>
-              </svg>
-              <div class="sc-times"><span>08:00</span><span>09:35</span></div>
-            </div>
-          </div>
-          <div class="tl">
-            <div class="tl-item">
-              <div class="tl-t">08:00<small>09:35</small></div>
-              <div class="tl-rail"><div class="tl-dot" style="background:#8cb2ff"></div><div class="tl-line"></div></div>
-              <div class="tl-box"><div class="tl-name">Языки программирования</div><div class="tl-meta">Ермаков В. А. · 341 ГК</div></div>
-            </div>
-            <div class="tl-item">
-              <div class="tl-t" style="color:#8cb2ff">09:45<small>11:20</small></div>
-              <div class="tl-rail"><div class="tl-dot" style="background:#b794f6"></div><div class="tl-line"></div></div>
-              <div class="tl-box now"><div class="tl-name">Безопасность жизнедеятельности</div><div class="tl-meta">Пашкова А. А. · 356 ГК</div></div>
-            </div>
-            <div class="tl-item">
-              <div class="tl-t">11:30<small>13:05</small></div>
-              <div class="tl-rail"><div class="tl-dot" style="background:#e2b95b"></div></div>
-              <div class="tl-box"><div class="tl-name">Дискретная математика</div><div class="tl-meta">Кузнецов В. А. · 361 ГК</div></div>
-            </div>
-          </div>
-        </div>`,
-      widget: `
-        <div class="sc-grid">
-          <div class="sc-hero glass" id="wDemo">
-            <div>
-              <div class="sc-top"><span>Жидкое стекло · Виджет</span><span>ещё 34 мин ↻</span></div>
-              <div class="sc-title" style="margin-top:8px">Математический анализ</div>
-              <div class="sc-sub" style="margin-top:4px">Лекция · Старков В. В.</div>
-            </div>
-            <div>
-              <div class="sc-room-row"><span class="sc-room">461 ГК</span><span class="sc-route">09:45–11:20</span></div>
-              <div style="font-size:12px;color:#ffd88a;font-weight:600;margin-top:8px">ДЕДЛАЙН: сдать расчётную работу</div>
-            </div>
-          </div>
-          <div style="display:flex;flex-direction:column;justify-content:center;gap:12px;padding:6px">
-            <div style="font-size:17px;font-weight:700">Полный конструктор виджета</div>
-            <div style="font-size:13.5px;color:#9ea5b4">Настраивайте прозрачность от 0 до 100%, стиль «Жидкое стекло», цвет фона, текста, акцента, скругление и отображение преподавателя.</div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button class="ptab active" style="border:1px solid rgba(255,255,255,0.14)" onclick="document.getElementById('wDemo').className='sc-hero glass'">Жидкое стекло</button>
-              <button class="ptab" style="border:1px solid rgba(255,255,255,0.14)" onclick="document.getElementById('wDemo').className='sc-hero transparent'">Прозрачный</button>
-              <button class="ptab" style="border:1px solid rgba(255,255,255,0.14)" onclick="document.getElementById('wDemo').className='sc-hero'">Кобальт</button>
-            </div>
-          </div>
-        </div>`,
-      sport: `
-        <div class="sc-grid">
-          <div class="sc-hero" style="background:#1c3158">
-            <div class="sc-top"><span>ИАИС · Физкультура</span><span>Порог: 54 балла</span></div>
-            <div style="display:flex;align-items:center;gap:18px;margin:12px 0">
-              <div style="width:74px;height:74px;border-radius:99px;border:6px solid #f07b9a;display:grid;place-items:center;font-size:22px;font-weight:700">48</div>
-              <div>
-                <div style="font-size:17px;font-weight:700">Баллы за семестр</div>
-                <div style="font-size:13px;color:#c5d4ff">До зачёта ещё 6 баллов</div>
-              </div>
-            </div>
-            <div class="sc-sub">Походы: 2 · Доп. занятия: 24 · Прочая активность: 22</div>
-          </div>
-          <div style="display:flex;flex-direction:column;justify-content:center;gap:10px;padding:6px">
-            <div style="background:#1a1d26;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:12px">
-              <div style="font-size:13.5px;font-weight:600">Математический анализ</div>
-              <div style="font-size:12px;color:#8c94a6">Уведомление ИАИС · Выставлена оценка по контрольной</div>
-            </div>
-            <div style="background:#1a1d26;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:12px">
-              <div style="font-size:13.5px;font-weight:600">Вечная сессия Google / Keycloak</div>
-              <div style="font-size:12px;color:#8c94a6">Вход сохраняется локально и не пропадает при обновлении</div>
-            </div>
-          </div>
-        </div>`
+  (() => {
+    const $ = (s, r = document) => r.querySelector(s);
+    const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const fmt = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+    const dur = (m) => { const h = Math.floor(m / 60), r = m % 60; return h ? (r ? `${h} ч ${r} мин` : `${h} ч`) : `${r} мин`; };
+    const mix = (a, b, t) => {
+      const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+      const ch = (s) => Math.round(((pa >> s) & 255) * t + ((pb >> s) & 255) * (1 - t));
+      return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
     };
 
-    function switchPreview(key, btn) {
-      document.getElementById('showcase').innerHTML = VIEWS[key];
-      document.querySelectorAll('.preview-tabs .ptab').forEach((b) => b.classList.remove('active'));
-      if (btn) btn.classList.add('active');
+    /* ---------- Пример дня ---------- */
+    const L = [
+      { s: 480, e: 575, name: 'Языки программирования высокого уровня', short: 'Языки программирования', type: 'Лабораторные', who: 'Ермаков В. А.', room: '341 ГК', c: '#8cb2ff' },
+      { s: 585, e: 680, name: 'Безопасность жизнедеятельности', short: 'Безопасность жизнедеятельности', type: 'Лекция', who: 'Пашкова А. А.', room: '356 ГК', c: '#b9a3f0' },
+      { s: 805, e: 900, name: 'Дискретная математика', short: 'Дискретная математика', type: 'Практика', who: 'Кузнецов В. А.', room: '361 ГК', c: '#e2b95b' },
+      { s: 910, e: 1005, name: 'Математический анализ', short: 'Математический анализ', type: 'Лекция', who: 'Старков В. В.', room: '461 ГК', c: '#7fd4a0' }
+    ];
+    const MIN = 450, MAX = 1080, SPAN = MAX - MIN;
+    const pct = (m) => ((m - MIN) / SPAN) * 100;
+
+    let WAVE = 'M-24 8';
+    for (let x = -24; x < 276; x += 24) WAVE += ' q6 -5 12 0 q6 5 12 0';
+
+    function stateAt(t) {
+      const ci = L.findIndex((l) => l.s <= t && t < l.e);
+      if (ci >= 0) { const l = L[ci]; return { kind: 'now', i: ci, l, left: l.e - t, p: (t - l.s) / (l.e - l.s) }; }
+      const ni = L.findIndex((l) => l.s > t);
+      if (ni < 0) return { kind: 'after', i: -1 };
+      const n = L[ni];
+      if (ni === 0) return { kind: 'before', i: 0, l: n, wait: n.s - t };
+      const gap = n.s - L[ni - 1].e;
+      return { kind: gap > 30 ? 'window' : 'break', i: ni, l: n, wait: n.s - t, gap };
     }
-    switchPreview('today');
+
+    const card = $('#nowCard'), tl = $('#tl');
+    let lastKey = '';
+    const LABEL = { before: 'До первой пары', break: 'Перемена', window: 'Окно' };
+
+    function renderCard(st) {
+      const key = st.kind + st.i;
+      if (key !== lastKey) {
+        lastKey = key;
+        if (st.kind === 'after') {
+          card.style.setProperty('--c', '#8d94a3');
+          card.style.backgroundColor = '#181a21';
+          card.innerHTML = `<div class="nc-top"><span>Пары закончились</span></div>
+            <div class="nc-title">На сегодня все</div>
+            <div class="nc-sub">Завтра первая пара в 09:45</div>
+            <div class="nc-row"><span class="nc-room" style="color:var(--app-muted)">Свободно</span></div>`;
+        } else {
+          const l = st.l;
+          card.style.setProperty('--c', l.c);
+          card.style.backgroundColor = mix(l.c, '#151821', st.kind === 'now' ? 0.26 : 0.13);
+          const top = st.kind === 'now'
+            ? `<span>Сейчас · ${l.type}</span><span data-left></span>`
+            : `<span>${LABEL[st.kind]}${st.kind === 'window' ? ' · ' + dur(st.gap) : ''}</span><span data-left></span>`;
+          const bottom = st.kind === 'now'
+            ? `<svg class="wave" viewBox="0 0 252 16" aria-hidden="true"><defs><clipPath id="wclip"><rect data-clip x="0" y="-4" width="0" height="24"/></clipPath></defs><line data-rest x1="4" y1="8" x2="248" y2="8"/><g clip-path="url(#wclip)"><path class="wave-path" d="${WAVE}"/></g><circle data-knob cx="4" cy="8" r="4.5"/></svg>
+               <div class="nc-times"><span>${fmt(l.s)}</span><span>${fmt(l.e)}</span></div>`
+            : `<div class="nc-times" style="margin-top:8px"><span>Следующая пара</span><span>${fmt(l.s)}</span></div>`;
+          card.innerHTML = `<div class="nc-top">${top}</div>
+            <div class="nc-title">${l.name}</div>
+            <div class="nc-sub">${l.type === 'Лабораторные' ? 'Лабораторные, подгруппа 1' : l.type} · ${l.who}</div>
+            <div class="nc-row"><span class="nc-room">${l.room}</span><span class="nc-pill">${fmt(l.s)}–${fmt(l.e)}</span></div>
+            ${bottom}`;
+        }
+      }
+      const left = $('[data-left]', card);
+      if (st.kind === 'now') {
+        left.textContent = 'еще ' + dur(st.left);
+        const x = 4 + st.p * 244;
+        $('[data-clip]', card).setAttribute('width', x);
+        $('[data-rest]', card).setAttribute('x1', x);
+        $('[data-knob]', card).setAttribute('cx', x);
+      } else if (left) {
+        left.textContent = 'через ' + dur(st.wait);
+      }
+    }
+
+    function renderList(t, st) {
+      let html = '';
+      L.forEach((l, i) => {
+        let cls = l.e <= t ? 'past' : '';
+        if (st.kind === 'now' && st.i === i) cls = 'now';
+        html += `<li class="${cls}" style="--c:${l.c}"><span class="tl-t">${fmt(l.s)}</span><span class="tl-dot"></span><span class="tl-b"><b>${l.short}</b><small>${l.type} · ${l.room}</small></span></li>`;
+        if (i === 1) {
+          const on = t >= L[1].e && t < L[2].s;
+          html += `<li class="win ${on ? 'on' : ''} ${t >= L[2].s ? 'past' : ''}"><span class="tl-t">${fmt(L[1].e)}</span><span></span><span class="tl-b"><small>Окно ${dur(L[2].s - L[1].e)}</small></span></li>`;
+        }
+      });
+      tl.innerHTML = html;
+    }
+
+    function stateText(st) {
+      if (st.kind === 'now') return `Идет «${st.l.short}», до конца ${dur(st.left)}. Виджет на рабочем столе показывает то же самое.`;
+      if (st.kind === 'after') return 'Пары закончились. Утром виджет сам переключится на первую пару.';
+      if (st.kind === 'window') return `Окно в расписании. Следующая пара через ${dur(st.wait)}, ${st.l.room}.`;
+      if (st.kind === 'break') return `Перемена. Следующая пара через ${dur(st.wait)} в ${st.l.room}.`;
+      return `До первой пары ${dur(st.wait)}.`;
+    }
+
+    const range = $('#tRange'), out = $('#tOut'), sb = $('#sbTime'), note = $('#tState');
+    function update() {
+      const t = +range.value;
+      const st = stateAt(t);
+      out.value = fmt(t);
+      sb.textContent = fmt(t);
+      range.setAttribute('aria-valuetext', fmt(t));
+      renderCard(st);
+      renderList(t, st);
+      note.textContent = stateText(st);
+    }
+
+    // Шкала и блоки пар
+    const ruler = $('#ruler'), scale = $('#rulerScale');
+    L.forEach((l) => {
+      const b = document.createElement('div');
+      b.className = 'ruler-block';
+      b.style.left = pct(l.s) + '%';
+      b.style.width = pct(l.e) - pct(l.s) + '%';
+      b.style.background = l.c;
+      ruler.insertBefore(b, range);
+    });
+    const g = document.createElement('div');
+    g.className = 'ruler-gap';
+    g.style.left = `calc(${pct(L[1].e)}% + 3px)`;
+    g.style.width = `calc(${pct(L[2].s) - pct(L[1].e)}% - 6px)`;
+    g.textContent = 'окно';
+    ruler.insertBefore(g, range);
+    [480, 600, 720, 840, 960].forEach((m) => {
+      const s = document.createElement('span');
+      s.style.left = pct(m) + '%';
+      s.textContent = fmt(m);
+      scale.appendChild(s);
+    });
+
+    // Если сейчас учебное время, начинаем с реального времени
+    const now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
+    if (now.getDay() !== 0 && nm >= 480 && nm <= 1005) range.value = Math.round(nm / 5) * 5;
+    range.addEventListener('input', update);
+    update();
+
+    /* ---------- Обои: карельский вечер ---------- */
+    function rng(seed) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+    function forest(base, minH, maxH, step, seed) {
+      const r = rng(seed);
+      let d = `M-20 ${base}`;
+      for (let x = -20; x < 830; x += step * (0.6 + r())) {
+        const h = minH + r() * (maxH - minH), w = h * (0.28 + r() * 0.1);
+        d += ` L${x - w / 2} ${base} L${x - w * 0.28} ${base - h * 0.38} L${x - w * 0.38} ${base - h * 0.38} L${x - w * 0.16} ${base - h * 0.68} L${x - w * 0.24} ${base - h * 0.68} L${x} ${base - h}`
+          + ` L${x + w * 0.24} ${base - h * 0.68} L${x + w * 0.16} ${base - h * 0.68} L${x + w * 0.38} ${base - h * 0.38} L${x + w * 0.28} ${base - h * 0.38} L${x + w / 2} ${base}`;
+      }
+      return d + ` L830 ${base} Z`;
+    }
+    const front = forest(408, 70, 150, 22, 7);
+    $('#wall').innerHTML = `
+      <defs>
+        <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#151a2a"/><stop offset=".45" stop-color="#3a3148"/><stop offset=".68" stop-color="#b56a4c"/><stop offset=".72" stop-color="#d58a5c"/>
+        </linearGradient>
+        <radialGradient id="sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#ffd2a1" stop-opacity=".9"/><stop offset="1" stop-color="#ffb27a" stop-opacity="0"/></radialGradient>
+        <linearGradient id="lake" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a3b3f"/><stop offset="1" stop-color="#0f0d14"/></linearGradient>
+      </defs>
+      <rect width="800" height="600" fill="url(#sky)"/>
+      <circle cx="560" cy="380" r="150" fill="url(#sun)"/>
+      <path d="M-20 400 C 120 352 220 372 330 360 S 560 330 640 352 S 760 362 820 350 L820 420 L-20 420 Z" fill="#5b4152" opacity=".8"/>
+      <path d="${forest(400, 26, 60, 12, 3)}" fill="#33283a"/>
+      <rect y="408" width="800" height="192" fill="url(#lake)"/>
+      <path d="${front}" fill="#120f17" transform="translate(0 816) scale(1 -1)" opacity=".5"/>
+      <rect y="408" width="800" height="192" fill="url(#lake)" opacity=".45"/>
+      <ellipse cx="560" cy="430" rx="120" ry="4" fill="#ffc89a" opacity=".3"/>
+      <ellipse cx="560" cy="452" rx="70" ry="2.5" fill="#ffc89a" opacity=".2"/>
+      <ellipse cx="560" cy="474" rx="40" ry="2" fill="#ffc89a" opacity=".12"/>
+      <path d="${front}" fill="#110e15"/>`;
+
+    /* ---------- Конструктор виджета ---------- */
+    const ws = $$('.w');
+    $$('[data-w-wave]').forEach((s) => {
+      const x = 4 + 0.26 * 244;
+      s.innerHTML = `<defs><clipPath id="wwclip"><rect x="0" y="-4" width="${x}" height="24"/></clipPath></defs><line x1="${x}" y1="8" x2="248" y2="8"/><g clip-path="url(#wwclip)"><path class="wave-path" d="${WAVE}"/></g><circle cx="${x}" cy="8" r="4" fill="#fff"/>`;
+    });
+    const alpha = $('#wAlpha'), rad = $('#wRad');
+    const setFill = (el) => el.style.setProperty('--fill', ((el.value - el.min) / (el.max - el.min)) * 100 + '%');
+    function applyW() {
+      ws.forEach((w) => { w.style.setProperty('--a', alpha.value / 100); w.style.setProperty('--rad', rad.value + 'px'); });
+      $('#wAlphaOut').value = alpha.value + '%';
+      $('#wRadOut').value = rad.value + ' px';
+      setFill(alpha); setFill(rad);
+    }
+    alpha.addEventListener('input', applyW);
+    rad.addEventListener('input', applyW);
+    $$('#wStyle button').forEach((b) => b.addEventListener('click', () => {
+      $$('#wStyle button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+      ws.forEach((w) => (w.dataset.style = b.dataset.v));
+      if (b.dataset.v === 'solid' && +alpha.value < 70) { alpha.value = 90; applyW(); }
+    }));
+    $('#wTeacher').addEventListener('change', (e) => $$('[data-teacher]').forEach((n) => (n.hidden = !e.target.checked)));
+    applyW();
+
+    /* ---------- Темы ---------- */
+    const THEMES = [
+      { label: 'Графит', bg: '#0f1014', ac: '#8cb2ff' },
+      { label: 'Стекло', bg: '#0b1324', ac: '#a5d8ff' },
+      { label: 'Карелия', bg: '#0c1411', ac: '#6ee7b7' },
+      { label: 'Полночь', bg: '#0a101f', ac: '#7dd3fc' },
+      { label: 'Янтарь', bg: '#14110f', ac: '#f6c177' },
+      { label: 'Гранит', bg: '#121417', ac: '#e07a5f' },
+      { label: 'AMOLED', bg: '#000000', ac: '#8cb2ff' },
+      { label: 'Бумага', bg: '#f6f4ee', ac: '#2850a8', light: true }
+    ];
+    const tp = $('#tp'), sw = $('#swatches');
+    THEMES.forEach((th, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'swatch';
+      b.setAttribute('aria-pressed', i === 0);
+      b.innerHTML = `<i style="background:${th.bg};--ac:${th.ac}"></i>${th.label}`;
+      b.addEventListener('click', () => {
+        $$('.swatch', sw).forEach((x) => x.setAttribute('aria-pressed', x === b));
+        tp.style.setProperty('--tbg', th.bg);
+        tp.style.setProperty('--tac', th.ac);
+        tp.style.setProperty('--tfg', th.light ? '#1d1b17' : '#eef0f4');
+        tp.style.setProperty('--tmuted', th.light ? '#6b665c' : '#8d94a3');
+        tp.style.setProperty('--tsurf', th.light ? 'rgba(0,0,0,0.045)' : 'rgba(255,255,255,0.05)');
+        $('#tpName').textContent = th.label;
+        snowColor = th.light ? '120,130,150' : '255,255,255';
+      });
+      sw.appendChild(b);
+    });
+
+    /* ---------- Снег ---------- */
+    const cv = $('#snowCanvas'), ctx = cv.getContext('2d');
+    let flakes = [], snowOn = false, raf = 0, snowColor = '255,255,255';
+    function sizeCanvas() {
+      const r = tp.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
+      cv.width = r.width * d; cv.height = r.height * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+      return r;
+    }
+    function drawSnow() {
+      const w = cv.width / Math.min(devicePixelRatio || 1, 2), h = cv.height / Math.min(devicePixelRatio || 1, 2);
+      ctx.clearRect(0, 0, w, h);
+      flakes.forEach((f) => {
+        if (!reduce) {
+          f.y += f.v; f.x += Math.sin((f.y + f.o) / 40) * 0.35;
+          if (f.y > h + 4) { f.y = -4; f.x = Math.random() * w; }
+        }
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.283);
+        ctx.fillStyle = `rgba(${snowColor},${f.a})`; ctx.fill();
+      });
+      if (snowOn && !reduce) raf = requestAnimationFrame(drawSnow);
+    }
+    $('#snow').addEventListener('change', (e) => {
+      snowOn = e.target.checked;
+      cancelAnimationFrame(raf);
+      if (snowOn) {
+        const r = sizeCanvas();
+        flakes = Array.from({ length: 70 }, () => ({ x: Math.random() * r.width, y: Math.random() * r.height, r: 0.8 + Math.random() * 2, v: 0.3 + Math.random() * 0.7, a: 0.35 + Math.random() * 0.5, o: Math.random() * 200 }));
+        drawSnow();
+      } else {
+        ctx.clearRect(0, 0, cv.width, cv.height);
+      }
+    });
+
+    /* ---------- Навигация и появление ---------- */
+    const nav = $('#nav');
+    const onScroll = () => nav.classList.toggle('scrolled', scrollY > 8);
+    addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -10% 0px' });
+      $$('.reveal').forEach((el) => io.observe(el));
+    } else {
+      $$('.reveal').forEach((el) => el.classList.add('in'));
+    }
+
+    /* ---------- Версия и размер из последнего релиза ---------- */
+    fetch('https://api.github.com/repos/Wasyliy/PetrSU.Widgets/releases/latest')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => {
+        if (!j || !j.tag_name) return;
+        const v = j.tag_name.replace(/^v/i, '');
+        $$('[data-ver]').forEach((n) => (n.textContent = v));
+        const apk = (j.assets || []).find((a) => /\.apk$/i.test(a.name));
+        if (apk) $$('[data-size]').forEach((n) => (n.textContent = (apk.size / 1048576).toFixed(1).replace('.', ',') + ' МБ'));
+      })
+      .catch(() => {});
+
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  })();
   </script>
 </body>
 </html>
