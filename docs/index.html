@@ -586,24 +586,24 @@
           <p class="sec-lead">В приложении есть конструктор: стиль, прозрачность от 0 до 100%, скругление, цвета и ФИО преподавателя. Здесь можно потрогать те же настройки.</p>
         </div>
         <div class="wgrid reveal">
-          <div class="home" id="home" data-wall="blue">
+          <div class="home" id="home" data-wall="dark">
             <div class="home-top">
               <div class="home-clock"><b>08:25</b><span>Четверг, 4</span></div>
               <div class="wall-pick" role="group" aria-label="Цвет обоев">
-                <button type="button" data-w="blue" aria-pressed="true" aria-label="Синие обои" style="background:#263861"></button>
+                <button type="button" data-w="dark" aria-pressed="true" aria-label="Тёмные обои" style="background:#1c1f26"></button>
                 <button type="button" data-w="warm" aria-pressed="false" aria-label="Тёплые обои" style="background:#7a3318"></button>
-                <button type="button" data-w="dark" aria-pressed="false" aria-label="Тёмные обои" style="background:#1c1f26"></button>
+                <button type="button" data-w="blue" aria-pressed="false" aria-label="Синие обои" style="background:#263861"></button>
               </div>
             </div>
             <div class="widgets">
-              <div class="w" data-style="glass">
+              <div class="w" data-style="solid">
                 <div class="w-head"><span class="w-dot"></span>Сейчас · Лабораторные<span class="w-chip">1 ч 10 мин</span></div>
                 <div class="w-title">Языки программирования высокого уровня</div>
                 <div class="w-sub" data-teacher>Ермаков Владислав Александрович</div>
                 <div class="w-foot"><span class="w-room">341<small>ГК</small></span><span class="w-time">08:00–09:35</span></div>
                 <svg class="wave" data-w-wave viewBox="0 0 252 16" preserveAspectRatio="none" aria-hidden="true"></svg>
               </div>
-              <div class="w w-small" data-style="glass">
+              <div class="w w-small" data-style="solid">
                 <div class="w-head">Далее<span class="w-chip">09:45</span></div>
                 <div class="w-sub" style="margin-top:10px">БЖД, лекция</div>
                 <div class="w-sub" data-teacher>Пашкова А. А.</div>
@@ -617,15 +617,15 @@
             <fieldset class="ctl-g">
               <legend class="ctl-l" style="margin-bottom:4px">Стиль виджета</legend>
               <div class="seg" id="wStyle">
-                <button type="button" data-v="glass" aria-pressed="true">Жидкое стекло</button>
-                <button type="button" data-v="solid" aria-pressed="false">Сплошной</button>
+                <button type="button" data-v="solid" aria-pressed="true">Сплошной</button>
+                <button type="button" data-v="glass" aria-pressed="false">Жидкое стекло</button>
                 <button type="button" data-v="clear" aria-pressed="false">Прозрачный</button>
                 <button type="button" data-v="grad" aria-pressed="false">Градиент</button>
               </div>
             </fieldset>
             <div class="ctl-g">
-              <label class="ctl-l" for="wAlpha">Плотность фона <output id="wAlphaOut">40%</output></label>
-              <input class="range" type="range" id="wAlpha" min="0" max="100" value="40" />
+              <label class="ctl-l" for="wAlpha">Плотность фона <output id="wAlphaOut">90%</output></label>
+              <input class="range" type="range" id="wAlpha" min="0" max="100" value="90" />
             </div>
             <div class="ctl-g">
               <label class="ctl-l" for="wRad">Скругление углов <output id="wRadOut">24 px</output></label>
