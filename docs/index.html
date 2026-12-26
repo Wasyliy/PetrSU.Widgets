@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <title>PetrSU.Widgets — расписание, виджеты и сервисы ПетрГУ</title>
-  <meta name="description" content="Нативное Android-приложение с конструктором виджетов (Жидкое стекло, прозрачность) и веб-приложение (PWA) для iOS. Расписание ПетрГУ, подгруппы, заметки, ИАИС, отзывы о преподавателях." />
-  <meta name="theme-color" content="#faf8f4" />
+  <meta name="description" content="Расписание ПетрГУ, конструктор виджетов (Жидкое стекло, прозрачность), подгруппы, ИАИС, Moodle 2, отзывы о преподавателях, MCP-сервер и веб-приложение для iOS." />
+  <meta name="theme-color" content="#121010" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="ПетрГУ" />
@@ -17,311 +17,385 @@
   <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #faf8f4;
-      --surface: #ffffff;
-      --surface-2: #f2efe9;
-      --fg: #181514;
-      --muted: #645e5a;
-      --border: rgba(24, 21, 20, 0.09);
-      --border-strong: rgba(24, 21, 20, 0.16);
-      --accent: #e25822;
-      --accent-2: #ff7a3d;
-      --accent-soft: rgba(226, 88, 34, 0.11);
-      --ink-dark: #181514;
+      --bg: #110f10;
+      --surface: #181619;
+      --surface-2: #221f24;
+      --fg: #f5f3f2;
+      --muted: #a69e9a;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --orange: #e25822;
+      --orange-glow: #c84b1a;
+      --blue-hero: #253860;
+      --pill-blue: #c3d3ff;
+      --pill-ink: #0f1c3a;
       --font-ui: 'Golos Text', -apple-system, BlinkMacSystemFont, sans-serif;
       --font-mono: 'JetBrains Mono', ui-monospace, monospace;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html { scroll-behavior: smooth; }
     body {
-      background:
-        radial-gradient(900px 520px at 88% -8%, rgba(255, 138, 76, 0.24), transparent 62%),
-        radial-gradient(760px 480px at 8% 12%, rgba(226, 88, 34, 0.12), transparent 60%),
-        var(--bg);
+      background: var(--bg);
       color: var(--fg);
       font-family: var(--font-ui);
       font-size: 16px;
-      line-height: 1.56;
+      line-height: 1.55;
       -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
     }
     a { color: inherit; text-decoration: none; }
-    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 22px; }
 
-    header {
-      position: sticky; top: 0; z-index: 30;
-      background: rgba(250, 248, 244, 0.84);
-      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
-      border-bottom: 1px solid var(--border);
+    /* Теплый терракотово-оранжевый верх, мягко растворяющийся в темный фон */
+    .hero-band {
+      position: relative;
+      padding: 20px 0 88px;
+      background:
+        radial-gradient(1100px 640px at 50% -6%, #cf5522 0%, #9b3b18 36%, #4d2013 68%, var(--bg) 100%);
     }
-    .nav { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 16px; }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; letter-spacing: -0.02em; }
-    .brand-dot {
-      width: 28px; height: 28px; border-radius: 9px;
-      background: linear-gradient(135deg, #e25822, #ff8a4c);
-      display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 13px;
-    }
-    .nav-links { display: flex; gap: 22px; font-size: 14px; color: var(--muted); }
-    .nav-links a:hover { color: var(--fg); }
 
-    .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-      height: 44px; padding: 0 20px; border-radius: 999px; font-weight: 600; font-size: 14.5px;
-      border: 1px solid transparent; cursor: pointer;
-      transition: transform 140ms cubic-bezier(0.2,0,0,1), box-shadow 140ms ease, background 140ms ease;
-    }
-    .btn:active { transform: scale(0.98); }
-    .btn-primary {
-      background: linear-gradient(135deg, #e25822, #f06d32);
-      color: #ffffff;
-      box-shadow: 0 8px 24px rgba(226, 88, 34, 0.25);
-    }
-    .btn-primary:hover { box-shadow: 0 10px 28px rgba(226, 88, 34, 0.34); }
-    .btn-dark { background: #181514; color: #faf8f4; }
-    .btn-ghost { background: var(--surface); border-color: var(--border-strong); color: var(--fg); }
-    .btn-ghost:hover { background: var(--surface-2); }
-
-    .hero {
-      padding: 68px 0 64px;
-      display: grid; grid-template-columns: 1.12fr 0.88fr; gap: 44px; align-items: center;
-    }
-    .eyebrow {
-      display: inline-flex; align-items: center; gap: 8px;
-      font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase;
-      color: var(--accent); background: var(--accent-soft); padding: 5px 12px; border-radius: 99px;
-      margin-bottom: 18px;
-    }
-    h1 {
-      font-size: clamp(36px, 4.8vw, 56px); line-height: 1.06; letter-spacing: -0.03em; font-weight: 700;
-      margin-bottom: 18px; max-width: 14ch;
-    }
-    .accent-text {
-      background: linear-gradient(120deg, #e25822, #ff8a4c);
-      -webkit-background-clip: text; background-clip: text; color: transparent;
-    }
-    .lead { font-size: 17px; color: var(--muted); max-width: 52ch; margin-bottom: 26px; }
-    .cta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
-    .meta-note { font-size: 13px; color: var(--muted); }
-
-    /* Interactive Warm Sunset + Liquid Glass Widget Demo */
-    .stage {
-      border-radius: 28px; padding: 24px;
-      background: linear-gradient(145deg, #2b1d18 0%, #5b2d1b 48%, #d9642c 100%);
-      box-shadow: 0 24px 60px rgba(24, 21, 20, 0.18);
-    }
-    .glass-widget {
-      border-radius: 24px; padding: 20px;
-      background: linear-gradient(180deg, rgba(255,255,255,0.22) 0%, rgba(28,22,20,0.36) 100%);
+    /* Плавающая темная капсула навигации как на скрине */
+    .nav-wrap { display: flex; justify-content: center; margin-bottom: 44px; position: sticky; top: 14px; z-index: 40; }
+    .nav-pill {
+      display: flex; align-items: center; gap: 26px;
+      padding: 8px 10px 8px 14px;
+      border-radius: 999px;
+      background: rgba(20, 15, 14, 0.78);
       backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-      border: 1px solid rgba(255,255,255,0.34);
-      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+    }
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 15px; letter-spacing: -0.01em; color: #fff; }
+    .brand-mark {
+      width: 26px; height: 26px; border-radius: 8px; background: var(--orange);
+      display: grid; place-items: center; font-weight: 700; font-size: 13px; color: #fff;
+    }
+    .nav-links { display: flex; align-items: center; gap: 20px; font-size: 13.5px; color: rgba(255, 255, 255, 0.8); }
+    .nav-links a:hover { color: #fff; }
+    .nav-cta {
+      height: 36px; padding: 0 18px; border-radius: 999px;
+      background: #ffffff; color: #161312; font-weight: 600; font-size: 13.5px;
+      display: inline-flex; align-items: center;
+      transition: transform 130ms ease, background 130ms ease;
+    }
+    .nav-cta:hover { background: #f2ece8; }
+
+    .hero-center { text-align: center; max-width: 780px; margin: 0 auto; }
+    h1 {
+      font-size: clamp(34px, 5.2vw, 56px); line-height: 1.07; letter-spacing: -0.03em; font-weight: 700;
+      color: #fff; margin-bottom: 16px;
+    }
+    .hero-lead {
+      font-size: 17px; color: rgba(255, 244, 238, 0.84); max-width: 56ch; margin: 0 auto 26px;
+    }
+    .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 26px; }
+    .btn-white {
+      height: 44px; padding: 0 22px; border-radius: 999px;
+      background: #ffffff; color: #161312; font-weight: 600; font-size: 14.5px;
+      display: inline-flex; align-items: center; gap: 8px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+      transition: transform 130ms ease;
+    }
+    .btn-white:hover { transform: translateY(-1px); }
+    .btn-glass {
+      height: 44px; padding: 0 20px; border-radius: 999px;
+      background: rgba(20, 14, 12, 0.56); color: #f6efe9;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 14px; font-weight: 500;
+      display: inline-flex; align-items: center; gap: 8px;
+      transition: background 140ms ease;
+    }
+    .btn-glass:hover { background: rgba(20, 14, 12, 0.78); }
+    .btn-mono { font-family: var(--font-mono); font-size: 13px; }
+
+    /* Табы превью как на скрине */
+    .preview-tabs {
+      display: inline-flex; gap: 4px; padding: 5px; border-radius: 999px;
+      background: rgba(26, 15, 11, 0.62); border: 1px solid rgba(255, 255, 255, 0.12);
+      margin-bottom: 20px; flex-wrap: wrap; justify-content: center;
+    }
+    .ptab {
+      height: 34px; padding: 0 16px; border-radius: 999px; border: none; background: transparent;
+      color: rgba(255, 240, 232, 0.8); font: inherit; font-size: 13.5px; font-weight: 500; cursor: pointer;
+      transition: background 150ms ease, color 150ms ease;
+    }
+    .ptab.active { background: #ffffff; color: #181412; font-weight: 600; }
+
+    /* Темная карточка-витрина приложения (точь-в-точь как на 1-м скрине) */
+    .showcase-frame {
+      max-width: 820px; margin: 0 auto;
+      background: #12141a; border: 1px solid rgba(255, 255, 255, 0.11);
+      border-radius: 26px; padding: 20px;
+      box-shadow: 0 32px 80px rgba(0, 0, 0, 0.55);
+      text-align: left;
+    }
+    .sc-grid { display: grid; grid-template-columns: 1.04fr 0.96fr; gap: 18px; align-items: stretch; }
+    .sc-hero {
+      background: var(--blue-hero); border-radius: 20px; padding: 20px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
       transition: background 180ms ease, border-color 180ms ease;
+      border: 1px solid rgba(255, 255, 255, 0.08);
     }
-    .glass-widget.solid { background: #243760; border-color: rgba(255,255,255,0.12); }
-    .glass-widget.transparent { background: rgba(20,16,14,0.08); border-color: rgba(255,255,255,0.24); }
-    .gw-top { display: flex; justify-content: space-between; font-size: 12px; color: rgba(255,255,255,0.82); margin-bottom: 8px; }
-    .gw-title { font-size: 20px; font-weight: 700; margin-bottom: 3px; }
-    .gw-sub { font-size: 13px; color: rgba(255,255,255,0.78); margin-bottom: 14px; }
-    .gw-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
-    .gw-room { font-size: 32px; font-weight: 700; }
-    .gw-pill { background: #fff3eb; color: #6e2408; font-size: 12.5px; font-weight: 700; padding: 6px 13px; border-radius: 99px; }
-    .gw-note { font-size: 12px; color: #ffe3b8; font-weight: 600; margin-bottom: 10px; }
-    .stage-tabs { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
-    .chip {
-      height: 32px; padding: 0 13px; border-radius: 99px; font-size: 12.5px; font-weight: 500;
-      background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.22); cursor: pointer;
+    .sc-hero.glass {
+      background: linear-gradient(180deg, rgba(255,255,255,0.18) 0%, rgba(37,56,96,0.34) 100%);
+      border-color: rgba(255,255,255,0.3);
+      backdrop-filter: blur(14px);
     }
-    .chip.active { background: #fff; color: #181514; border-color: transparent; font-weight: 600; }
-
-    section { padding: 62px 0; border-top: 1px solid var(--border); }
-    .sec-head { margin-bottom: 28px; }
-    h2 { font-size: clamp(26px, 3.2vw, 36px); letter-spacing: -0.025em; font-weight: 700; margin-bottom: 8px; }
-    .sec-sub { color: var(--muted); max-width: 58ch; font-size: 15.5px; }
-
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
-    .card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 22px;
-      display: flex; flex-direction: column; gap: 8px;
-      box-shadow: 0 2px 12px rgba(24, 21, 20, 0.03);
+    .sc-hero.transparent { background: rgba(255,255,255,0.04); border-color: rgba(255,255,255,0.2); }
+    .sc-top { display: flex; justify-content: space-between; font-size: 12px; color: #c7d6f5; }
+    .sc-title { font-size: 20px; font-weight: 700; color: #fff; line-height: 1.24; }
+    .sc-sub { font-size: 12.5px; color: #b8c8ea; }
+    .sc-room-row { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+    .sc-room { font-size: 32px; font-weight: 700; color: #fff; letter-spacing: -0.02em; }
+    .sc-route {
+      background: var(--pill-blue); color: var(--pill-ink);
+      font-size: 13px; font-weight: 600; padding: 7px 16px; border-radius: 999px;
     }
-    .card h3 { font-size: 17.5px; font-weight: 700; }
-    .card p { color: var(--muted); font-size: 14.5px; }
-    .icon-box {
-      width: 36px; height: 36px; border-radius: 10px; background: var(--accent-soft);
-      display: grid; place-items: center; color: var(--accent); margin-bottom: 4px;
+    .sc-addr { font-size: 12px; color: #b9c9ea; }
+    .sc-times { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 11px; color: #a9bae0; }
+
+    /* Таймлайн справа */
+    .tl { display: flex; flex-direction: column; gap: 10px; justify-content: center; }
+    .tl-item { display: grid; grid-template-columns: 44px 14px 1fr; gap: 10px; align-items: stretch; }
+    .tl-t { font-family: var(--font-mono); font-size: 12px; color: #d6dbe6; padding-top: 2px; }
+    .tl-t small { display: block; color: #717887; font-size: 10.5px; }
+    .tl-rail { display: flex; flex-direction: column; align-items: center; padding-top: 5px; }
+    .tl-dot { width: 9px; height: 9px; border-radius: 99px; }
+    .tl-line { width: 2px; flex: 1; background: rgba(140, 178, 255, 0.22); margin-top: 4px; }
+    .tl-box { padding: 8px 12px; border-radius: 14px; }
+    .tl-box.now { background: #1a1d26; border: 1px solid rgba(255, 255, 255, 0.12); }
+    .tl-name { font-size: 14px; font-weight: 600; color: #f2f4f8; }
+    .tl-meta { font-size: 12px; color: #8c94a6; }
+
+    /* Секции на гармоничном темном фоне */
+    section.block { padding: 64px 0; }
+    .sec-h2 { font-size: clamp(28px, 3.6vw, 40px); font-weight: 700; letter-spacing: -0.025em; margin-bottom: 10px; }
+    .sec-p { color: var(--muted); max-width: 56ch; font-size: 16px; margin-bottom: 30px; }
+
+    /* 3 цветные карточки как на 1-м скрине (сливовый, хвойный, кобальт) */
+    .tri-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .feat-card {
+      border-radius: 22px; padding: 24px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex; flex-direction: column; gap: 10px;
+      min-height: 220px;
+    }
+    .fc-plum { background: linear-gradient(160deg, #2d1c38 0%, #201429 100%); }
+    .fc-green { background: linear-gradient(160deg, #162e1f 0%, #102117 100%); }
+    .fc-blue { background: linear-gradient(160deg, #1a2944 0%, #131d32 100%); }
+    .fc-amber { background: linear-gradient(160deg, #352116 0%, #231610 100%); }
+    .fc-slate { background: linear-gradient(160deg, #20232b 0%, #16181f 100%); }
+    .fc-rose { background: linear-gradient(160deg, #341b25 0%, #23121a 100%); }
+    .feat-card h3 { font-size: 20px; font-weight: 700; color: #fff; }
+    .feat-card p { font-size: 14.5px; color: rgba(240, 238, 242, 0.78); line-height: 1.55; }
+    .fc-tag {
+      margin-top: auto; padding-top: 12px; font-family: var(--font-mono); font-size: 11.5px;
+      color: rgba(255, 255, 255, 0.56);
     }
 
-    .banner-warm {
-      background: linear-gradient(135deg, #fff5ee 0%, #fde7d8 100%);
-      border: 1px solid rgba(226, 88, 34, 0.22); border-radius: 24px; padding: 28px;
-      display: grid; grid-template-columns: 1.25fr 0.75fr; gap: 28px; align-items: center;
+    /* Блок AI / MCP как на 2-м скрине (с нижним теплым оранжевым свечением) */
+    .mcp-banner {
+      position: relative; overflow: hidden;
+      border-radius: 28px; padding: 38px 36px;
+      background:
+        radial-gradient(640px 240px at 36% 105%, rgba(226, 88, 34, 0.34), transparent 70%),
+        #141110;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 32px; align-items: center;
     }
-    .steps { list-style: none; display: grid; gap: 10px; margin-top: 14px; }
-    .steps li { font-size: 14.5px; color: var(--muted); }
-    .steps strong { color: var(--fg); }
+    .mcp-badge {
+      display: inline-flex; padding: 5px 12px; border-radius: 999px;
+      background: rgba(226, 88, 34, 0.18); color: #ff9c6e; font-size: 12.5px; font-weight: 600;
+      margin-bottom: 14px;
+    }
+    .mcp-banner h2 { font-size: clamp(26px, 3.2vw, 38px); line-height: 1.1; letter-spacing: -0.025em; margin-bottom: 14px; color: #fff; }
+    .mcp-banner p { color: #b8aea8; font-size: 15px; margin-bottom: 22px; }
+    .code-card {
+      background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 20px; padding: 20px;
+    }
+    .code-card pre {
+      font-family: var(--font-mono); font-size: 13px; color: #e2dcd8; line-height: 1.6; overflow-x: auto;
+    }
+    .code-file { font-family: var(--font-mono); font-size: 12px; color: #8c8480; margin-bottom: 10px; }
+    .tool-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 14px; }
+    .tool-chip {
+      font-family: var(--font-mono); font-size: 11.5px; color: #d5cfc9;
+      background: rgba(255, 255, 255, 0.06); padding: 5px 10px; border-radius: 8px;
+    }
 
-    .spec-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-    .spec-table td { padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 14.5px; }
-    .spec-table td:first-child { color: var(--muted); width: 42%; }
-    .spec-table td:last-child { font-weight: 600; }
+    /* Блок iOS PWA + Android APK */
+    .install-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .install-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 22px; padding: 26px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .install-card h3 { font-size: 20px; font-weight: 700; }
+    .install-card p, .install-card li { color: var(--muted); font-size: 14.5px; }
+    .install-card ol { padding-left: 18px; display: grid; gap: 6px; }
 
-    footer { border-top: 1px solid var(--border); padding: 34px 0; color: var(--muted); font-size: 13.5px; }
+    footer {
+      border-top: 1px solid var(--border); padding: 34px 0; color: var(--muted); font-size: 13.5px;
+    }
     .foot-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; }
 
     @media (max-width: 900px) {
-      .hero, .banner-warm, .grid-3, .grid-2 { grid-template-columns: 1fr; }
+      .sc-grid, .tri-cards, .mcp-banner, .install-grid { grid-template-columns: 1fr; }
       .nav-links { display: none; }
+      .mcp-banner { padding: 26px 20px; }
     }
   </style>
 </head>
 <body>
-  <header>
-    <div class="wrap nav">
-      <a class="brand" href="./">
-        <span class="brand-dot">П</span>
-        <span>PetrSU.Widgets</span>
-      </a>
-      <nav class="nav-links" aria-label="Разделы">
-        <a href="#features">Возможности</a>
-        <a href="#ios">iOS / Веб-версия</a>
-        <a href="#specs">Как устроено</a>
-        <a href="https://github.com/Wasyliy/PetrSU.Widgets" target="_blank" rel="noopener">GitHub</a>
-      </nav>
-      <a class="btn btn-primary" href="./app/">Открыть веб-версию</a>
+  <div class="hero-band">
+    <div class="wrap">
+      <div class="nav-wrap">
+        <nav class="nav-pill" aria-label="Навигация">
+          <a class="brand" href="./">
+            <span class="brand-mark">П</span>
+            <span>PetrSU.Widgets</span>
+          </a>
+          <div class="nav-links">
+            <a href="#inside">Внутри</a>
+            <a href="#mcp">Агент и MCP</a>
+            <a href="#install">iOS и Android</a>
+            <a href="https://github.com/Wasyliy/PetrSU.Widgets" target="_blank" rel="noopener">GitHub</a>
+          </div>
+          <a class="nav-cta" href="./app/">Открыть</a>
+        </nav>
+      </div>
+
+      <div class="hero-center">
+        <h1>Расписание ПетрГУ, виджеты и сервисы</h1>
+        <p class="hero-lead">
+          Нативное Android-приложение с конструктором виджетов «Жидкое стекло», веб-версия (PWA) для iPhone,
+          умные подгруппы, ИАИС, отзывы о преподавателях с фильтром мата и локальный MCP-сервер.
+        </p>
+
+        <div class="hero-actions">
+          <a class="btn-white" href="./app/">Открыть веб-приложение</a>
+          <a class="btn-glass" href="https://github.com/Wasyliy/PetrSU.Widgets/releases/latest">Скачать Android APK v3.4.1</a>
+          <a class="btn-glass btn-mono" href="#mcp">$ node mcp/petrsu-mcp.mjs</a>
+        </div>
+
+        <div class="preview-tabs" role="tablist">
+          <button class="ptab active" onclick="switchPreview('today', this)">Сегодня</button>
+          <button class="ptab" onclick="switchPreview('widget', this)">Жидкое стекло</button>
+          <button class="ptab" onclick="switchPreview('sport', this)">Зачётка и спорт</button>
+        </div>
+
+        <div class="showcase-frame" id="showcase"></div>
+      </div>
     </div>
-  </header>
+  </div>
 
   <main class="wrap">
-    <section class="hero" style="border-top:none">
-      <div>
-        <div class="eyebrow">v3.4.0 · Android APK + iOS PWA · MIT Open Source</div>
-        <h1>Расписание ПетрГУ — <span class="accent-text">всегда на экране</span></h1>
-        <p class="lead">
-          Нативное Android-приложение с конструктором виджетов («Жидкое стекло», прозрачность, ФИО преподавателя)
-          и полноценная веб-версия для iPhone. Выбор группы и подгрупп при первом запуске, заметки с дедлайнами,
-          отзывы о преподавателях с фильтром мата, баллы ИАИС и новогодний режим.
-        </p>
-        <div class="cta-row">
-          <a class="btn btn-primary" href="https://github.com/Wasyliy/PetrSU.Widgets/releases/latest">Скачать Android APK v3.4.1</a>
-          <a class="btn btn-dark" href="./app/">Открыть веб-версию (iOS)</a>
-          <a class="btn btn-ghost" href="https://github.com/Wasyliy/PetrSU.Widgets">Код на GitHub</a>
-        </div>
-        <p class="meta-note">Работает даже под VPN. Только 2 разрешения (интернет и состояние сети), код открыт. При установке вне Google Play нажмите «Подробнее -> Всё равно установить».</p>
-      </div>
+    <section class="block" id="inside">
+      <h2 class="sec-h2">Сделано для реальной учёбы</h2>
+      <p class="sec-p">
+        Внутри — быстрый тёмный интерфейс с плавно бегущей синусоидой текущей пары, умным фильтром подгрупп ПетрГУ,
+        заметками с дедлайнами, чистым ИАИС и 8 авторскими темами оформления.
+      </p>
 
-      <div class="stage">
-        <div id="demoWidget" class="glass-widget">
-          <div class="gw-top">
-            <span>Сейчас · Числитель</span>
-            <span>ещё 34 мин</span>
-          </div>
-          <div class="gw-title">Математический анализ</div>
-          <div class="gw-sub">Лекция · Старков В. В.</div>
-          <div class="gw-row">
-            <span class="gw-room">461 ГК</span>
-            <span class="gw-pill">09:45–11:20</span>
-          </div>
-          <div class="gw-note">ДЕДЛАЙН: сдать расчётную работу</div>
-          <svg viewBox="0 0 300 18" width="100%" height="18" aria-hidden="true">
-            <line x1="176" y1="9" x2="296" y2="9" stroke="rgba(255,255,255,0.35)" stroke-width="3.5" stroke-linecap="round" />
-            <path d="M4 9 Q 16 2, 28 9 T 52 9 T 76 9 T 100 9 T 124 9 T 148 9 T 172 9" fill="none" stroke="#fff" stroke-width="3.8" stroke-linecap="round" />
-          </svg>
-        </div>
-        <div class="stage-tabs" role="group" aria-label="Стиль виджета">
-          <button class="chip active" onclick="setStyle('glass', this)">Жидкое стекло</button>
-          <button class="chip" onclick="setStyle('transparent', this)">Прозрачный</button>
-          <button class="chip" onclick="setStyle('solid', this)">Кобальт</button>
-        </div>
-      </div>
-    </section>
+      <div class="tri-cards" style="margin-bottom: 16px;">
+        <article class="feat-card fc-plum">
+          <h3>Зачётка, спорт и Moodle 2</h3>
+          <p>Оценки, чистые уведомления с предметом без дублей кураторов и кольцо баллов по физкультуре с настраиваемым порогом (54 балла). Вечная сессия ИАИС не слетает при обновлении.</p>
+          <div class="fc-tag">ИАИС · Спорт · Уведомления</div>
+        </article>
 
-    <section id="features">
-      <div class="sec-head">
-        <h2>Все возможности в одном приложении</h2>
-        <p class="sec-sub">Сделано студентами ПетрГУ по реальным отзывам: без рекламы, без вылетающей сессии ИАИС и без лишних пар чужих подгрупп.</p>
-      </div>
-      <div class="grid-3">
-        <article class="card">
-          <div class="icon-box">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M3 10h18M10 21V10"/></svg>
-          </div>
+        <article class="feat-card fc-green">
+          <h3>Расписание, подгруппы и окна</h3>
+          <p>Полоса недели с цветными точками пар, живая синусоида, перелистывание будущих недель, заметки с метками «Дедлайн» и автоматический выбор подгрупп (английский, ЯПВУ и др.).</p>
+          <div class="fc-tag">Подгруппы · Дедлайны · Работа под VPN</div>
+        </article>
+
+        <article class="feat-card fc-blue">
           <h3>Конструктор виджетов</h3>
-          <p>Жидкое стекло, полная прозрачность 0–100%, цвета фона/текста/акцента, скругление углов и ФИО преподавателя прямо в виджете.</p>
+          <p>Жидкое стекло, прозрачность от 0 до 100%, цвета фона, основного и доп. текста, скругление углов и ФИО преподавателя прямо на рабочем столе Android.</p>
+          <div class="fc-tag">Liquid Glass · Прозрачность · 2 виджета</div>
         </article>
-        <article class="card">
-          <div class="icon-box">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/></svg>
-          </div>
-          <h3>Умные подгруппы</h3>
-          <p>Автоматически определяет подгруппы ПетрГУ (английский, языки программирования и др. с фамилией преподавателя) при первом запуске и в настройках.</p>
-        </article>
-        <article class="card">
-          <div class="icon-box">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          </div>
+      </div>
+
+      <div class="tri-cards">
+        <article class="feat-card fc-amber">
           <h3>Отзывы о преподавателях</h3>
-          <p>Автоподстановка ФИО по фамилии, рейтинг 1–5 и строгий фильтр мата, завуалированной брани и оскорблений.</p>
+          <p>Автоподстановка ФИО по фамилии, рейтинг 1–5 и встроенный фильтр мата, завуалированной брани и оскорблений — чистое сообщество студентов.</p>
+          <div class="fc-tag">Автоподстановка ФИО · Модерация</div>
         </article>
-        <article class="card">
-          <div class="icon-box">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
-          </div>
-          <h3>Недели, заметки и дедлайны</h3>
-          <p>Листайте расписание вперед, ставьте метки «Дедлайн» и «Контрольная», отмечайте посещаемость и выполняйте челленджи.</p>
-        </article>
-        <article class="card">
-          <div class="icon-box">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2l3 7h7l-5.5 4.2 2 7L12 16l-6.5 4.2 2-7L2 9h7z"/></svg>
-          </div>
+
+        <article class="feat-card fc-slate">
           <h3>8 тем + Новогодний снег</h3>
-          <p>Графит, Стекло, Карелия, Полночь, Янтарь, Гранит, AMOLED, Бумага, свои цвета пар и отключаемый снегопад в левой шторке.</p>
+          <p>Графит, Стекло, Карелия, Полночь, Янтарь, Гранит, AMOLED и Светлая бумага, настройка цветов пар и отключаемый снегопад в левой шторке.</p>
+          <div class="fc-tag">8 тем · Цвета пар · Снег</div>
         </article>
-        <article class="card">
-          <div class="icon-box">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          </div>
-          <h3>ИАИС, спорт и работа под VPN</h3>
-          <p>Вечная сессия ИАИС (Google / Keycloak), чистые баллы по физкультуре с порогом 54, уведомления с предметом и обход VPN через зеркало.</p>
+
+        <article class="feat-card fc-rose">
+          <h3>Статистика и челленджи</h3>
+          <p>Часы учёбы, окна в расписании, ранние пары в 08:00, отметка посещаемости, встроенные и собственные челленджи с прогресс-барами.</p>
+          <div class="fc-tag">Аналитика · Свои челленджи</div>
         </article>
       </div>
     </section>
 
-    <section id="ios">
-      <div class="banner-warm">
+    <section class="block" id="mcp" style="padding-top: 20px;">
+      <div class="mcp-banner">
         <div>
-          <h2>Веб-версия и ярлык для iPhone (iOS PWA)</h2>
-          <p class="sec-sub" style="margin-top:6px">Не нужен App Store — веб-приложение работает прямо из Safari, сохраняет кэш офлайн и ставится как обычная иконка на рабочий стол iPhone.</p>
-          <ol class="steps">
-            <li><strong>1.</strong> Откройте веб-приложение в Safari по кнопке справа.</li>
-            <li><strong>2.</strong> Нажмите «Поделиться» в нижней панели браузера.</li>
-            <li><strong>3.</strong> Выберите <strong>«На экран Домой»</strong> и подтвердите добавление.</li>
-          </ol>
+          <div class="mcp-badge">MCP-сервер + фоновый Агент</div>
+          <h2>Подключите ПетрГУ к своему AI-ассистенту</h2>
+          <p>
+            Локальный MCP-сервер отдаёт Claude, Cursor и Antigravity расписание, текущую неделю,
+            поиск групп, преподавателей и корпусов. А фоновый агент отслеживает изменения пар
+            и отправляет уведомления на webhook.
+          </p>
+          <div style="display:flex;flex-wrap:wrap;gap:10px">
+            <a class="btn-white" href="https://github.com/Wasyliy/PetrSU.Widgets#mcp-сервер">Инструкция MCP</a>
+            <a class="btn-glass" href="./app/">Перейти к расписанию</a>
+          </div>
         </div>
-        <div style="display:flex;flex-direction:column;gap:10px">
-          <a class="btn btn-primary" href="./app/" style="height:50px">Открыть веб-приложение</a>
-          <a class="btn btn-dark" href="https://github.com/Wasyliy/PetrSU.Widgets/releases/latest" style="height:48px">Скачать Android APK v3.4.0</a>
+        <div class="code-card">
+          <div class="code-file">mcp_config.json</div>
+          <pre>{
+  "mcpServers": {
+    "petrsu": {
+      "command": "node",
+      "args": ["mcp/petrsu-mcp.mjs"]
+    }
+  }
+}</pre>
+          <div class="tool-chips">
+            <span class="tool-chip">get_schedule</span>
+            <span class="tool-chip">get_week</span>
+            <span class="tool-chip">search_groups</span>
+            <span class="tool-chip">search_lecturers</span>
+            <span class="tool-chip">get_buildings</span>
+          </div>
         </div>
       </div>
     </section>
 
-    <section id="specs">
-      <div class="grid-2">
-        <div class="card">
-          <h3>Технические детали</h3>
-          <table class="spec-table">
-            <tr><td>Android-приложение</td><td>Kotlin + Jetpack Compose + Material 3 (1.28 MB)</td></tr>
-            <tr><td>Обход VPN</td><td>Прямой сокет + GitHub CDN зеркало</td></tr>
-            <tr><td>Веб-версия (iOS)</td><td>PWA (Service Worker + Offline Cache)</td></tr>
-            <tr><td>Лицензия</td><td>MIT — полностью открытый код</td></tr>
-            <tr><td>Автообновления</td><td>Встроены через GitHub Releases</td></tr>
-          </table>
+    <section class="block" id="install" style="padding-top: 10px;">
+      <h2 class="sec-h2">Установка на Android и iPhone</h2>
+      <p class="sec-p">Открытый код под лицензией MIT, без рекламы и трекеров. Все данные хранятся локально на вашем устройстве.</p>
+      <div class="install-grid">
+        <div class="install-card">
+          <h3>Android (APK v3.4.1)</h3>
+          <p>Нативное приложение на Kotlin + Jetpack Compose (1.28 MB). Только 2 разрешения (интернет и состояние сети), обход VPN через зеркало и автообновление из приложения.</p>
+          <p style="font-size:13px">При установке файла вне Google Play нажмите «Подробнее -> Всё равно установить».</p>
+          <div style="margin-top:auto;padding-top:8px">
+            <a class="btn-white" href="https://github.com/Wasyliy/PetrSU.Widgets/releases/latest" style="width:100%;justify-content:center">Скачать Android APK v3.4.1</a>
+          </div>
         </div>
-        <div class="card">
-          <h3>Приватность и безопасность</h3>
-          <p>В приложении нет аналитики, трекеров, рекламы и предустановленных личных данных. Все заметки, группа, подгруппы и cookies ИАИС хранятся строго локально на вашем устройстве.</p>
-          <p style="margin-top:6px">Подписанный release-APK с R8-оптимизацией и запретом незашифрованного HTTP-трафика.</p>
-          <div style="margin-top:auto;padding-top:12px">
-            <a class="btn btn-ghost" href="https://github.com/Wasyliy/PetrSU.Widgets" style="width:100%">Проверить исходный код на GitHub</a>
+        <div class="install-card">
+          <h3>iPhone / iPad (iOS PWA)</h3>
+          <p>Полноценное веб-приложение работает без App Store, кэшируется офлайн и ставится как иконка на рабочий стол:</p>
+          <ol>
+            <li>Откройте веб-приложение в Safari.</li>
+            <li>Нажмите «Поделиться» в нижней панели.</li>
+            <li>Выберите «На экран Домой» и нажмите «Добавить».</li>
+          </ol>
+          <div style="margin-top:auto;padding-top:8px">
+            <a class="btn-glass" href="./app/" style="width:100%;justify-content:center">Открыть веб-приложение</a>
           </div>
         </div>
       </div>
@@ -340,15 +414,102 @@
   </footer>
 
   <script>
-    function setStyle(mode, btn) {
-      const w = document.getElementById('demoWidget');
-      w.className = 'glass-widget' + (mode === 'glass' ? '' : ' ' + mode);
-      document.querySelectorAll('.stage-tabs .chip').forEach((c) => c.classList.remove('active'));
-      btn.classList.add('active');
+    const VIEWS = {
+      today: `
+        <div class="sc-grid">
+          <div class="sc-hero">
+            <div>
+              <div class="sc-top"><span>Сейчас · Знаменатель</span><span>ещё 25 мин</span></div>
+              <div class="sc-title" style="margin-top:8px">Языки программирования высокого уровня</div>
+              <div class="sc-sub" style="margin-top:4px">Ермаков Владислав Александрович · Лабораторные занятия 1</div>
+            </div>
+            <div>
+              <div class="sc-room-row">
+                <span class="sc-room">341 ГК</span>
+                <span class="sc-route">08:00–09:35</span>
+              </div>
+              <div class="sc-addr" style="margin:4px 0 12px">пр. Ленина, 33 · Главный корпус</div>
+              <svg viewBox="0 0 320 18" width="100%" height="18" aria-hidden="true">
+                <line x1="204" y1="9" x2="316" y2="9" stroke="rgba(184,203,250,0.34)" stroke-width="3.2" stroke-linecap="round"/>
+                <path d="M4 9 Q 16 2, 28 9 T 52 9 T 76 9 T 100 9 T 124 9 T 148 9 T 172 9 T 196 9" fill="none" stroke="#c3d3ff" stroke-width="3.6" stroke-linecap="round"/>
+              </svg>
+              <div class="sc-times"><span>08:00</span><span>09:35</span></div>
+            </div>
+          </div>
+          <div class="tl">
+            <div class="tl-item">
+              <div class="tl-t">08:00<small>09:35</small></div>
+              <div class="tl-rail"><div class="tl-dot" style="background:#8cb2ff"></div><div class="tl-line"></div></div>
+              <div class="tl-box"><div class="tl-name">Языки программирования</div><div class="tl-meta">Ермаков В. А. · 341 ГК</div></div>
+            </div>
+            <div class="tl-item">
+              <div class="tl-t" style="color:#8cb2ff">09:45<small>11:20</small></div>
+              <div class="tl-rail"><div class="tl-dot" style="background:#b794f6"></div><div class="tl-line"></div></div>
+              <div class="tl-box now"><div class="tl-name">Безопасность жизнедеятельности</div><div class="tl-meta">Пашкова А. А. · 356 ГК</div></div>
+            </div>
+            <div class="tl-item">
+              <div class="tl-t">11:30<small>13:05</small></div>
+              <div class="tl-rail"><div class="tl-dot" style="background:#e2b95b"></div></div>
+              <div class="tl-box"><div class="tl-name">Дискретная математика</div><div class="tl-meta">Кузнецов В. А. · 361 ГК</div></div>
+            </div>
+          </div>
+        </div>`,
+      widget: `
+        <div class="sc-grid">
+          <div class="sc-hero glass" id="wDemo">
+            <div>
+              <div class="sc-top"><span>Жидкое стекло · Виджет</span><span>ещё 34 мин ↻</span></div>
+              <div class="sc-title" style="margin-top:8px">Математический анализ</div>
+              <div class="sc-sub" style="margin-top:4px">Лекция · Старков В. В.</div>
+            </div>
+            <div>
+              <div class="sc-room-row"><span class="sc-room">461 ГК</span><span class="sc-route">09:45–11:20</span></div>
+              <div style="font-size:12px;color:#ffd88a;font-weight:600;margin-top:8px">ДЕДЛАЙН: сдать расчётную работу</div>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;justify-content:center;gap:12px;padding:6px">
+            <div style="font-size:17px;font-weight:700">Полный конструктор виджета</div>
+            <div style="font-size:13.5px;color:#9ea5b4">Настраивайте прозрачность от 0 до 100%, стиль «Жидкое стекло», цвет фона, текста, акцента, скругление и отображение преподавателя.</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="ptab active" style="border:1px solid rgba(255,255,255,0.14)" onclick="document.getElementById('wDemo').className='sc-hero glass'">Жидкое стекло</button>
+              <button class="ptab" style="border:1px solid rgba(255,255,255,0.14)" onclick="document.getElementById('wDemo').className='sc-hero transparent'">Прозрачный</button>
+              <button class="ptab" style="border:1px solid rgba(255,255,255,0.14)" onclick="document.getElementById('wDemo').className='sc-hero'">Кобальт</button>
+            </div>
+          </div>
+        </div>`,
+      sport: `
+        <div class="sc-grid">
+          <div class="sc-hero" style="background:#1c3158">
+            <div class="sc-top"><span>ИАИС · Физкультура</span><span>Порог: 54 балла</span></div>
+            <div style="display:flex;align-items:center;gap:18px;margin:12px 0">
+              <div style="width:74px;height:74px;border-radius:99px;border:6px solid #f07b9a;display:grid;place-items:center;font-size:22px;font-weight:700">48</div>
+              <div>
+                <div style="font-size:17px;font-weight:700">Баллы за семестр</div>
+                <div style="font-size:13px;color:#c5d4ff">До зачёта ещё 6 баллов</div>
+              </div>
+            </div>
+            <div class="sc-sub">Походы: 2 · Доп. занятия: 24 · Прочая активность: 22</div>
+          </div>
+          <div style="display:flex;flex-direction:column;justify-content:center;gap:10px;padding:6px">
+            <div style="background:#1a1d26;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:12px">
+              <div style="font-size:13.5px;font-weight:600">Математический анализ</div>
+              <div style="font-size:12px;color:#8c94a6">Уведомление ИАИС · Выставлена оценка по контрольной</div>
+            </div>
+            <div style="background:#1a1d26;border:1px solid rgba(255,255,255,0.08);border-radius:14px;padding:12px">
+              <div style="font-size:13.5px;font-weight:600">Вечная сессия Google / Keycloak</div>
+              <div style="font-size:12px;color:#8c94a6">Вход сохраняется локально и не пропадает при обновлении</div>
+            </div>
+          </div>
+        </div>`
+    };
+
+    function switchPreview(key, btn) {
+      document.getElementById('showcase').innerHTML = VIEWS[key];
+      document.querySelectorAll('.preview-tabs .ptab').forEach((b) => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
     }
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
-    }
+    switchPreview('today');
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
   </script>
 </body>
 </html>
