@@ -12,6 +12,8 @@ export default function MapPage() {
   const [mapLoading, setMapLoading] = useState(false);
   const [mapError, setMapError] = useState(null);
   const [initialRoom, setInitialRoom] = useState('');
+  const [initialFrom, setInitialFrom] = useState('');
+  const [initialTo, setInitialTo] = useState('');
 
   const [query, setQuery] = useState('');
   const [copied, setCopied] = useState(null);
@@ -20,7 +22,11 @@ export default function MapPage() {
     try {
       const sp = new URLSearchParams(window.location.search);
       const r = sp.get('room');
+      const f = sp.get('from');
+      const t = sp.get('to');
       if (r) setInitialRoom(r);
+      if (f) setInitialFrom(f);
+      if (t) setInitialTo(t);
     } catch {}
   }, []);
 
@@ -84,7 +90,7 @@ export default function MapPage() {
         <h1 className="page-title">Корпуса и карта ГК</h1>
         <p className="page-sub">
           {iais.connected
-            ? 'Интерактивный план Главного корпуса (2 и −1 этажи) с маршрутами и список всех зданий ПетрГУ.'
+            ? 'Интерактивный план Главного корпуса (1–5 этажи) с маршрутами и список всех зданий ПетрГУ.'
             : 'Адреса корпусов ПетрГУ и маршруты до зданий. Поэтажная карта аудиторий открывается после входа в ИАИС.'}
         </p>
       </header>
@@ -106,7 +112,14 @@ export default function MapPage() {
               <span>{mapError}</span>
             </div>
           )}
-          {mapData && <GKFloorMap mapData={mapData} initialRoom={initialRoom} />}
+          {mapData && (
+            <GKFloorMap
+              mapData={mapData}
+              initialRoom={initialRoom}
+              initialFrom={initialFrom}
+              initialTo={initialTo}
+            />
+          )}
         </section>
       ) : (
         <section className="card gkm-lock-card" aria-label="Доступ к плану аудиторий ограничен">
@@ -119,7 +132,7 @@ export default function MapPage() {
               <b className="row-title">Интерактивная карта аудиторий скрыта</b>
             </div>
             <p className="xsmall muted" style={{ margin: 0, lineHeight: 1.5 }}>
-              В целях безопасности поэтажный план Главного корпуса (2 этаж и −1 этаж с раздевалкой) и
+              В целях безопасности поэтажный план Главного корпуса (1–5 этажи) и
               построение маршрутов доступны только студентам ПетрГУ после входа через ИАИС.
             </p>
           </div>

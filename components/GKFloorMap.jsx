@@ -3,21 +3,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 const CATEGORY_COLORS = {
-  hall: { fill: 'rgba(245, 158, 11, 0.16)', stroke: 'rgba(245, 158, 11, 0.55)', badge: '#d97706' },
-  food: { fill: 'rgba(249, 115, 22, 0.18)', stroke: 'rgba(249, 115, 22, 0.6)', badge: '#ea580c' },
-  wardrobe: { fill: 'rgba(59, 130, 246, 0.18)', stroke: 'rgba(59, 130, 246, 0.6)', badge: '#2563eb' },
-  admin: { fill: 'rgba(34, 197, 94, 0.14)', stroke: 'rgba(34, 197, 94, 0.45)', badge: '#16a34a' },
-  room: { fill: 'rgba(99, 102, 241, 0.15)', stroke: 'rgba(129, 140, 248, 0.48)', badge: '#4f46e5' },
-  stairs: { fill: 'rgba(148, 163, 184, 0.2)', stroke: 'rgba(148, 163, 184, 0.55)', badge: '#64748b' },
-  exit: { fill: 'rgba(16, 185, 129, 0.18)', stroke: 'rgba(16, 185, 129, 0.55)', badge: '#059669' },
+  room: { fill: 'rgba(91, 141, 239, 0.16)', stroke: 'rgba(124, 166, 245, 0.52)', badge: '#5B8DEF' },
+  lab: { fill: 'rgba(56, 189, 248, 0.16)', stroke: 'rgba(56, 189, 248, 0.52)', badge: '#38BDF8' },
+  hall: { fill: 'rgba(245, 158, 11, 0.17)', stroke: 'rgba(251, 191, 36, 0.55)', badge: '#F59E0B' },
+  food: { fill: 'rgba(251, 146, 60, 0.21)', stroke: 'rgba(251, 146, 60, 0.65)', badge: '#FB923C' },
+  admin: { fill: 'rgba(52, 211, 153, 0.13)', stroke: 'rgba(52, 211, 153, 0.46)', badge: '#34D399' },
+  wc: { fill: 'rgba(244, 114, 182, 0.17)', stroke: 'rgba(244, 114, 182, 0.58)', badge: '#F472B6' },
+  stairs: { fill: 'rgba(148, 163, 184, 0.19)', stroke: 'rgba(148, 163, 184, 0.52)', badge: '#94A3B8' },
+  exit: { fill: 'rgba(16, 185, 129, 0.20)', stroke: 'rgba(52, 211, 153, 0.62)', badge: '#10B981' },
 };
 
 function floorShort(f) {
-  return f < 0 ? `${f} эт.` : `${f} эт.`;
+  return `${f} эт.`;
 }
 
 function floorFull(f) {
-  return f === -1 ? '−1 этаж (подвал)' : `${f} этаж`;
+  return `${f} этаж`;
 }
 
 function placeCenter(p) {
@@ -168,9 +169,51 @@ function matchPlace(place, query) {
   return false;
 }
 
-export default function GKFloorMap({ mapData, initialRoom = '' }) {
-  const { meta, categories, floors, graph } = mapData;
-  const floorList = meta.availableFloors; // [2, -1]
+function detectBuildingId(raw = '') {
+  const s = String(raw || '').toLowerCase();
+  if (s.includes('анохин') || s.includes('ук-1') || s.includes('ук 1') || s.includes('ук1') || s.includes('корп. 1')) {
+    return 'uk1';
+  }
+  return 'gk';
+}
+
+function cleanRoomQuery(raw = '') {
+  return String(raw || '')
+    .replace(/\s*(ГК|УК-?1|УК\s*1|Анохина\s*,?\s*20|Ленина\s*,?\s*33)\s*/gi, ' ')
+    .replace(/^(ауд\.?|каб\.?)\s*/i, '')
+    .trim();
+}
+
+export default function GKFloorMap({ mapData, initialRoom = '', initialFrom = '', initialTo = '' }) {
+  const { meta, categories } = mapData;
+  const buildings = mapData.buildings || {
+    gk: {
+      id: 'gk',
+      code: 'ГК',
+      name: meta.building || 'Главный корпус',
+      address: meta.address || 'пр. Ленина, 33',
+      worldW: meta.worldW || 1200,
+      worldH: meta.worldH || 760,
+      metersPerUnit: meta.metersPerUnit || 0.12,
+      availableFloors: meta.availableFloors || [5, 4, 3, 2, 1],
+      defaultFloor: 1,
+      defaultStartId: 'gk-1-main-entrance',
+      defaultEndId: 'gk-2-canteen',
+      floors: mapData.floors,
+      graph: mapData.graph,
+    },
+  };
+  const buildingList = Object.values(buildings);
+
+  const [buildingId, setBuildingId] = useState(() =>
+    detectBuildingId(initialTo || initialRoom || initialFrom || 'gk')
+  );
+  const [bldgMenuOpen, setBldgMenuOpen] = useState(false);
+
+  const activeBuilding = buildings[buildingId] || buildingList[0];
+  const floors = activeBuilding.floors;
+  const graph = activeBuilding.graph;
+  const floorList = activeBuilding.availableFloors;
 
   const allPlaces = useMemo(() => {
     const out = [];
@@ -183,7 +226,7 @@ export default function GKFloorMap({ mapData, initialRoom = '' }) {
 
   const adj = useMemo(() => buildAdjacency(graph), [graph]);
 
-  const [floor, setFloor] = useState(2);
+  const [floor, setFloor] = useState(activeBuilding.defaultFloor || 1);
   const [selected, setSelected] = useState(null);
   const [activeCategory, setActiveCategory] = useState(null);
 
@@ -208,10 +251,11 @@ export default function GKFloorMap({ mapData, initialRoom = '' }) {
     const el = viewportRef.current;
     if (!el) return;
     const rect = el.getBoundingClientRect();
-    // SVG viewBox is 1000 x 720
-    const baseScale = Math.min(rect.width / 1000, rect.height / 720);
-    const svgW = 1000 * baseScale;
-    const svgH = 720 * baseScale;
+    const worldW = meta.worldW || 1200;
+    const worldH = meta.worldH || 760;
+    const baseScale = Math.min(rect.width / worldW, rect.height / worldH);
+    const svgW = worldW * baseScale;
+    const svgH = worldH * baseScale;
     const offsetX = (rect.width - svgW) / 2;
     const offsetY = (rect.height - svgH) / 2;
 
@@ -221,16 +265,43 @@ export default function GKFloorMap({ mapData, initialRoom = '' }) {
     const tx = rect.width / 2 - px * targetScale;
     const ty = rect.height / 2 - py * targetScale;
     setView({ x: tx, y: ty, scale: targetScale });
-  }, []);
+  }, [meta.worldW, meta.worldH]);
 
   const resetView = useCallback(() => {
     setView({ x: 0, y: 0, scale: 1 });
   }, []);
 
-  // Поддержка ?room=... из расписания
+  // Поддержка ?room=... и ?from=...&to=... из расписания (маршрут до пары)
   useEffect(() => {
+    if (initialTo) {
+      const targetBldg = detectBuildingId(initialTo);
+      if (targetBldg !== buildingId && buildings[targetBldg]) {
+        setBuildingId(targetBldg);
+        return;
+      }
+      const endClean = cleanRoomQuery(initialTo);
+      const endHit = allPlaces.find((p) => matchPlace(p, endClean));
+      if (endHit) {
+        let startHit = null;
+        if (initialFrom && detectBuildingId(initialFrom) === targetBldg) {
+          const startClean = cleanRoomQuery(initialFrom);
+          startHit = allPlaces.find((p) => matchPlace(p, startClean)) || null;
+        }
+        if (!startHit || startHit.id === endHit.id) {
+          startHit =
+            allPlaces.find((p) => p.id === activeBuilding.defaultStartId) ||
+            allPlaces.find((p) => p.id !== endHit.id);
+        }
+        setRouteStart(startHit);
+        setRouteEnd(endHit);
+        setRouteMode(true);
+        setSelected(null);
+        setFloor(startHit?.floor || endHit.floor);
+        return;
+      }
+    }
     if (!initialRoom) return;
-    const clean = initialRoom.replace(/\s*ГК$/i, '').trim();
+    const clean = cleanRoomQuery(initialRoom);
     const hit = allPlaces.find((p) => matchPlace(p, clean));
     if (hit) {
       setFloor(hit.floor);
@@ -238,13 +309,13 @@ export default function GKFloorMap({ mapData, initialRoom = '' }) {
       const c = placeCenter(hit);
       setTimeout(() => centerOnBox(c.x, c.y, 1.5), 60);
     }
-  }, [initialRoom, allPlaces, centerOnBox]);
+  }, [initialRoom, initialFrom, initialTo, buildingId, allPlaces, activeBuilding.defaultStartId, centerOnBox]);
 
   // Построение маршрута
   const route = useMemo(() => {
     if (!routeMode || !routeStart || !routeEnd) return null;
-    return buildRouteSteps(routeStart, routeEnd, graph, adj, meta.metersPerUnit || 0.14);
-  }, [routeMode, routeStart, routeEnd, graph, adj, meta.metersPerUnit]);
+    return buildRouteSteps(routeStart, routeEnd, graph, adj, activeBuilding.metersPerUnit || 0.12);
+  }, [routeMode, routeStart, routeEnd, graph, adj, activeBuilding.metersPerUnit]);
 
   useEffect(() => {
     setStepIdx(0);
@@ -300,11 +371,8 @@ export default function GKFloorMap({ mapData, initialRoom = '' }) {
   }, [selected, floors, graph, adj, meta.metersPerUnit]);
 
   const startRouteTo = (targetPlace) => {
-    // По умолчанию точка А — гардероб (-1 этаж), если цель на 2 этаже, или центральная лестница (2 этаж), если цель в подвале
     const defaultStart =
-      targetPlace.floor === 2
-        ? allPlaces.find((p) => p.id === 'm1-wardrobe-west') || allPlaces[0]
-        : allPlaces.find((p) => p.id === '2-central-stairs') || allPlaces[0];
+      allPlaces.find((p) => p.id === activeBuilding.defaultStartId) || allPlaces[0];
 
     setRouteStart(defaultStart.id === targetPlace.id ? allPlaces.find((p) => p.id !== targetPlace.id) : defaultStart);
     setRouteEnd(targetPlace);
@@ -312,6 +380,24 @@ export default function GKFloorMap({ mapData, initialRoom = '' }) {
     setSelected(null);
     setSearchOpen(false);
     setPickingSlot(null);
+  };
+
+  const switchBuilding = (nextId) => {
+    if (nextId === buildingId || !buildings[nextId]) {
+      setBldgMenuOpen(false);
+      return;
+    }
+    setBuildingId(nextId);
+    setBldgMenuOpen(false);
+    setFloor(buildings[nextId].defaultFloor || 1);
+    setSelected(null);
+    setActiveCategory(null);
+    setRouteMode(false);
+    setRouteStart(null);
+    setRouteEnd(null);
+    setSearchOpen(false);
+    setSearchQuery('');
+    resetView();
   };
 
   const handleSelectPlace = (place) => {
@@ -382,8 +468,8 @@ export default function GKFloorMap({ mapData, initialRoom = '' }) {
     zoomBy(factor);
   };
 
-  const currentFloor = floors[floor];
-  const scaleMeters = Math.max(5, Math.round((70 * (meta.metersPerUnit || 0.14)) / view.scale));
+  const currentFloor = floors[floor] || floors[floorList[floorList.length - 1]];
+  const scaleMeters = Math.max(5, Math.round((70 * (activeBuilding.metersPerUnit || 0.12)) / view.scale));
 
   // SVG путь активного сегмента маршрута
   const routePolyline = useMemo(() => {
@@ -393,8 +479,46 @@ export default function GKFloorMap({ mapData, initialRoom = '' }) {
 
   return (
     <div className="gkm-root">
-      {/* Верхняя плавающая панель: поиск + чипы категорий */}
+      {/* Верхняя плавающая панель: выбор корпуса + поиск + чипы категорий */}
       <div className="gkm-topbar gkm-floating">
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+          <div style={{ position: 'relative' }}>
+            <button
+              type="button"
+              className="gkm-chip"
+              style={{ height: 38, padding: '0 12px', fontWeight: 600 }}
+              onClick={() => {
+                setBldgMenuOpen((o) => !o);
+                setSearchOpen(false);
+              }}
+            >
+              <span>{activeBuilding.name}</span>
+              <span style={{ opacity: 0.6, fontWeight: 400 }}>· {activeBuilding.address}</span>
+              <span style={{ opacity: 0.7 }}>▾</span>
+            </button>
+            {bldgMenuOpen && (
+              <div className="gkm-dropdown" style={{ position: 'absolute', top: 44, left: 0, minWidth: 260, zIndex: 40 }}>
+                <div className="gkm-dropdown-list">
+                  {buildingList.map((b) => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      className="gkm-dropdown-item"
+                      style={b.id === buildingId ? { background: 'rgba(59,130,246,0.16)' } : undefined}
+                      onClick={() => switchBuilding(b.id)}
+                    >
+                      <span className="gkm-dropdown-text">
+                        <b>{b.name}</b>
+                        <span className="mono">{b.address} · {b.availableFloors.length} эт.</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
         {!routeMode ? (
           <div className="gkm-search-wrap">
             <div className="gkm-search-box">
@@ -436,7 +560,7 @@ export default function GKFloorMap({ mapData, initialRoom = '' }) {
                 </div>
                 {searchResults.length === 0 ? (
                   <div className="gkm-dropdown-empty">
-                    Ничего не найдено. Доступны 2 и −1 этажи ГК.
+                    Ничего не найдено. Попробуйте номер аудитории (1–5 этажи ГК).
                   </div>
                 ) : (
                   <div className="gkm-dropdown-list">
@@ -621,8 +745,8 @@ export default function GKFloorMap({ mapData, initialRoom = '' }) {
               className="gkm-chip gkm-chip-route"
               onClick={() => {
                 setRouteMode(true);
-                setRouteStart(allPlaces.find((p) => p.id === 'm1-wardrobe-west') || allPlaces[0]);
-                setRouteEnd(allPlaces.find((p) => p.id === '2-canteen') || allPlaces[1]);
+                setRouteStart(allPlaces.find((p) => p.id === activeBuilding.defaultStartId) || allPlaces[0]);
+                setRouteEnd(allPlaces.find((p) => p.id === activeBuilding.defaultEndId) || allPlaces[1]);
                 setSelected(null);
                 setSearchOpen(false);
               }}
@@ -707,6 +831,7 @@ export default function GKFloorMap({ mapData, initialRoom = '' }) {
                 return (
                   <g
                     key={p.id}
+                    style={p.mezzanine ? { opacity: isDimmed ? 0.14 : 0.48 } : undefined}
                     className={
                       'gkm-place' +
                       (isSelected || isRouteEndpoint ? ' selected' : '') +
@@ -728,6 +853,7 @@ export default function GKFloorMap({ mapData, initialRoom = '' }) {
                       fill={palette.fill}
                       stroke={isSelected || isRouteEndpoint ? '#3b82f6' : isFiltered ? '#ffffff' : palette.stroke}
                       strokeWidth={isSelected || isRouteEndpoint ? 3 : isFiltered ? 2.2 : 1.2}
+                      strokeDasharray={p.mezzanine ? '4 3' : undefined}
                     />
                     <text
                       x={c.x}
@@ -927,10 +1053,7 @@ export default function GKFloorMap({ mapData, initialRoom = '' }) {
       {/* Нижняя полоса статуса этажей */}
       <div className="gkm-status-bar">
         <span className="xsmall muted">
-          <b>{meta.building} ({meta.address})</b> · {currentFloor.subtitle}
-        </span>
-        <span className="xsmall muted mono">
-          Этажи 1, 3, 4 — скоро
+          <b>{activeBuilding.name} ({activeBuilding.address})</b> · {currentFloor.subtitle}
         </span>
       </div>
     </div>

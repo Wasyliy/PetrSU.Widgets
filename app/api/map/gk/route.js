@@ -1,5 +1,5 @@
 import { getSession } from '@/lib/iais';
-import { GK_CATEGORIES, GK_FLOORS, GK_MAP_META, GK_NAV_GRAPH } from '@/lib/gk-map-data';
+import { GK_BUILDINGS, GK_CATEGORIES, GK_FLOORS, GK_MAP_META, GK_NAV_GRAPH } from '@/lib/gk-map-data';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +22,7 @@ export async function GET(req) {
     {
       meta: GK_MAP_META,
       categories: GK_CATEGORIES,
+      buildings: GK_BUILDINGS,
       floors: GK_FLOORS,
       graph: GK_NAV_GRAPH,
     },

@@ -247,6 +247,8 @@ fun PetrsuApp() {
     var loading by remember { mutableStateOf(group.isNotBlank() && bundle == null) }
     var error by remember { mutableStateOf<String?>(null) }
     var activeLessonSheet by remember { mutableStateOf<Pair<Lesson, String>?>(null) }
+    var mapRouteFrom by remember { mutableStateOf<String?>(null) }
+    var mapRouteTo by remember { mutableStateOf<String?>(null) }
 
     fun reload(targetGroup: String = group) {
         if (targetGroup.isBlank()) return
@@ -402,9 +404,15 @@ fun PetrsuApp() {
                                     p = p, group = group, bundle = bundle, colors = colors, subgroups = subgroups,
                                     notes = notes, attended = attended, loading = loading, error = error,
                                     reducedMotion = reducedMotion,
+                                    isIaisLoggedIn = isIaisLoggedIn,
                                     onRefresh = { reload() },
                                     onOpenDrawer = backToMore,
                                     onLessonClick = { l, d -> activeLessonSheet = l to d },
+                                    onRouteToLesson = { fromRoom, toRoom ->
+                                        mapRouteFrom = fromRoom
+                                        mapRouteTo = toRoom
+                                        subTab = 9
+                                    },
                                 )
                                 1 -> ScheduleScreen(
                                     p = p, group = group, bundle = bundle, colors = colors, subgroups = subgroups,
@@ -568,8 +576,14 @@ fun PetrsuApp() {
                                 )
                                 9 -> GkMapScreen(
                                     p = p,
-                                    onOpenDrawer = backToMore,
+                                    onOpenDrawer = {
+                                        mapRouteFrom = null
+                                        mapRouteTo = null
+                                        backToMore()
+                                    },
                                     onOpenIais = { goMainPage(2) },
+                                    initialFromRoom = mapRouteFrom,
+                                    initialToRoom = mapRouteTo,
                                 )
                                 else -> { subTab = null }
                             }
@@ -829,9 +843,11 @@ fun TodayScreen(
     loading: Boolean,
     error: String?,
     reducedMotion: Boolean,
+    isIaisLoggedIn: Boolean,
     onRefresh: () -> Unit,
     onOpenDrawer: () -> Unit,
     onLessonClick: (Lesson, String) -> Unit,
+    onRouteToLesson: (fromRoom: String?, toRoom: String) -> Unit,
 ) {
     val todayDateStr = remember { LocalDate.now().format(PetrsuRepository.DATE_FMT) }
     val currentOrNext = remember(bundle, subgroups) { bundle?.let { PetrsuRepository.findCurrentOrNext(it, subgroups) } }
@@ -910,6 +926,48 @@ fun TodayScreen(
                         }
                         if (heroNote != null) {
                             Text("${tagLabel(heroNote.tag)}: ${heroNote.text}", color = tagColor(heroNote.tag), fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                        if (isIaisLoggedIn) {
+                            val nextAfterCurrent = remember(currentOrNext, todayLessons) {
+                                if (!currentOrNext.isNow) null
+                                else todayLessons.firstOrNull { it.startMinutes() >= l.endMinutes() && it.cleanClassroom().isNotBlank() }
+                            }
+                            val routeTargetRoom = nextAfterCurrent?.cleanClassroom() ?: l.cleanClassroom().takeIf { it.isNotBlank() }
+                            if (routeTargetRoom != null) {
+                                val fromRoom = if (nextAfterCurrent != null) l.cleanClassroom().takeIf { it.isNotBlank() } else null
+                                val routeBtnLabel = if (nextAfterCurrent != null) {
+                                    "Маршрут к след. паре: ${l.cleanClassroom()} → ${nextAfterCurrent.cleanClassroom()}"
+                                } else {
+                                    "Маршрут до пары (${routeTargetRoom})"
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color.White.copy(alpha = 0.14f),
+                                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .clickable { onRouteToLesson(fromRoom, routeTargetRoom) },
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Icon(Icons.Rounded.Directions, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                        Text(
+                                            routeBtnLabel,
+                                            color = Color.White,
+                                            fontSize = 12.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = Color.White.copy(alpha = 0.75f), modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            }
                         }
                         Spacer(Modifier.height(4.dp))
                         AnimatedWavyProgress(progress = currentOrNext.progress, animated = currentOrNext.isNow && !reducedMotion)
@@ -1675,7 +1733,7 @@ fun ProfileScreen(
             add(ServiceShortcut(3, "Статистика", "Пары и челленджи", Icons.Rounded.EmojiEvents, p.accent))
             add(ServiceShortcut(5, "Виджет", "Стиль и стекло", Icons.Rounded.Widgets, p.accent))
             if (isIaisLoggedIn) {
-                add(ServiceShortcut(9, "Карта ГК", "2 и −1 этажи", Icons.Rounded.Map, p.accent))
+                add(ServiceShortcut(9, "Карта корпусов", "ГК и Анохина, 20", Icons.Rounded.Map, p.accent))
             }
             if (isAdmin) {
                 add(ServiceShortcut(8, "Админ-панель", "Модерация · 2621142", Icons.Rounded.AdminPanelSettings, Color(0xFF52D18A)))

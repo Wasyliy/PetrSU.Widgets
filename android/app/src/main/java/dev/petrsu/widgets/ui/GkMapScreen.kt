@@ -2,6 +2,12 @@ package dev.petrsu.widgets.ui
 
 import android.graphics.Paint
 import android.graphics.Typeface
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -48,39 +54,6 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-private data class GkCategory(val id: String, val label: String, val color: Color)
-
-private data class GkPlace(
-    val id: String,
-    val floor: Int,
-    val code: String,
-    val name: String,
-    val category: String,
-    val x: Float,
-    val y: Float,
-    val w: Float,
-    val h: Float,
-    val doorNode: String,
-    val description: String,
-    val aliases: List<String> = emptyList(),
-    val popular: Boolean = false,
-) {
-    val cx: Float get() = x + w / 2f
-    val cy: Float get() = y + h / 2f
-}
-
-private data class GkRect(val x: Float, val y: Float, val w: Float, val h: Float)
-
-private data class GkNavNode(
-    val id: String,
-    val floor: Int,
-    val x: Float,
-    val y: Float,
-    val stairLabel: String? = null,
-)
-
-private data class GkEdge(val a: String, val b: String, val customWeight: Float? = null)
-
 private data class GkRouteStep(
     val index: Int,
     val floor: Int,
@@ -100,207 +73,21 @@ private data class GkRouteResult(
     val minutes: Int,
 )
 
-private object GkMapRepository {
-    const val WORLD_W = 1000f
-    const val WORLD_H = 720f
-    const val METERS_PER_UNIT = 0.14f
-
-    val availableFloors = listOf(2, -1)
-
-    val categories = listOf(
-        GkCategory("hall", "Залы и парки", Color(0xFFF59E0B)),
-        GkCategory("food", "Еда", Color(0xFFF97316)),
-        GkCategory("wardrobe", "Раздевалка", Color(0xFF3B82F6)),
-        GkCategory("admin", "Кабинеты", Color(0xFF22C55E)),
-        GkCategory("room", "Аудитории", Color(0xFF6366F1)),
-        GkCategory("stairs", "Лестницы", Color(0xFF94A3B8)),
-        GkCategory("exit", "Выходы", Color(0xFF10B981)),
-    )
-
+private object GkMapRouter {
     fun categoryColor(cat: String): Color =
-        categories.firstOrNull { it.id == cat }?.color ?: Color(0xFF6366F1)
+        GkMapData.categories.firstOrNull { it.id == cat }?.color ?: Color(0xFF5B8DEF)
 
-    fun floorLabel(f: Int): String = if (f == -1) "−1 этаж (подвал)" else "$f этаж"
-    fun floorShort(f: Int): String = if (f == -1) "-1" else "$f"
-
-    fun footprints(floor: Int): List<GkRect> = when (floor) {
-        2 -> listOf(
-            GkRect(88f, 260f, 108f, 194f),
-            GkRect(92f, 454f, 130f, 178f),
-            GkRect(196f, 428f, 572f, 98f),
-            GkRect(498f, 44f, 114f, 384f),
-            GkRect(756f, 266f, 116f, 368f),
-        )
-        -1 -> listOf(
-            GkRect(136f, 286f, 180f, 140f),
-            GkRect(316f, 336f, 144f, 76f),
-            GkRect(460f, 314f, 98f, 98f),
-            GkRect(498f, 66f, 114f, 248f),
-            GkRect(520f, 412f, 96f, 156f),
-            GkRect(416f, 568f, 258f, 64f),
-        )
-        else -> emptyList()
+    fun detectBuildingId(raw: String?): String {
+        val s = raw?.lowercase().orEmpty()
+        return if ("анохин" in s || "ук-1" in s || "ук 1" in s || "ук1" in s || "корп. 1" in s) "uk1" else "gk"
     }
 
-    fun corridors(floor: Int): List<GkRect> = when (floor) {
-        2 -> listOf(
-            GkRect(132f, 274f, 22f, 204f),
-            GkRect(132f, 468f, 696f, 20f),
-            GkRect(546f, 60f, 20f, 418f),
-            GkRect(806f, 280f, 22f, 340f),
-        )
-        -1 -> listOf(
-            GkRect(204f, 298f, 22f, 118f),
-            GkRect(204f, 356f, 364f, 24f),
-            GkRect(548f, 78f, 20f, 290f),
-            GkRect(548f, 374f, 20f, 230f),
-            GkRect(428f, 584f, 140f, 20f),
-        )
-        else -> emptyList()
-    }
-
-    val allPlaces: List<GkPlace> = listOf(
-        // === 2 этаж ===
-        GkPlace("2-act-hall", 2, "АЗ", "Актовый зал", "hall", 98f, 526f, 118f, 98f, "n2-left-hall", "Большой актовый зал ПетрГУ в левом крыле 2-го этажа.", listOf("актовый", "зал"), true),
-        GkPlace("2-gp", 2, "ГП", "Гуманитарный парк", "hall", 96f, 404f, 34f, 58f, "n2-left-junc", "Гуманитарный парк ПетрГУ у левой лестницы.", listOf("гп", "парк", "коворкинг"), true),
-        GkPlace("2-left-stairs", 2, "Л1", "Левая лестница", "stairs", 156f, 416f, 38f, 48f, "n2-left-stairs", "Основная лестница левого крыла (рядом тактильный стенд).", listOf("лестница", "вход")),
-        GkPlace("2-left-north-rooms", 2, "201–216", "Аудитории левого крыла", "room", 96f, 292f, 34f, 108f, "n2-left-mid", "Учебные аудитории вдоль ул. Анохина.", listOf("201", "202", "204", "206", "208", "210", "212", "214", "216")),
-        GkPlace("2-left-east-rooms", 2, "217–224", "Кабинеты левого крыла", "room", 156f, 292f, 34f, 118f, "n2-left-mid", "Кабинеты восточной стороны левого крыла.", listOf("217", "218", "220", "222", "224")),
-        GkPlace("2-left-top-exit", 2, "ЗВ", "Запасная лестница (левое крыло)", "exit", 132f, 264f, 56f, 24f, "n2-left-top", "Запасной выход левого крыла.", listOf("выход")),
-
-        GkPlace("2-rector", 2, "Р", "Кабинет ректора", "admin", 204f, 432f, 54f, 34f, "n2-c1", "Кабинет ректора ПетрГУ.", listOf("ректор", "ректорат")),
-        GkPlace("2-priemnaya", 2, "П", "Приёмная ректора", "admin", 260f, 432f, 28f, 34f, "n2-c1", "Приёмная ректора и первого проректора.", listOf("приемная")),
-        GkPlace("2-first-prorector", 2, "ПП", "Первый проректор", "admin", 290f, 432f, 34f, 34f, "n2-c2", "Кабинет первого проректора.", listOf("проректор")),
-        GkPlace("2-museum", 2, "МУЗ", "Музей истории ПетрГУ", "hall", 326f, 432f, 54f, 34f, "n2-c3", "Музей истории Петрозаводского государственного университета.", listOf("музей"), true),
-        GkPlace("2-ao", 2, "АО", "Информационно-аналитический отдел", "admin", 382f, 432f, 28f, 34f, "n2-c4", "Информационно-аналитический отдел."),
-        GkPlace("2-sv", 2, "СВ", "Служба внутреннего контроля", "admin", 412f, 432f, 24f, 34f, "n2-c4", "Служба внутреннего контроля."),
-        GkPlace("2-vr", 2, "ВР", "Ведущий редактор", "admin", 438f, 432f, 24f, 34f, "n2-c5", "Кабинет ведущего редактора."),
-        GkPlace("2-org", 2, "О", "Орготдел", "admin", 464f, 432f, 24f, 34f, "n2-c5", "Организационный отдел."),
-        GkPlace("2-central-stairs", 2, "Л2", "Центральная лестница", "stairs", 490f, 430f, 30f, 36f, "n2-c-stairs", "Центральная лестница, связывающая 2-й этаж с вестибюлем и подвалом (−1 этаж).", listOf("центральная", "лестница")),
-        GkPlace("2-archive", 2, "АР", "Архив", "admin", 522f, 432f, 22f, 34f, "n2-north-junc", "Архив университета."),
-        GkPlace("2-north-stairs", 2, "Л3", "Лестница у крыла столовой", "stairs", 568f, 414f, 38f, 52f, "n2-north-stairs", "Лестница у примыкания северного крыла (столовая)."),
-        GkPlace("2-center-east-north", 2, "240–254", "Аудитории центра (восток)", "room", 616f, 432f, 146f, 34f, "n2-c7", "Учебные аудитории восточной части центрального коридора.", listOf("240", "242", "244", "245", "246", "248", "250", "252", "254")),
-
-        GkPlace("2-ps", 2, "ПС", "Пресс-служба", "admin", 282f, 490f, 42f, 32f, "n2-c2", "Пресс-служба ПетрГУ."),
-        GkPlace("2-conf", 2, "КЗ", "Конференц-зал", "hall", 326f, 490f, 88f, 32f, "n2-c3", "Конференц-зал в центральной части 2-го этажа.", listOf("конференц"), true),
-        GkPlace("2-kk", 2, "КК", "Кабинет КК", "admin", 416f, 490f, 36f, 32f, "n2-c4", "Служебный кабинет рядом с конференц-залом."),
-        GkPlace("2-yuo", 2, "ЮО", "Юридический отдел", "admin", 454f, 490f, 34f, 32f, "n2-c5", "Юридический отдел ПетрГУ."),
-        GkPlace("2-po", 2, "ПО", "Профком обучающихся", "admin", 490f, 490f, 34f, 32f, "n2-c-stairs", "Профком обучающихся ПетрГУ — справки, матпомощь, билеты.", listOf("профком", "профсоюз"), true),
-        GkPlace("2-kanc", 2, "К", "Канцелярия", "admin", 526f, 490f, 28f, 32f, "n2-north-junc", "Канцелярия университета."),
-        GkPlace("2-pv", 2, "ПВ", "Проректор по воспитательной работе", "admin", 556f, 490f, 46f, 32f, "n2-north-junc", "Проректор по воспитательной и социальной работе."),
-        GkPlace("2-center-east-south", 2, "231–239", "Аудитории 231–239", "room", 616f, 490f, 146f, 32f, "n2-c7", "Учебные аудитории южной стороны центрального коридора.", listOf("231", "233", "235", "237", "239")),
-
-        GkPlace("2-zav", 2, "З", "Заведующие корпусом", "admin", 568f, 346f, 38f, 52f, "n2-north-1", "Кабинет заведующих главным корпусом."),
-        GkPlace("2-north-mid-rooms", 2, "260–276", "Аудитории северного крыла", "room", 504f, 170f, 40f, 228f, "n2-north-2", "Кабинеты и учебные аудитории северного крыла.", listOf("260", "262", "264", "266", "268", "270", "272", "274", "276")),
-        GkPlace("2-north-east-rooms", 2, "277–288", "Кабинеты северного крыла", "room", 568f, 170f, 38f, 172f, "n2-north-2", "Кабинеты восточной стороны северного крыла.", listOf("277", "278", "280", "282", "284", "286", "288")),
-        GkPlace("2-canteen", 2, "С", "Столовая", "food", 504f, 54f, 102f, 108f, "n2-north-top", "Студенческая столовая в северном крыле 2-го этажа.", listOf("столовая", "еда", "буфет", "обед"), true),
-
-        GkPlace("2-right-stairs", 2, "Л4", "Правая лестница", "stairs", 764f, 422f, 40f, 44f, "n2-right-junc", "Лестница правого крыла (связывает с южным крылом подвала)."),
-        GkPlace("2-right-north", 2, "255–259", "Аудитории правого крыла (север)", "room", 764f, 278f, 40f, 136f, "n2-right-top", "Аудитории северной части правого крыла.", listOf("255", "256", "257", "258", "259")),
-        GkPlace("2-right-east", 2, "290–298", "Аудитории правого крыла (восток)", "room", 830f, 278f, 36f, 344f, "n2-right-south", "Аудитории вдоль ул. Антикайнена.", listOf("290", "292", "294", "296", "298")),
-        GkPlace("2-right-south-exit", 2, "ЗВ2", "Выход правого крыла (юг)", "exit", 774f, 594f, 54f, 32f, "n2-right-bottom", "Торцевой эвакуационный выход правого крыла."),
-
-        // === −1 этаж (Подвал / Раздевалка) ===
-        GkPlace("m1-wardrobe-west", -1, "Г1", "Гардероб (основная раздевалка)", "wardrobe", 144f, 296f, 58f, 120f, "nm1-wardrobe-w", "Основная студенческая раздевалка Главного корпуса (−1 этаж).", listOf("гардероб", "раздевалка", "куртки", "подвал"), true),
-        GkPlace("m1-wardrobe-east", -1, "Г2", "Раздевалка (восточный зал)", "wardrobe", 230f, 296f, 78f, 56f, "nm1-wardrobe-e", "Вторая секция гардероба рядом с проходом к лестницам.", listOf("гардероб", "раздевалка"), true),
-        GkPlace("m1-exit-15", -1, "В15", "Выход 15 (гардероб, север)", "exit", 196f, 286f, 38f, 22f, "nm1-wardrobe-w", "Выход №15 из северной части гардероба.", listOf("15")),
-        GkPlace("m1-exit-5", -1, "В5", "Выход 5 (гардероб, запад)", "exit", 136f, 348f, 26f, 30f, "nm1-wardrobe-w", "Западный выход №5 из раздевалки.", listOf("5")),
-        GkPlace("m1-exit-16", -1, "В16", "Выход 16 (гардероб, юг)", "exit", 196f, 404f, 38f, 22f, "nm1-wardrobe-w", "Южный выход №16 из гардероба.", listOf("16")),
-        GkPlace("m1-exit-17", -1, "В17", "Выход 17", "exit", 248f, 392f, 56f, 28f, "nm1-wardrobe-e", "Выход №17 у восточного зала раздевалки.", listOf("17")),
-        GkPlace("m1-stairs-left", -1, "Л1", "Подъём к левой лестнице (Выход 13/14)", "stairs", 342f, 320f, 94f, 32f, "nm1-stairs-left", "Лестница из подвала к 1-му этажу и левому крылу 2-го этажа.", listOf("13", "14", "лестница")),
-        GkPlace("m1-stairs-center", -1, "Л2", "Центральная лестница (Выход 4/1)", "stairs", 472f, 318f, 72f, 34f, "nm1-stairs-center", "Главный подъём из подвала в центральный вестибюль и на 2-й этаж.", listOf("4", "1", "лестница"), true),
-        GkPlace("m1-exit-1", -1, "В1", "Выход 1 (восток)", "exit", 572f, 354f, 38f, 30f, "nm1-center-junc", "Восточный выход №1 у центрального перекрёстка подвала."),
-        GkPlace("m1-north-rooms", -1, "П-С", "Помещения северного крыла подвала", "room", 504f, 112f, 40f, 190f, "nm1-north-mid", "Помещения северного крыла подвала (выходы 7.1 и 7.3).", listOf("7.1", "7.3")),
-        GkPlace("m1-exit-7", -1, "В7", "Выход 7 (северный торец)", "exit", 526f, 70f, 58f, 28f, "nm1-north-top", "Северный торцевой выход №7 (под столовой).", listOf("7")),
-        GkPlace("m1-stairs-south", -1, "Л4", "Южная лестница (Выход 18/2)", "stairs", 524f, 472f, 86f, 36f, "nm1-stairs-south", "Лестничный узел южного крыла подвала (подъём к правому крылу 2-го этажа).", listOf("18", "2", "лестница")),
-        GkPlace("m1-exit-3", -1, "В3", "Выход 3", "exit", 516f, 544f, 46f, 32f, "nm1-south-bot", "Выход №3 в южной части подвала.", listOf("3")),
-        GkPlace("m1-exit-19", -1, "В19", "Выход 19 (южный торец)", "exit", 422f, 576f, 68f, 42f, "nm1-exit-19", "Южный выход №19 и помещения южного блока подвала.", listOf("19")),
-    )
-
-    val nodes: Map<String, GkNavNode> = listOf(
-        GkNavNode("n2-left-top", 2, 143f, 284f),
-        GkNavNode("n2-left-mid", 2, 143f, 352f),
-        GkNavNode("n2-left-junc", 2, 143f, 478f),
-        GkNavNode("n2-left-hall", 2, 143f, 526f),
-        GkNavNode("n2-left-stairs", 2, 175f, 478f, "Левая лестница"),
-        GkNavNode("n2-c1", 2, 245f, 478f),
-        GkNavNode("n2-c2", 2, 304f, 478f),
-        GkNavNode("n2-c3", 2, 362f, 478f),
-        GkNavNode("n2-c4", 2, 418f, 478f),
-        GkNavNode("n2-c5", 2, 468f, 478f),
-        GkNavNode("n2-c-stairs", 2, 505f, 478f, "Центральная лестница"),
-        GkNavNode("n2-north-junc", 2, 556f, 478f),
-        GkNavNode("n2-c7", 2, 686f, 478f),
-        GkNavNode("n2-north-stairs", 2, 556f, 440f, "Лестница у крыла столовой"),
-        GkNavNode("n2-north-1", 2, 556f, 372f),
-        GkNavNode("n2-north-2", 2, 556f, 256f),
-        GkNavNode("n2-north-top", 2, 556f, 158f),
-        GkNavNode("n2-right-junc", 2, 817f, 478f, "Правая лестница"),
-        GkNavNode("n2-right-top", 2, 817f, 344f),
-        GkNavNode("n2-right-south", 2, 817f, 544f),
-        GkNavNode("n2-right-bottom", 2, 817f, 604f),
-
-        GkNavNode("nm1-wardrobe-w", -1, 215f, 368f),
-        GkNavNode("nm1-wardrobe-e", -1, 274f, 368f),
-        GkNavNode("nm1-stairs-left", -1, 388f, 368f, "Подъём к левой лестнице"),
-        GkNavNode("nm1-stairs-center", -1, 506f, 368f, "Центральная лестница"),
-        GkNavNode("nm1-center-junc", -1, 558f, 368f),
-        GkNavNode("nm1-north-mid", -1, 558f, 210f),
-        GkNavNode("nm1-north-top", -1, 558f, 98f),
-        GkNavNode("nm1-stairs-south", -1, 558f, 490f, "Южная лестница"),
-        GkNavNode("nm1-south-bot", -1, 558f, 594f),
-        GkNavNode("nm1-exit-19", -1, 468f, 594f),
-    ).associateBy { it.id }
-
-    private val edges: List<GkEdge> = listOf(
-        GkEdge("n2-left-top", "n2-left-mid"),
-        GkEdge("n2-left-mid", "n2-left-junc"),
-        GkEdge("n2-left-junc", "n2-left-hall"),
-        GkEdge("n2-left-junc", "n2-left-stairs"),
-        GkEdge("n2-left-stairs", "n2-c1"),
-        GkEdge("n2-c1", "n2-c2"),
-        GkEdge("n2-c2", "n2-c3"),
-        GkEdge("n2-c3", "n2-c4"),
-        GkEdge("n2-c4", "n2-c5"),
-        GkEdge("n2-c5", "n2-c-stairs"),
-        GkEdge("n2-c-stairs", "n2-north-junc"),
-        GkEdge("n2-north-junc", "n2-c7"),
-        GkEdge("n2-c7", "n2-right-junc"),
-        GkEdge("n2-north-junc", "n2-north-stairs"),
-        GkEdge("n2-north-stairs", "n2-north-1"),
-        GkEdge("n2-north-1", "n2-north-2"),
-        GkEdge("n2-north-2", "n2-north-top"),
-        GkEdge("n2-right-junc", "n2-right-top"),
-        GkEdge("n2-right-junc", "n2-right-south"),
-        GkEdge("n2-right-south", "n2-right-bottom"),
-
-        GkEdge("nm1-wardrobe-w", "nm1-wardrobe-e"),
-        GkEdge("nm1-wardrobe-e", "nm1-stairs-left"),
-        GkEdge("nm1-stairs-left", "nm1-stairs-center"),
-        GkEdge("nm1-stairs-center", "nm1-center-junc"),
-        GkEdge("nm1-center-junc", "nm1-north-mid"),
-        GkEdge("nm1-north-mid", "nm1-north-top"),
-        GkEdge("nm1-center-junc", "nm1-stairs-south"),
-        GkEdge("nm1-stairs-south", "nm1-south-bot"),
-        GkEdge("nm1-south-bot", "nm1-exit-19"),
-
-        // Межэтажные лестницы (−1 ↔ 2 через 1 этаж)
-        GkEdge("nm1-stairs-left", "n2-left-stairs", 180f),
-        GkEdge("nm1-stairs-center", "n2-c-stairs", 165f),
-        GkEdge("nm1-stairs-south", "n2-right-junc", 195f),
-    )
-
-    private val adjacency: Map<String, List<Pair<String, Float>>> by lazy {
-        val map = mutableMapOf<String, MutableList<Pair<String, Float>>>()
-        nodes.keys.forEach { map[it] = mutableListOf() }
-        for (e in edges) {
-            val na = nodes[e.a] ?: continue
-            val nb = nodes[e.b] ?: continue
-            val w = e.customWeight ?: hypot((nb.x - na.x).toDouble(), (nb.y - na.y).toDouble()).toFloat()
-            map[e.a]?.add(e.b to w)
-            map[e.b]?.add(e.a to w)
-        }
-        map
+    fun cleanRoom(raw: String?): String {
+        if (raw.isNullOrBlank()) return ""
+        return raw
+            .replace(Regex("""\s*(ГК|УК-?1|УК\s*1|Анохина\s*,?\s*20|Ленина\s*,?\s*33)\s*""", RegexOption.IGNORE_CASE), " ")
+            .replace(Regex("""^(ауд\.?|каб\.?)\s*""", RegexOption.IGNORE_CASE), "")
+            .trim()
     }
 
     fun matches(p: GkPlace, rawQuery: String): Boolean {
@@ -312,7 +99,26 @@ private object GkMapRepository {
             p.aliases.any { it.lowercase().contains(q) }
     }
 
-    fun buildRoute(start: GkPlace, end: GkPlace): GkRouteResult? {
+    fun findBestPlace(building: CampusBuilding, rawRoom: String?): GkPlace? {
+        val q = cleanRoom(rawRoom).lowercase()
+        if (q.isEmpty()) return null
+        return building.places.firstOrNull { it.code.lowercase() == q }
+            ?: building.places.firstOrNull { it.aliases.any { a -> a.lowercase() == q } }
+            ?: building.places.firstOrNull { matches(it, q) }
+    }
+
+    fun buildRoute(building: CampusBuilding, start: GkPlace, end: GkPlace): GkRouteResult? {
+        val nodes = building.nodes
+        val adj = mutableMapOf<String, MutableList<Pair<String, Float>>>()
+        nodes.keys.forEach { adj[it] = mutableListOf() }
+        for (e in building.edges) {
+            val na = nodes[e.a] ?: continue
+            val nb = nodes[e.b] ?: continue
+            val w = e.customWeight ?: hypot((nb.x - na.x).toDouble(), (nb.y - na.y).toDouble()).toFloat()
+            adj[e.a]?.add(e.b to w)
+            adj[e.b]?.add(e.a to w)
+        }
+
         val dist = mutableMapOf(start.doorNode to 0f)
         val prev = mutableMapOf<String, String>()
         val visited = mutableSetOf<String>()
@@ -323,7 +129,7 @@ private object GkMapRepository {
             val (cur, d) = queue.removeAt(0)
             if (!visited.add(cur)) continue
             if (cur == end.doorNode) break
-            for ((to, w) in adjacency[cur].orEmpty()) {
+            for ((to, w) in adj[cur].orEmpty()) {
                 if (to in visited) continue
                 val nd = d + w
                 val old = dist[to]
@@ -343,7 +149,6 @@ private object GkMapRepository {
             cur = prev[cur]
         }
 
-        // Разбиение на шаги по этажам
         val grouped = mutableListOf<Pair<Int, MutableList<GkNavNode>>>()
         for (nid in pathIds) {
             val node = nodes[nid] ?: continue
@@ -366,26 +171,16 @@ private object GkMapRepository {
             val up = (nextFloor ?: fl) > fl
             val instruction = if (!isLast && nextFloor != null) {
                 val hint = segNodes.lastOrNull()?.stairLabel?.let { " ($it)" } ?: ""
-                val via = if (kotlin.math.abs(nextFloor - fl) > 1) " через 1 этаж" else ""
-                if (up) "По лестнице вверх на ${floorLabel(nextFloor)}$via$hint"
-                else "По лестнице вниз на ${floorLabel(nextFloor)}$via$hint"
+                if (up) "Поднимитесь на $nextFloor этаж$hint"
+                else "Спуститесь на $nextFloor этаж$hint"
             } else {
                 "К точке Б (${end.name})"
             }
 
-            GkRouteStep(
-                index = idx,
-                floor = fl,
-                points = pts,
-                isFirst = isFirst,
-                isLast = isLast,
-                targetFloor = nextFloor,
-                transitionUp = up,
-                instruction = instruction,
-            )
+            GkRouteStep(idx, fl, pts, isFirst, isLast, nextFloor, up, instruction)
         }
 
-        val meters = max(8, (totalUnits * METERS_PER_UNIT).roundToInt())
+        val meters = max(8, (totalUnits * building.metersPerUnit).roundToInt())
         val minutes = max(1, ceil(meters / 65.0).toInt())
         return GkRouteResult(start, end, steps, meters, minutes)
     }
@@ -396,6 +191,8 @@ fun GkMapScreen(
     p: AppPalette,
     onOpenDrawer: () -> Unit,
     onOpenIais: () -> Unit,
+    initialFromRoom: String? = null,
+    initialToRoom: String? = null,
 ) {
     val context = LocalContext.current
     val isIaisAuthorized = remember { IaisClient.isLoggedIn(context) }
@@ -416,7 +213,7 @@ fun GkMapScreen(
                 IconButton(onClick = onOpenDrawer) {
                     Icon(Icons.Rounded.ChevronLeft, contentDescription = "Назад", tint = p.textPrimary)
                 }
-                Text("Карта ГК", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                Text("Карта корпусов", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
             }
 
             Surface(
@@ -435,7 +232,7 @@ fun GkMapScreen(
                         Text("Доступ только через ИАИС", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
                     }
                     Text(
-                        "В целях безопасности интерактивная карта Главного корпуса (2 этаж и −1 этаж с раздевалкой) и прокладка маршрутов открываются только после входа в ИАИС.",
+                        "В целях безопасности интерактивные поэтажные планы корпусов ПетрГУ и построение маршрутов открываются только после входа в ИАИС.",
                         fontSize = 14.sp,
                         color = p.textMuted,
                         lineHeight = 20.sp,
@@ -454,9 +251,15 @@ fun GkMapScreen(
         return
     }
 
-    var floor by remember { mutableIntStateOf(2) }
-    var selected by remember { mutableStateOf<GkPlace?>(null) }
-    var activeCategory by remember { mutableStateOf<String?>(null) }
+    var buildingId by remember(initialToRoom, initialFromRoom) {
+        mutableStateOf(GkMapRouter.detectBuildingId(initialToRoom ?: initialFromRoom))
+    }
+    var buildingMenuOpen by remember { mutableStateOf(false) }
+    val building = remember(buildingId) { GkMapData.buildingById(buildingId) }
+
+    var floor by remember(buildingId) { mutableIntStateOf(1) }
+    var selected by remember(buildingId) { mutableStateOf<GkPlace?>(null) }
+    var activeCategory by remember(buildingId) { mutableStateOf<String?>(null) }
 
     var searchOpen by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -464,17 +267,51 @@ fun GkMapScreen(
     var routeMode by remember { mutableStateOf(false) }
     var routeStart by remember { mutableStateOf<GkPlace?>(null) }
     var routeEnd by remember { mutableStateOf<GkPlace?>(null) }
-    var pickingSlot by remember { mutableStateOf<String?>(null) } // "start" | "end"
+    var pickingSlot by remember { mutableStateOf<String?>(null) }
     var slotQuery by remember { mutableStateOf("") }
     var stepIdx by remember { mutableIntStateOf(0) }
 
-    var zoom by remember { mutableFloatStateOf(1f) }
-    var pan by remember { mutableStateOf(Offset.Zero) }
+    var zoom by remember(buildingId) { mutableFloatStateOf(1f) }
+    var pan by remember(buildingId) { mutableStateOf(Offset.Zero) }
     var canvasSize by remember { mutableStateOf(IntSize.Zero) }
 
-    val route = remember(routeMode, routeStart, routeEnd) {
+    // Автоматический маршрут до пары при переходе с экрана «Сегодня»
+    LaunchedEffect(initialFromRoom, initialToRoom, buildingId) {
+        if (!initialToRoom.isNullOrBlank()) {
+            val endPlace = GkMapRouter.findBestPlace(building, initialToRoom)
+            if (endPlace != null) {
+                val fromSameBldg = !initialFromRoom.isNullOrBlank() &&
+                    GkMapRouter.detectBuildingId(initialFromRoom) == building.id
+                val startPlace = (if (fromSameBldg) GkMapRouter.findBestPlace(building, initialFromRoom) else null)
+                    ?.takeIf { it.id != endPlace.id }
+                    ?: building.places.firstOrNull { it.id == building.defaultStartId }
+                    ?: building.places.firstOrNull { it.id != endPlace.id }
+                routeStart = startPlace
+                routeEnd = endPlace
+                routeMode = true
+                selected = null
+                searchOpen = false
+                pickingSlot = null
+                if (startPlace != null) floor = startPlace.floor
+            }
+        }
+    }
+
+    // Плавная анимация потока пунктира маршрута
+    val infiniteTransition = rememberInfiniteTransition(label = "routeFlow")
+    val dashPhase by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = -36f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "dashPhase",
+    )
+
+    val route = remember(building, routeMode, routeStart, routeEnd) {
         if (routeMode && routeStart != null && routeEnd != null) {
-            GkMapRepository.buildRoute(routeStart!!, routeEnd!!)
+            GkMapRouter.buildRoute(building, routeStart!!, routeEnd!!)
         } else null
     }
 
@@ -484,15 +321,12 @@ fun GkMapScreen(
     }
 
     val activeStep = route?.steps?.getOrNull(stepIdx)
+    val floorPlaces = remember(building, floor) { building.places.filter { it.floor == floor } }
 
-    val floorPlaces = remember(floor) {
-        GkMapRepository.allPlaces.filter { it.floor == floor }
-    }
-
-    val searchResults = remember(searchQuery, slotQuery, pickingSlot) {
+    val searchResults = remember(building, searchQuery, slotQuery, pickingSlot) {
         val q = if (pickingSlot != null) slotQuery else searchQuery
-        if (q.isBlank()) GkMapRepository.allPlaces.filter { it.popular }
-        else GkMapRepository.allPlaces.filter { GkMapRepository.matches(it, q) }.take(12)
+        if (q.isBlank()) building.places.filter { it.popular }
+        else building.places.filter { GkMapRouter.matches(it, q) }.take(12)
     }
 
     fun selectPlace(place: GkPlace) {
@@ -510,12 +344,8 @@ fun GkMapScreen(
     }
 
     fun startRouteTo(target: GkPlace) {
-        val defStart = if (target.floor == 2) {
-            GkMapRepository.allPlaces.first { it.id == "m1-wardrobe-west" }
-        } else {
-            GkMapRepository.allPlaces.first { it.id == "2-central-stairs" }
-        }
-        routeStart = if (defStart.id == target.id) GkMapRepository.allPlaces.first { it.id != target.id } else defStart
+        val defStart = building.places.firstOrNull { it.id == building.defaultStartId } ?: building.places.first()
+        routeStart = if (defStart.id == target.id) building.places.first { it.id != target.id } else defStart
         routeEnd = target
         routeMode = true
         selected = null
@@ -526,28 +356,93 @@ fun GkMapScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF121316)),
+            .background(Color(0xFF101114)),
     ) {
-        // Верхняя шапка с меню и поиском
+        // Верхняя шапка с выпадающим выбором корпуса
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF17191F))
+                .background(Color(0xFF16181E))
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             IconButton(onClick = onOpenDrawer) {
                 Icon(Icons.Rounded.ChevronLeft, contentDescription = "Назад", tint = Color.White)
             }
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Главный корпус · ПетрГУ", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                Text(
-                    "${GkMapRepository.floorLabel(floor)} · пр. Ленина, 33",
-                    fontSize = 11.5.sp,
-                    color = Color(0xFF94A3B8),
-                )
+
+            Box(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { buildingMenuOpen = true }
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Column(Modifier.weight(1f, fill = false)) {
+                        Text(
+                            building.name,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            "$floor этаж · ${building.address}",
+                            fontSize = 11.5.sp,
+                            color = Color(0xFF94A3B8),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Icon(
+                        Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = "Выбрать корпус",
+                        tint = Color(0xFF94A3B8),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+
+                DropdownMenu(
+                    expanded = buildingMenuOpen,
+                    onDismissRequest = { buildingMenuOpen = false },
+                    modifier = Modifier.background(Color(0xFF1A1D25)),
+                ) {
+                    for (b in GkMapData.buildings) {
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(
+                                        b.name,
+                                        color = if (b.id == building.id) Color(0xFF60A5FA) else Color.White,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 14.sp,
+                                    )
+                                    Text(
+                                        "${b.address} · ${b.availableFloors.size} эт.",
+                                        color = Color(0xFF94A3B8),
+                                        fontSize = 11.5.sp,
+                                    )
+                                }
+                            },
+                            onClick = {
+                                buildingMenuOpen = false
+                                if (b.id != buildingId) {
+                                    buildingId = b.id
+                                    routeMode = false
+                                    routeStart = null
+                                    routeEnd = null
+                                    searchOpen = false
+                                    searchQuery = ""
+                                }
+                            },
+                        )
+                    }
+                }
             }
+
             TextButton(
                 onClick = {
                     if (routeMode) {
@@ -555,8 +450,8 @@ fun GkMapScreen(
                         pickingSlot = null
                     } else {
                         routeMode = true
-                        routeStart = GkMapRepository.allPlaces.first { it.id == "m1-wardrobe-west" }
-                        routeEnd = GkMapRepository.allPlaces.first { it.id == "2-canteen" }
+                        routeStart = building.places.firstOrNull { it.id == building.defaultStartId } ?: building.places.first()
+                        routeEnd = building.places.firstOrNull { it.id == building.defaultEndId } ?: building.places.last()
                         selected = null
                         searchOpen = false
                     }
@@ -570,38 +465,37 @@ fun GkMapScreen(
             }
         }
 
-        // Основная интерактивная область карты
+        // Интерактивная область карты
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .background(Color(0xFF121316)),
+                .background(Color(0xFF101114)),
         ) {
-            // Интерактивный Canvas
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
                     .onSizeChanged { canvasSize = it }
-                    .pointerInput(Unit) {
+                    .pointerInput(buildingId) {
                         detectTransformGestures { _, panChange, zoomChange, _ ->
-                            zoom = (zoom * zoomChange).coerceIn(0.75f, 3.2f)
+                            zoom = (zoom * zoomChange).coerceIn(0.75f, 3.5f)
                             pan += panChange
                         }
                     }
-                    .pointerInput(floor, zoom, pan, canvasSize, routeMode, pickingSlot) {
+                    .pointerInput(buildingId, floor, zoom, pan, canvasSize, routeMode, pickingSlot) {
                         detectTapGestures { tap ->
                             if (canvasSize.width == 0 || canvasSize.height == 0) return@detectTapGestures
                             val baseScale = min(
-                                canvasSize.width / GkMapRepository.WORLD_W,
-                                canvasSize.height / GkMapRepository.WORLD_H,
+                                canvasSize.width / GkMapData.WORLD_W,
+                                canvasSize.height / GkMapData.WORLD_H,
                             )
                             val effScale = baseScale * zoom
-                            val originX = (canvasSize.width - GkMapRepository.WORLD_W * effScale) / 2f + pan.x
-                            val originY = (canvasSize.height - GkMapRepository.WORLD_H * effScale) / 2f + pan.y
+                            val originX = (canvasSize.width - GkMapData.WORLD_W * effScale) / 2f + pan.x
+                            val originY = (canvasSize.height - GkMapData.WORLD_H * effScale) / 2f + pan.y
                             val wx = (tap.x - originX) / effScale
                             val wy = (tap.y - originY) / effScale
 
-                            val hit = GkMapRepository.allPlaces
+                            val hit = building.places
                                 .filter { it.floor == floor }
                                 .firstOrNull { wx in it.x..(it.x + it.w) && wy in it.y..(it.y + it.h) }
                             if (hit != null) {
@@ -613,25 +507,25 @@ fun GkMapScreen(
                         }
                     },
             ) {
-                val baseScale = min(size.width / GkMapRepository.WORLD_W, size.height / GkMapRepository.WORLD_H)
+                val baseScale = min(size.width / GkMapData.WORLD_W, size.height / GkMapData.WORLD_H)
                 val effScale = baseScale * zoom
-                val ox = (size.width - GkMapRepository.WORLD_W * effScale) / 2f + pan.x
-                val oy = (size.height - GkMapRepository.WORLD_H * effScale) / 2f + pan.y
+                val ox = (size.width - GkMapData.WORLD_W * effScale) / 2f + pan.x
+                val oy = (size.height - GkMapData.WORLD_H * effScale) / 2f + pan.y
 
                 fun sx(x: Float) = ox + x * effScale
                 fun sy(y: Float) = oy + y * effScale
                 fun sw(w: Float) = w * effScale
 
                 // Контур стен
-                for (fp in GkMapRepository.footprints(floor)) {
+                for (fp in building.footprintsByFloor[floor].orEmpty()) {
                     drawRoundRect(
-                        color = Color(0xFF1B1E25),
+                        color = Color(0xFF181B22),
                         topLeft = Offset(sx(fp.x), sy(fp.y)),
                         size = Size(sw(fp.w), sw(fp.h)),
                         cornerRadius = CornerRadius(sw(6f), sw(6f)),
                     )
                     drawRoundRect(
-                        color = Color.White.copy(alpha = 0.24f),
+                        color = Color.White.copy(alpha = 0.20f),
                         topLeft = Offset(sx(fp.x), sy(fp.y)),
                         size = Size(sw(fp.w), sw(fp.h)),
                         cornerRadius = CornerRadius(sw(6f), sw(6f)),
@@ -640,13 +534,25 @@ fun GkMapScreen(
                 }
 
                 // Коридоры
-                for (cor in GkMapRepository.corridors(floor)) {
+                for (cor in building.corridorsByFloor[floor].orEmpty()) {
                     drawRoundRect(
-                        color = Color(0xFF252933),
+                        color = Color(0xFF232732),
                         topLeft = Offset(sx(cor.x), sy(cor.y)),
                         size = Size(sw(cor.w), sw(cor.h)),
                         cornerRadius = CornerRadius(sw(4f), sw(4f)),
                     )
+                }
+
+                // Подписи крыльев
+                val wingPaint = Paint().apply {
+                    isAntiAlias = true
+                    textAlign = Paint.Align.CENTER
+                    typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                    color = android.graphics.Color.argb(175, 148, 163, 184)
+                    textSize = 10.5f * effScale
+                }
+                for (wl in building.wingLabelsByFloor[floor].orEmpty()) {
+                    drawContext.canvas.nativeCanvas.drawText(wl.text, sx(wl.x), sy(wl.y), wingPaint)
                 }
 
                 val textPaint = Paint().apply {
@@ -655,34 +561,38 @@ fun GkMapScreen(
                     typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
                 }
 
-                // Помещения
+                // Помещения (учитываем полупрозрачность для междуэтажных зон)
                 for (pl in floorPlaces) {
-                    val catColor = GkMapRepository.categoryColor(pl.category)
+                    val catColor = GkMapRouter.categoryColor(pl.category)
                     val isSel = selected?.id == pl.id || (routeMode && (routeStart?.id == pl.id || routeEnd?.id == pl.id))
                     val isFiltered = activeCategory != null && pl.category == activeCategory
                     val dimmed = activeCategory != null && pl.category != activeCategory
-                    val alphaMul = if (dimmed) 0.22f else 1f
+                    val baseAlpha = if (pl.mezzanine) 0.48f else 1f
+                    val alphaMul = if (dimmed) baseAlpha * 0.22f else baseAlpha
 
                     drawRoundRect(
-                        color = catColor.copy(alpha = 0.19f * alphaMul),
+                        color = catColor.copy(alpha = 0.18f * alphaMul),
                         topLeft = Offset(sx(pl.x), sy(pl.y)),
                         size = Size(sw(pl.w), sw(pl.h)),
-                        cornerRadius = CornerRadius(sw(5f), sw(5f)),
+                        cornerRadius = CornerRadius(sw(4f), sw(4f)),
                     )
                     drawRoundRect(
                         color = when {
-                            isSel -> Color(0xFF3B82F6)
+                            isSel -> Color(0xFF60A5FA)
                             isFiltered -> Color.White
-                            else -> catColor.copy(alpha = 0.6f * alphaMul)
+                            else -> catColor.copy(alpha = 0.56f * alphaMul)
                         },
                         topLeft = Offset(sx(pl.x), sy(pl.y)),
                         size = Size(sw(pl.w), sw(pl.h)),
-                        cornerRadius = CornerRadius(sw(5f), sw(5f)),
-                        style = Stroke(width = if (isSel) max(3f, sw(3.2f)) else max(1.2f, sw(1.2f))),
+                        cornerRadius = CornerRadius(sw(4f), sw(4f)),
+                        style = Stroke(
+                            width = if (isSel) max(3f, sw(3f)) else max(1.1f, sw(1.2f)),
+                            pathEffect = if (pl.mezzanine && !isSel) PathEffect.dashPathEffect(floatArrayOf(sw(5f), sw(4f))) else null,
+                        ),
                     )
 
-                    textPaint.color = android.graphics.Color.argb((240 * alphaMul).toInt(), 248, 250, 252)
-                    textPaint.textSize = (if (pl.w < 38f) 9.5f else 11.5f) * effScale
+                    textPaint.color = android.graphics.Color.argb((240 * alphaMul).toInt(), 241, 245, 249)
+                    textPaint.textSize = (if (pl.w < 42f || pl.h < 28f) 8.5f else 10.5f) * effScale
                     drawContext.canvas.nativeCanvas.drawText(
                         pl.code,
                         sx(pl.cx),
@@ -691,7 +601,7 @@ fun GkMapScreen(
                     )
                 }
 
-                // Линия маршрута активного сегмента
+                // Анимированная линия маршрута активного сегмента
                 if (activeStep != null && activeStep.floor == floor && activeStep.points.size >= 2) {
                     val path = Path().apply {
                         val first = activeStep.points.first()
@@ -702,34 +612,40 @@ fun GkMapScreen(
                         }
                     }
 
-                    // Тёмная обводка
+                    // Мягкое свечение маршрута
                     drawPath(
                         path = path,
-                        color = Color(0xFF0B1120),
-                        style = Stroke(width = max(8f, sw(9f)), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                        color = Color(0x3D3B82F6),
+                        style = Stroke(width = max(13f, sw(14f)), cap = StrokeCap.Round, join = StrokeJoin.Round),
                     )
-                    // Яркая синяя пунктирная линия
+                    // Тёмная подложка
                     drawPath(
                         path = path,
-                        color = Color(0xFF3B82F6),
+                        color = Color(0xFF0C1220),
+                        style = Stroke(width = max(8f, sw(8.5f)), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                    )
+                    // Анимированный поток пунктира
+                    drawPath(
+                        path = path,
+                        color = Color(0xFF60A5FA),
                         style = Stroke(
-                            width = max(4.5f, sw(5f)),
+                            width = max(4.2f, sw(4.5f)),
                             cap = StrokeCap.Round,
                             join = StrokeJoin.Round,
-                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(sw(10f), sw(6f))),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(sw(10f), sw(7f)), phase = sw(dashPhase)),
                         ),
                     )
 
-                    // Начало сегмента (А или номер этажа)
+                    // Начало сегмента
                     val p0 = activeStep.points.first()
                     val r0 = max(12f, sw(12f))
                     drawCircle(
-                        color = if (activeStep.isFirst) Color(0xFF2563EB) else Color(0xFF121316),
+                        color = if (activeStep.isFirst) Color(0xFF2563EB) else Color(0xFF101114),
                         radius = r0,
                         center = Offset(sx(p0.x), sy(p0.y)),
                     )
                     drawCircle(
-                        color = if (activeStep.isFirst) Color.White else Color(0xFF3B82F6),
+                        color = if (activeStep.isFirst) Color.White else Color(0xFF60A5FA),
                         radius = r0,
                         center = Offset(sx(p0.x), sy(p0.y)),
                         style = Stroke(width = max(2.5f, sw(2.5f))),
@@ -737,18 +653,19 @@ fun GkMapScreen(
                     textPaint.color = android.graphics.Color.WHITE
                     textPaint.textSize = r0 * 0.95f
                     drawContext.canvas.nativeCanvas.drawText(
-                        if (activeStep.isFirst) "А" else GkMapRepository.floorShort(activeStep.floor),
+                        if (activeStep.isFirst) "А" else "${activeStep.floor}",
                         sx(p0.x),
                         sy(p0.y) + textPaint.textSize * 0.35f,
                         textPaint,
                     )
 
-                    // Конец сегмента (Б или переход ↑/↓)
+                    // Конец сегмента
                     val pLast = activeStep.points.last()
                     if (activeStep.isLast) {
                         val r1 = max(13f, sw(13f))
-                        drawCircle(Color(0xFF3B82F6), r1, Offset(sx(pLast.x), sy(pLast.y)))
-                        drawCircle(Color.White, r1, Offset(sx(pLast.x), sy(pLast.y)), style = Stroke(max(2.5f, sw(2.5f))))
+                        drawCircle(Color(0xFFF0F2F6), r1, Offset(sx(pLast.x), sy(pLast.y)))
+                        drawCircle(Color(0xFF2563EB), r1, Offset(sx(pLast.x), sy(pLast.y)), style = Stroke(max(2.5f, sw(2.5f))))
+                        textPaint.color = android.graphics.Color.rgb(16, 17, 20)
                         textPaint.textSize = r1 * 0.95f
                         drawContext.canvas.nativeCanvas.drawText(
                             "Б",
@@ -757,7 +674,7 @@ fun GkMapScreen(
                             textPaint,
                         )
                     } else if (activeStep.targetFloor != null) {
-                        val pw = max(46f, sw(48f))
+                        val pw = max(48f, sw(50f))
                         val ph = max(24f, sw(26f))
                         drawRoundRect(
                             color = Color(0xFF2563EB),
@@ -772,10 +689,11 @@ fun GkMapScreen(
                             cornerRadius = CornerRadius(ph / 2f, ph / 2f),
                             style = Stroke(max(2f, sw(2f))),
                         )
+                        textPaint.color = android.graphics.Color.WHITE
                         textPaint.textSize = ph * 0.52f
                         val arrow = if (activeStep.transitionUp) "↑" else "↓"
                         drawContext.canvas.nativeCanvas.drawText(
-                            "$arrow ${GkMapRepository.floorShort(activeStep.targetFloor)}",
+                            "$arrow ${activeStep.targetFloor}",
                             sx(pLast.x),
                             sy(pLast.y) + textPaint.textSize * 0.35f,
                             textPaint,
@@ -793,13 +711,12 @@ fun GkMapScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (!routeMode) {
-                    // Поиск
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = Color(0xEB181A20),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(12.dp)),
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp)),
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
@@ -809,10 +726,7 @@ fun GkMapScreen(
                             Spacer(Modifier.width(6.dp))
                             TextField(
                                 value = searchQuery,
-                                onValueChange = {
-                                    searchQuery = it
-                                    searchOpen = true
-                                },
+                                onValueChange = { searchQuery = it; searchOpen = true },
                                 placeholder = { Text("Аудитория или место...", fontSize = 13.sp, color = Color(0xFF64748B)) },
                                 singleLine = true,
                                 colors = TextFieldDefaults.colors(
@@ -826,24 +740,17 @@ fun GkMapScreen(
                                 modifier = Modifier.weight(1f),
                             )
                             if (searchQuery.isNotEmpty() || searchOpen) {
-                                IconButton(
-                                    onClick = { searchQuery = ""; searchOpen = false },
-                                    modifier = Modifier.size(28.dp),
-                                ) {
+                                IconButton(onClick = { searchQuery = ""; searchOpen = false }, modifier = Modifier.size(28.dp)) {
                                     Icon(Icons.Rounded.Close, contentDescription = "Очистить", tint = Color(0xFFCBD5E1), modifier = Modifier.size(16.dp))
                                 }
                             } else {
-                                IconButton(
-                                    onClick = { searchOpen = true },
-                                    modifier = Modifier.size(28.dp),
-                                ) {
+                                IconButton(onClick = { searchOpen = true }, modifier = Modifier.size(28.dp)) {
                                     Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Популярные", tint = Color(0xFF94A3B8), modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
                     }
 
-                    // Выпадающий список поиска
                     if (searchOpen) {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
@@ -851,7 +758,7 @@ fun GkMapScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(max = 210.dp)
-                                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(12.dp)),
+                                .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp)),
                         ) {
                             LazyColumn {
                                 items(searchResults) { pl ->
@@ -863,33 +770,27 @@ fun GkMapScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
-                                        Box(
-                                            Modifier
-                                                .size(8.dp)
-                                                .clip(CircleShape)
-                                                .background(GkMapRepository.categoryColor(pl.category)),
-                                        )
+                                        Box(Modifier.size(8.dp).clip(CircleShape).background(GkMapRouter.categoryColor(pl.category)))
                                         Column(Modifier.weight(1f)) {
                                             Text(pl.name, fontSize = 13.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text("${pl.code} · ${GkMapRepository.floorLabel(pl.floor)}", fontSize = 11.sp, color = Color(0xFF94A3B8))
+                                            Text("${pl.code} · ${pl.floor} этаж", fontSize = 11.sp, color = Color(0xFF94A3B8))
                                         }
                                     }
                                 }
                             }
                         }
                     } else {
-                        // Чипы категорий
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            for (cat in GkMapRepository.categories) {
+                            for (cat in GkMapData.categories) {
                                 val act = activeCategory == cat.id
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
-                                    color = if (act) Color.White else Color(0xE0181A20),
+                                    color = if (act) Color(0xFFF0F2F6) else Color(0xE0181A20),
                                     modifier = Modifier
-                                        .border(1.dp, if (act) Color.White else Color.White.copy(alpha = 0.14f), RoundedCornerShape(999.dp))
+                                        .border(1.dp, if (act) Color.White else Color.White.copy(alpha = 0.12f), RoundedCornerShape(999.dp))
                                         .clickable { activeCategory = if (act) null else cat.id },
                                 ) {
                                     Row(
@@ -902,7 +803,7 @@ fun GkMapScreen(
                                             cat.label,
                                             fontSize = 12.sp,
                                             fontWeight = if (act) FontWeight.SemiBold else FontWeight.Normal,
-                                            color = if (act) Color(0xFF111216) else Color(0xFFE2E8F0),
+                                            color = if (act) Color(0xFF101114) else Color(0xFFE2E8F0),
                                         )
                                     }
                                 }
@@ -910,13 +811,12 @@ fun GkMapScreen(
                         }
                     }
                 } else {
-                    // Панель маршрута А -> Б
                     Surface(
                         shape = RoundedCornerShape(14.dp),
                         color = Color(0xF216181E),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(14.dp)),
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(14.dp)),
                     ) {
                         Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -925,29 +825,22 @@ fun GkMapScreen(
                                         badge = "А",
                                         badgeBg = Color(0xFF2563EB),
                                         badgeFg = Color.White,
-                                        text = routeStart?.let { "${it.name} (${GkMapRepository.floorShort(it.floor)} эт.)" } ?: "Откуда...",
+                                        text = routeStart?.let { "${it.name} (${it.floor} эт.)" } ?: "Откуда...",
                                         active = pickingSlot == "start",
                                         onClick = { pickingSlot = if (pickingSlot == "start") null else "start"; slotQuery = "" },
                                     )
                                     RouteSlotRow(
                                         badge = "Б",
-                                        badgeBg = Color.White,
-                                        badgeFg = Color(0xFF111216),
-                                        text = routeEnd?.let { "${it.name} (${GkMapRepository.floorShort(it.floor)} эт.)" } ?: "Куда...",
+                                        badgeBg = Color(0xFFF0F2F6),
+                                        badgeFg = Color(0xFF101114),
+                                        text = routeEnd?.let { "${it.name} (${it.floor} эт.)" } ?: "Куда...",
                                         active = pickingSlot == "end",
                                         onClick = { pickingSlot = if (pickingSlot == "end") null else "end"; slotQuery = "" },
                                     )
                                 }
                                 IconButton(
-                                    onClick = {
-                                        val tmp = routeStart
-                                        routeStart = routeEnd
-                                        routeEnd = tmp
-                                    },
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(Color.White.copy(alpha = 0.08f)),
+                                    onClick = { val tmp = routeStart; routeStart = routeEnd; routeEnd = tmp },
+                                    modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.08f)),
                                 ) {
                                     Icon(Icons.Rounded.SwapVert, contentDescription = "Поменять местами", tint = Color.White, modifier = Modifier.size(18.dp))
                                 }
@@ -977,9 +870,9 @@ fun GkMapScreen(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         ) {
-                                            Box(Modifier.size(7.dp).clip(CircleShape).background(GkMapRepository.categoryColor(pl.category)))
+                                            Box(Modifier.size(7.dp).clip(CircleShape).background(GkMapRouter.categoryColor(pl.category)))
                                             Text(
-                                                "${pl.name} (${GkMapRepository.floorShort(pl.floor)} эт.)",
+                                                "${pl.name} (${pl.floor} эт.)",
                                                 fontSize = 12.5.sp,
                                                 color = Color.White,
                                                 maxLines = 1,
@@ -991,7 +884,7 @@ fun GkMapScreen(
                             } else if (route != null && activeStep != null) {
                                 Text(
                                     "${route.minutes} мин · ${route.meters} м · " +
-                                        if (route.steps.size > 1) "с переходом по лестнице" else "в пределах этажа",
+                                        if (route.steps.size > 1) "${route.steps.size} шага" else "на одном этаже",
                                     fontSize = 12.sp,
                                     color = Color(0xFF93C5FD),
                                 )
@@ -1017,30 +910,16 @@ fun GkMapScreen(
                                         if (route.steps.size > 1) {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 IconButton(
-                                                    onClick = {
-                                                        if (stepIdx > 0) {
-                                                            stepIdx -= 1
-                                                            floor = route.steps[stepIdx].floor
-                                                        }
-                                                    },
+                                                    onClick = { if (stepIdx > 0) { stepIdx -= 1; floor = route.steps[stepIdx].floor } },
                                                     enabled = stepIdx > 0,
                                                     modifier = Modifier.size(26.dp),
-                                                ) {
-                                                    Icon(Icons.Rounded.ChevronLeft, null, tint = Color.White)
-                                                }
+                                                ) { Icon(Icons.Rounded.ChevronLeft, null, tint = Color.White) }
                                                 Text("${stepIdx + 1}/${route.steps.size}", fontSize = 12.sp, color = Color.White)
                                                 IconButton(
-                                                    onClick = {
-                                                        if (stepIdx < route.steps.lastIndex) {
-                                                            stepIdx += 1
-                                                            floor = route.steps[stepIdx].floor
-                                                        }
-                                                    },
+                                                    onClick = { if (stepIdx < route.steps.lastIndex) { stepIdx += 1; floor = route.steps[stepIdx].floor } },
                                                     enabled = stepIdx < route.steps.lastIndex,
                                                     modifier = Modifier.size(26.dp),
-                                                ) {
-                                                    Icon(Icons.Rounded.ChevronRight, null, tint = Color.White)
-                                                }
+                                                ) { Icon(Icons.Rounded.ChevronRight, null, tint = Color.White) }
                                             }
                                         }
                                     }
@@ -1051,26 +930,26 @@ fun GkMapScreen(
                 }
             }
 
-            // Переключатель этажей справа (2 и -1)
+            // Переключатель этажей справа
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = Color(0xEB181A20),
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 10.dp, end = 10.dp)
-                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(12.dp)),
+                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp)),
             ) {
                 Column(Modifier.padding(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for (fl in GkMapRepository.availableFloors) {
+                    for (fl in building.availableFloors) {
                         val isCur = floor == fl
                         val count = if (activeCategory != null) {
-                            GkMapRepository.allPlaces.count { it.floor == fl && it.category == activeCategory }
+                            building.places.count { it.floor == fl && it.category == activeCategory }
                         } else 0
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (isCur) Color.White else Color.Transparent)
+                                .background(if (isCur) Color(0xFFF0F2F6) else Color.Transparent)
                                 .clickable {
                                     floor = fl
                                     if (routeMode && route != null) {
@@ -1081,10 +960,10 @@ fun GkMapScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
-                                GkMapRepository.floorShort(fl),
+                                "$fl",
                                 fontSize = 13.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (isCur) Color(0xFF111216) else Color(0xFFCBD5E1),
+                                color = if (isCur) Color(0xFF101114) else Color(0xFFCBD5E1),
                             )
                             if (count > 0) {
                                 Box(
@@ -1110,10 +989,10 @@ fun GkMapScreen(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 10.dp, bottom = 12.dp)
-                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(12.dp)),
+                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(12.dp)),
             ) {
                 Column {
-                    IconButton(onClick = { zoom = (zoom * 1.25f).coerceAtMost(3.2f) }, modifier = Modifier.size(38.dp)) {
+                    IconButton(onClick = { zoom = (zoom * 1.25f).coerceAtMost(3.5f) }, modifier = Modifier.size(38.dp)) {
                         Icon(Icons.Rounded.Add, contentDescription = "Приблизить", tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                     HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
@@ -1127,7 +1006,7 @@ fun GkMapScreen(
                 }
             }
 
-            // Карточка выбранного помещения («Сведения»)
+            // Карточка выбранного помещения
             val curSelected = selected
             if (curSelected != null && !routeMode) {
                 Surface(
@@ -1137,14 +1016,15 @@ fun GkMapScreen(
                         .align(Alignment.BottomStart)
                         .padding(start = 10.dp, bottom = 12.dp, end = 60.dp)
                         .fillMaxWidth()
-                        .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(16.dp)),
+                        .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp)),
                 ) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.Top) {
                             Column(Modifier.weight(1f)) {
                                 Text(curSelected.name, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)
                                 Text(
-                                    "${curSelected.code} · ${GkMapRepository.floorLabel(curSelected.floor)}",
+                                    "${curSelected.code} · ${curSelected.floor} этаж" +
+                                        if (curSelected.mezzanine) " · между этажами" else "",
                                     fontSize = 12.sp,
                                     color = Color(0xFF94A3B8),
                                 )
@@ -1157,7 +1037,7 @@ fun GkMapScreen(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(
                                 onClick = { startRouteTo(curSelected) },
-                                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF111216)),
+                                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF0F2F6), contentColor = Color(0xFF101114)),
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.weight(1f),
                             ) {
@@ -1172,7 +1052,7 @@ fun GkMapScreen(
                                     selected = null
                                 },
                                 shape = RoundedCornerShape(10.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
                             ) {
                                 Text("Отсюда", fontSize = 13.sp, color = Color.White)
                             }
@@ -1207,10 +1087,7 @@ private fun RouteSlotRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .background(badgeBg),
+                modifier = Modifier.size(20.dp).clip(CircleShape).background(badgeBg),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(badge, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = badgeFg)

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
-import { useSettings, useSchedule, useWeek } from '../../lib/hooks';
+import { useSettings, useSchedule, useWeek, useIAIS } from '../../lib/hooks';
 import WavyProgress from '../../components/WavyProgress';
 import ScheduleSwitcher from '../../components/ScheduleSwitcher';
 import {
@@ -56,6 +56,7 @@ function formatGap(min) {
 
 export default function Dashboard() {
   const [settings] = useSettings();
+  const [iais] = useIAIS();
   const group = settings?.viewingGroup || settings?.group;
   const viewingName = settings?.viewingFriendName || null;
   const subgroup = viewingName ? 'all' : settings?.subgroup || 'all';
@@ -112,6 +113,15 @@ export default function Dashboard() {
 
   const { week, today, tomorrow, current, next } = model;
   const n = now.getHours() * 60 + now.getMinutes();
+  const nextAfterCurrent = useMemo(() => {
+    if (!current || !today?.length) return null;
+    const curEnd = current.lesson.end_time.split(':').map(Number);
+    const curEndMin = curEnd[0] * 60 + curEnd[1];
+    return today.find((l) => {
+      const s = l.start_time.split(':').map(Number);
+      return s[0] * 60 + s[1] >= curEndMin && l.classroom;
+    }) || null;
+  }, [current, today]);
   const todayAllPast =
     today.length > 0 &&
     !current &&
@@ -180,16 +190,31 @@ export default function Dashboard() {
 
           <div className="hero-room-row">
             <div className="hero-room-num mono">{heroLesson.classroom || '—'}</div>
-            <Link
-              href={heroLesson.classroom ? `/app/map?room=${encodeURIComponent(heroLesson.classroom)}` : '/app/map'}
-              className="route-pill"
-            >
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M12 2 22 12 12 22 2 12 12 2Z" />
-                <path d="M10 14v-3a1 1 0 0 1 1-1h4m0 0-2-2m2 2-2 2" />
-              </svg>
-              Корпус
-            </Link>
+            {iais.connected && current && nextAfterCurrent?.classroom ? (
+              <Link
+                href={`/app/map?from=${encodeURIComponent(current.lesson.classroom || '')}&to=${encodeURIComponent(nextAfterCurrent.classroom)}`}
+                className="route-pill"
+                title={`Маршрут до следующей пары: ${nextAfterCurrent.title}`}
+              >
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <circle cx="6" cy="19" r="3" />
+                  <path d="M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15" />
+                  <circle cx="18" cy="5" r="3" />
+                </svg>
+                К след. паре ({nextAfterCurrent.classroom.replace(/\s*(ГК|УК-?1)$/i, '')})
+              </Link>
+            ) : (
+              <Link
+                href={heroLesson.classroom ? `/app/map?to=${encodeURIComponent(heroLesson.classroom)}` : '/app/map'}
+                className="route-pill"
+              >
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M12 2 22 12 12 22 2 12 12 2Z" />
+                  <path d="M10 14v-3a1 1 0 0 1 1-1h4m0 0-2-2m2 2-2 2" />
+                </svg>
+                {iais.connected ? 'Маршрут' : 'Корпус'}
+              </Link>
+            )}
           </div>
 
           <div className="xsmall" style={{ opacity: 0.85, marginTop: 2 }}>
