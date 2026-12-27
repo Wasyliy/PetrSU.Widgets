@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
@@ -67,7 +68,9 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.LocalTime
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.random.Random
 
 data class AppPalette(
     val id: String,
@@ -230,6 +233,7 @@ fun PetrsuApp() {
     var sportTotal by remember { mutableIntStateOf(IaisClient.getCachedSportTotal(context)) }
     var sportGoal by remember { mutableIntStateOf(PetrsuRepository.getSportGoal(context)) }
     var snowMode by remember { mutableStateOf(PetrsuRepository.isSnowMode(context)) }
+    var garlandMode by remember { mutableStateOf(PetrsuRepository.isGarlandMode(context)) }
     var customChallenges by remember { mutableStateOf(PetrsuRepository.getCustomChallenges(context)) }
     var globalChallenges by remember { mutableStateOf(CommunityRepository.getCachedGlobalChallenges(context)) }
     var globalProgress by remember { mutableStateOf(CommunityRepository.getGlobalChallengeProgressMap(context)) }
@@ -239,7 +243,6 @@ fun PetrsuApp() {
 
     var loading by remember { mutableStateOf(group.isNotBlank() && bundle == null) }
     var error by remember { mutableStateOf<String?>(null) }
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
     var activeLessonSheet by remember { mutableStateOf<Pair<Lesson, String>?>(null) }
 
     fun reload(targetGroup: String = group) {
@@ -321,151 +324,23 @@ fun PetrsuApp() {
             return@MaterialTheme
         }
 
-        ModalNavigationDrawer(
-            drawerState = drawerState,
-            drawerContent = {
-                ModalDrawerSheet(drawerContainerColor = p.surface, drawerContentColor = p.textPrimary) {
-                    LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
-                        item {
-                            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("PetrSU.Widgets", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                                Text("Группа $group · v${AppUpdater.CURRENT_VERSION}", fontSize = 12.5.sp, color = p.textMuted)
-                            }
-                            HorizontalDivider(color = p.border)
-                            Spacer(Modifier.height(6.dp))
-                        }
-                        item {
-                            NavigationDrawerItem(
-                                label = { Text("Сегодня") }, selected = tab == 0,
-                                onClick = { tab = 0; scope.launch { drawerState.close() } },
-                                icon = { Icon(Icons.Rounded.Today, null) },
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                            )
-                            NavigationDrawerItem(
-                                label = { Text("Расписание") }, selected = tab == 1,
-                                onClick = { tab = 1; scope.launch { drawerState.close() } },
-                                icon = { Icon(Icons.Rounded.CalendarMonth, null) },
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                            )
-                            NavigationDrawerItem(
-                                label = { Text("ИАИС (Спорт, уведомления, зачётка)") }, selected = tab == 2,
-                                onClick = { tab = 2; scope.launch { drawerState.close() } },
-                                icon = { Icon(Icons.Rounded.School, null) },
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                            )
-                            if (isIaisLoggedIn) {
-                                NavigationDrawerItem(
-                                    label = { Text("Карта ГК (2 и −1 эт.)") }, selected = tab == 9,
-                                    onClick = { tab = 9; scope.launch { drawerState.close() } },
-                                    icon = { Icon(Icons.Rounded.Map, null, tint = p.accent) },
-                                    modifier = Modifier.padding(horizontal = 12.dp),
-                                )
-                            }
-                            Spacer(Modifier.height(6.dp))
-                            HorizontalDivider(color = p.border)
-                            Spacer(Modifier.height(6.dp))
-                            NavigationDrawerItem(
-                                label = { Text("Конструктор виджета") }, selected = tab == 5,
-                                onClick = { tab = 5; scope.launch { drawerState.close() } },
-                                icon = { Icon(Icons.Rounded.Widgets, null) },
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                            )
-                            NavigationDrawerItem(
-                                label = { Text("Группа, подгруппы и дизайн") }, selected = tab == 4,
-                                onClick = { tab = 4; scope.launch { drawerState.close() } },
-                                icon = { Icon(Icons.Rounded.Tune, null) },
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                            )
-                            NavigationDrawerItem(
-                                label = { Text("Статистика и челленджи") }, selected = tab == 3,
-                                onClick = { tab = 3; scope.launch { drawerState.close() } },
-                                icon = { Icon(Icons.Rounded.EmojiEvents, null) },
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                            )
-                            NavigationDrawerItem(
-                                label = { Text("Преподаватели и отзывы") }, selected = tab == 6,
-                                onClick = { tab = 6; scope.launch { drawerState.close() } },
-                                icon = { Icon(Icons.Rounded.RateReview, null) },
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                            )
-                            NavigationDrawerItem(
-                                label = { Text("Объявления") }, selected = tab == 7,
-                                onClick = { tab = 7; scope.launch { drawerState.close() } },
-                                icon = { Icon(Icons.Rounded.Campaign, null) },
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                            )
-                            if (isAdmin) {
-                                Spacer(Modifier.height(6.dp))
-                                HorizontalDivider(color = p.border)
-                                Spacer(Modifier.height(6.dp))
-                                NavigationDrawerItem(
-                                    label = { Text("Админ-панель (2621142)") }, selected = tab == 8,
-                                    onClick = { tab = 8; scope.launch { drawerState.close() } },
-                                    icon = { Icon(Icons.Rounded.AdminPanelSettings, null, tint = Color(0xFF52D18A)) },
-                                    modifier = Modifier.padding(horizontal = 12.dp),
-                                )
-                            }
-                            Spacer(Modifier.height(6.dp))
-                            HorizontalDivider(color = p.border)
-                            Spacer(Modifier.height(6.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Icon(Icons.Rounded.AcUnit, null, tint = p.accent)
-                                    Text("Новогодний снег", fontSize = 14.sp, color = p.textPrimary)
-                                }
-                                Switch(
-                                    checked = snowMode,
-                                    onCheckedChange = { enabled ->
-                                        snowMode = enabled
-                                        PetrsuRepository.setSnowMode(context, enabled)
-                                    },
-                                )
-                            }
-                            NavigationDrawerItem(
-                                label = {
-                                    Column {
-                                        Text("Telegram-канал проекта", fontSize = 14.sp, color = p.textPrimary)
-                                        Text("t.me/petrsuwidgets", fontSize = 11.5.sp, color = p.accent)
-                                    }
-                                },
-                                selected = false,
-                                onClick = {
-                                    scope.launch { drawerState.close() }
-                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/petrsuwidgets"))) }
-                                },
-                                icon = { Icon(TelegramPlaneIcon, null, tint = p.accent) },
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                            )
-                            NavigationDrawerItem(
-                                label = { Text("Открыть Moodle 2") }, selected = false,
-                                onClick = {
-                                    scope.launch { drawerState.close() }
-                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://moodle2.petrsu.ru/my/courses.php"))) }
-                                },
-                                icon = { Icon(Icons.Rounded.OpenInNew, null) },
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                            )
-                        }
-                    }
+        Scaffold(
+            containerColor = p.bg,
+            bottomBar = {
+                NavigationBar(containerColor = p.navBg, tonalElevation = 0.dp) {
+                    NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Rounded.Today, "Сегодня") }, label = { Text("Сегодня", maxLines = 1, softWrap = false, fontSize = 11.sp) })
+                    NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Rounded.CalendarMonth, "Пары") }, label = { Text("Пары", maxLines = 1, softWrap = false, fontSize = 11.sp) })
+                    NavigationBarItem(selected = tab == 6, onClick = { tab = 6 }, icon = { Icon(Icons.Rounded.RateReview, "Отзывы") }, label = { Text("Отзывы", maxLines = 1, softWrap = false, fontSize = 11.sp) })
+                    NavigationBarItem(
+                        selected = tab !in setOf(0, 1, 6),
+                        onClick = { tab = 4 },
+                        icon = { Icon(Icons.Rounded.GridView, "Дополнительно") },
+                        label = { Text("Дополнительно", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, fontSize = 10.5.sp) },
+                    )
                 }
             },
-        ) {
-            Scaffold(
-                containerColor = p.bg,
-                bottomBar = {
-                    NavigationBar(containerColor = p.navBg, tonalElevation = 0.dp) {
-                        NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Rounded.Today, "Сегодня") }, label = { Text("Сегодня", maxLines = 1, fontSize = 11.5.sp) })
-                        NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Rounded.CalendarMonth, "Пары") }, label = { Text("Пары", maxLines = 1, fontSize = 11.5.sp) })
-                        NavigationBarItem(selected = tab == 2, onClick = { tab = 2 }, icon = { Icon(Icons.Rounded.School, "ИАИС") }, label = { Text("ИАИС", maxLines = 1, fontSize = 11.5.sp) })
-                        NavigationBarItem(selected = tab !in 0..2, onClick = { tab = 4 }, icon = { Icon(Icons.Rounded.Tune, "Настройки") }, label = { Text("Настройки", maxLines = 1, fontSize = 11.5.sp) })
-                    }
-                },
-            ) { padding ->
-                val openDrawer: () -> Unit = { scope.launch { drawerState.open() } }
+        ) { padding ->
+            val openDrawer: () -> Unit = { tab = 4 }
                 val onSubgroupUpdate: (String, String?) -> Unit = { subj, sg ->
                     PetrsuRepository.setSubjectSubgroup(context, subj, sg)
                     subgroups = PetrsuRepository.getSubjectSubgroups(context)
@@ -482,7 +357,7 @@ fun PetrsuApp() {
                 Box(Modifier.fillMaxSize().padding(padding)) {
                     AnimatedContent(
                         targetState = tab,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.fillMaxSize().padding(top = if (garlandMode) 22.dp else 0.dp),
                         transitionSpec = {
                             val order = { t: Int -> when (t) { 0, 1, 2 -> t; 4 -> 3; else -> -1 } }
                             val fromOrd = order(initialState)
@@ -614,7 +489,13 @@ fun PetrsuApp() {
                                 },
                                 onOpenDrawer = openDrawer,
                             )
-                            6 -> TeacherReviewsScreen(p = p, bundle = bundle, onOpenDrawer = openDrawer)
+                            6 -> TeacherReviewsScreen(
+                                p = p,
+                                bundle = bundle,
+                                isAdmin = isAdmin,
+                                onOpenAdmin = { tab = 8 },
+                                onOpenDrawer = openDrawer,
+                            )
                             7 -> AnnouncementsScreen(p = p, isAdmin = isAdmin, onOpenAdmin = { tab = 8 }, onOpenDrawer = openDrawer)
                             8 -> AdminScreen(
                                 p = p,
@@ -630,6 +511,19 @@ fun PetrsuApp() {
                                 p = p, currentGroup = group, bundle = bundle, themeId = themeId,
                                 colors = colors, subgroups = subgroups,
                                 reducedMotion = reducedMotion,
+                                isAdmin = isAdmin,
+                                isIaisLoggedIn = isIaisLoggedIn,
+                                snowMode = snowMode,
+                                garlandMode = garlandMode,
+                                onSnowChanged = { enabled ->
+                                    snowMode = enabled
+                                    PetrsuRepository.setSnowMode(context, enabled)
+                                },
+                                onGarlandChanged = { enabled ->
+                                    garlandMode = enabled
+                                    PetrsuRepository.setGarlandMode(context, enabled)
+                                },
+                                onNavigate = { targetTab -> tab = targetTab },
                                 onGroupSelected = { newGroup ->
                                     PetrsuRepository.setSelectedGroup(context, newGroup)
                                     group = newGroup
@@ -652,6 +546,9 @@ fun PetrsuApp() {
 
                     if (snowMode && !reducedMotion) {
                         SnowfallOverlay(isDark = p.isDark)
+                    }
+                    if (garlandMode) {
+                        NewYearGarlandOverlay(isDark = p.isDark, animated = !reducedMotion)
                     }
 
                     // Однократное всплывающее сверху уведомление при выходе новой версии приложения
@@ -723,7 +620,6 @@ fun PetrsuApp() {
                     }
                 }
             }
-        }
 
         // Шторка заметки, дедлайна и отметки посещения пары
         val sheetTarget = activeLessonSheet
@@ -919,12 +815,9 @@ fun TodayScreen(
     ) {
         item(key = "h") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.Menu, "Меню", tint = p.textPrimary) }
-                    Column {
-                        Text("Сегодня", fontSize = 25.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
-                        Text("Группа $group · $weekName", fontSize = 13.sp, color = p.textMuted)
-                    }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Сегодня", fontSize = 25.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary, maxLines = 1)
+                    Text("Группа $group · $weekName", fontSize = 13.sp, color = p.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 IconButton(onClick = onRefresh) {
                     Icon(Icons.Rounded.Refresh, "Обновить", tint = p.accent)
@@ -1073,44 +966,79 @@ fun ScheduleScreen(
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Spacer(Modifier.height(14.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
-                IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.Menu, "Меню", tint = p.textPrimary) }
-                Column {
-                    Text(monthsNom[selectedDate.monthValue - 1], fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
-                    Text(
-                        "${weekRu(activeWeek)} · гр. $group" + when {
-                            weekOffset == 0 -> ""
-                            weekOffset > 0 -> " · +$weekOffset нед."
-                            else -> " · $weekOffset нед."
-                        },
-                        fontSize = 12.5.sp, color = p.textMuted,
-                    )
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (multiSubgroupSubjects.isNotEmpty()) {
-                    AssistChip(
-                        onClick = { showSubgroupsSheet = true },
-                        label = {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    monthsNom[selectedDate.monthValue - 1],
+                    fontSize = 25.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = p.textPrimary,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (weekOffset != 0) {
+                        Surface(
+                            shape = RoundedCornerShape(99.dp),
+                            color = p.elevated,
+                            border = BorderStroke(1.dp, p.border),
+                            modifier = Modifier
+                                .padding(end = 4.dp)
+                                .clickable { weekOffset = 0; selectedDay = todayIdx },
+                        ) {
                             Text(
-                                if (configuredCount > 0) "П/г $configuredCount/${multiSubgroupSubjects.size}" else "Подгруппы",
-                                fontSize = 11.5.sp,
+                                "Сегодня",
+                                color = p.accent,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                             )
-                        },
-                        modifier = Modifier.padding(end = 2.dp),
-                    )
-                }
-                if (weekOffset != 0) {
-                    TextButton(onClick = { weekOffset = 0; selectedDay = todayIdx }) {
-                        Text("Сегодня", color = p.accent, fontSize = 12.5.sp)
+                        }
+                    }
+                    IconButton(onClick = { weekOffset-- }, modifier = Modifier.size(38.dp)) {
+                        Icon(Icons.Rounded.ChevronLeft, "Предыдущая неделя", tint = p.textPrimary)
+                    }
+                    IconButton(onClick = { weekOffset++ }, modifier = Modifier.size(38.dp)) {
+                        Icon(Icons.Rounded.ChevronRight, "Следующая неделя", tint = p.textPrimary)
                     }
                 }
-                IconButton(onClick = { weekOffset-- }) {
-                    Icon(Icons.Rounded.ChevronLeft, "Предыдущая неделя", tint = p.textPrimary)
-                }
-                IconButton(onClick = { weekOffset++ }) {
-                    Icon(Icons.Rounded.ChevronRight, "Следующая неделя", tint = p.textPrimary)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "${weekRu(activeWeek)} · гр. $group" + when {
+                        weekOffset == 0 -> ""
+                        weekOffset > 0 -> " · +$weekOffset нед."
+                        else -> " · $weekOffset нед."
+                    },
+                    fontSize = 12.5.sp,
+                    color = p.textMuted,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (multiSubgroupSubjects.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(99.dp),
+                        color = p.elevated,
+                        border = BorderStroke(1.dp, p.border),
+                        modifier = Modifier
+                            .padding(start = 8.dp)
+                            .clickable { showSubgroupsSheet = true },
+                    ) {
+                        Text(
+                            if (configuredCount > 0) "П/г $configuredCount/${multiSubgroupSubjects.size}" else "Подгруппы",
+                            fontSize = 11.5.sp,
+                            color = p.textPrimary,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
                 }
             }
         }
@@ -1439,8 +1367,8 @@ fun StatsScreen(
     ) {
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.Menu, "Меню", tint = p.textPrimary) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.ChevronLeft, "Назад", tint = p.textPrimary) }
                     Column {
                         Text("Статистика", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
                         Text("Группа $group · челленджи", fontSize = 12.5.sp, color = p.textMuted)
@@ -1681,6 +1609,13 @@ fun ProfileScreen(
     colors: LessonColors,
     subgroups: Map<String, String>,
     reducedMotion: Boolean,
+    isAdmin: Boolean,
+    isIaisLoggedIn: Boolean,
+    snowMode: Boolean,
+    garlandMode: Boolean,
+    onSnowChanged: (Boolean) -> Unit,
+    onGarlandChanged: (Boolean) -> Unit,
+    onNavigate: (Int) -> Unit,
     onGroupSelected: (String) -> Unit,
     onThemeChanged: (String) -> Unit,
     onColorsChanged: (LessonColors) -> Unit,
@@ -1692,24 +1627,43 @@ fun ProfileScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showGroupSheet by remember { mutableStateOf(false) }
+    var showSubgroupsExpanded by remember { mutableStateOf(false) }
+    var showColorsExpanded by remember { mutableStateOf(false) }
     var updateStatus by remember { mutableStateOf<String?>(null) }
     var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
     var checkingUpdate by remember { mutableStateOf(false) }
     val multiSubgroupSubjects = remember(bundle) { bundle?.let { PetrsuRepository.subjectsWithSubgroups(it) } ?: emptyMap() }
+    val configuredSgCount = remember(multiSubgroupSubjects, subgroups) { multiSubgroupSubjects.keys.count { subgroups.containsKey(it) } }
+
+    data class ServiceShortcut(val tabId: Int, val title: String, val sub: String, val icon: ImageVector, val tint: Color)
+    val services = remember(isIaisLoggedIn, isAdmin, p) {
+        buildList {
+            add(ServiceShortcut(2, "ИАИС ПетрГУ", "Спорт, зачётка, почта", Icons.Rounded.School, p.accent))
+            add(ServiceShortcut(7, "Объявления", "Новости проекта", Icons.Rounded.Campaign, p.accent))
+            add(ServiceShortcut(3, "Статистика", "Пары и челленджи", Icons.Rounded.EmojiEvents, p.accent))
+            add(ServiceShortcut(5, "Виджет", "Стиль и стекло", Icons.Rounded.Widgets, p.accent))
+            if (isIaisLoggedIn) {
+                add(ServiceShortcut(9, "Карта ГК", "2 и −1 этажи", Icons.Rounded.Map, p.accent))
+            }
+            if (isAdmin) {
+                add(ServiceShortcut(8, "Админ-панель", "Модерация · 2621142", Icons.Rounded.AdminPanelSettings, Color(0xFF52D18A)))
+            }
+        }
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
-        contentPadding = PaddingValues(top = 14.dp, bottom = 28.dp),
+        contentPadding = PaddingValues(top = 14.dp, bottom = 32.dp),
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.Menu, "Меню", tint = p.textPrimary) }
-                Text("Настройки", fontSize = 25.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Дополнительно", fontSize = 25.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                Text("Сервисы, оформление и настройки · v${AppUpdater.CURRENT_VERSION}", fontSize = 12.5.sp, color = p.textMuted)
             }
         }
 
-        // Группа
+        // Карточка учебной группы
         item {
             val gInteraction = remember { MutableInteractionSource() }
             val gScale = rememberPressScale(gInteraction, reducedMotion, 0.98f)
@@ -1732,48 +1686,166 @@ fun ProfileScreen(
             }
         }
 
-        // Подгруппы по предметам (для всех факультетов)
+        // Секция: Сервисы (всё из бывшей левой панели в 2-колоночной сетке)
         item {
-            Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Подгруппы по предметам", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
-                    if (multiSubgroupSubjects.isEmpty()) {
-                        Text(
-                            "У группы $currentGroup в текущей неделе нет предметов с делением на подгруппы. Как только в расписании появятся подгруппы, они отобразятся здесь автоматически.",
-                            fontSize = 12.5.sp, color = p.textMuted, lineHeight = 18.sp,
-                        )
-                    } else {
-                        Text("Выберите свою подгруппу — лишние пары скроются в расписании и на виджете.", fontSize = 12.5.sp, color = p.textMuted)
-                        SubgroupBulkRow(multiSubgroupSubjects, subgroups, onBulkSubgroup)
-                        multiSubgroupSubjects.forEach { (subject, sgList) ->
-                            SubgroupSubjectSelector(p, subject, sgList, subgroups[subject] ?: "all", onSubgroupChanged)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("СЕРВИСЫ", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp, color = p.textMuted, modifier = Modifier.padding(start = 4.dp))
+                services.chunked(2).forEach { rowItems ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        rowItems.forEach { item ->
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = p.surface,
+                                border = BorderStroke(1.dp, p.border),
+                                modifier = Modifier.weight(1f).clickable { onNavigate(item.tabId) },
+                            ) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Box(
+                                        Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(item.tint.copy(alpha = 0.14f)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(item.icon, null, tint = item.tint, modifier = Modifier.size(19.dp))
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        Text(item.title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(item.sub, fontSize = 11.5.sp, color = p.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                        }
+                        if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+
+        // Секция: Новогоднее оформление
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("НОВОГОДНЕЕ ОФОРМЛЕНИЕ", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp, color = p.textMuted, modifier = Modifier.padding(start = 4.dp))
+                Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Rounded.AcUnit, null, tint = p.accent, modifier = Modifier.size(20.dp))
+                                Column {
+                                    Text("Снегопад", fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = p.textPrimary)
+                                    Text("Живой рандомный снег с ветром", fontSize = 11.5.sp, color = p.textMuted)
+                                }
+                            }
+                            Switch(checked = snowMode, onCheckedChange = onSnowChanged)
+                        }
+                        HorizontalDivider(color = p.border)
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
+                                Icon(Icons.Rounded.AutoAwesome, null, tint = Color(0xFFFFD166), modifier = Modifier.size(20.dp))
+                                Column {
+                                    Text("Новогодняя гирлянда", fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = p.textPrimary)
+                                    Text("Тёплые огоньки в верхней части экрана", fontSize = 11.5.sp, color = p.textMuted)
+                                }
+                            }
+                            Switch(checked = garlandMode, onCheckedChange = onGarlandChanged)
                         }
                     }
                 }
             }
         }
 
-        // Темы приложения
+        // Секция: Внешний вид
         item {
-            Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Дизайн приложения", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
-                    APP_PALETTES.chunked(4).forEach { rowPalettes ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            rowPalettes.forEach { pal ->
-                                val selected = pal.id == themeId
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    modifier = Modifier.weight(1f).clickable { onThemeChanged(pal.id) },
-                                ) {
-                                    Box(
-                                        Modifier.size(38.dp).clip(CircleShape).background(pal.bg)
-                                            .border(if (selected) 2.5.dp else 1.dp, if (selected) p.accent else p.border, CircleShape)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("ВНЕШНИЙ ВИД", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp, color = p.textMuted, modifier = Modifier.padding(start = 4.dp))
+                Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Тема приложения", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                        APP_PALETTES.chunked(4).forEach { rowPalettes ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                rowPalettes.forEach { pal ->
+                                    val selected = pal.id == themeId
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        modifier = Modifier.weight(1f).clickable { onThemeChanged(pal.id) },
                                     ) {
-                                        Box(Modifier.size(14.dp).align(Alignment.Center).clip(CircleShape).background(pal.accent))
+                                        Box(
+                                            Modifier.size(38.dp).clip(CircleShape).background(pal.bg)
+                                                .border(if (selected) 2.5.dp else 1.dp, if (selected) p.accent else p.border, CircleShape)
+                                        ) {
+                                            Box(Modifier.size(14.dp).align(Alignment.Center).clip(CircleShape).background(pal.accent))
+                                        }
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(pal.label, fontSize = 10.5.sp, color = if (selected) p.textPrimary else p.textMuted, maxLines = 1)
                                     }
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(pal.label, fontSize = 10.5.sp, color = if (selected) p.textPrimary else p.textMuted, maxLines = 1)
+                                }
+                            }
+                        }
+                        HorizontalDivider(color = p.border)
+                        Row(
+                            Modifier.fillMaxWidth().clickable { showColorsExpanded = !showColorsExpanded }.padding(vertical = 2.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column {
+                                Text("Цвета типов пар", fontSize = 14.5.sp, fontWeight = FontWeight.Medium, color = p.textPrimary)
+                                Text("Лекция, практика, лабораторная, экзамен", fontSize = 11.5.sp, color = p.textMuted)
+                            }
+                            Icon(
+                                if (showColorsExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                null, tint = p.textMuted,
+                            )
+                        }
+                        AnimatedVisibility(visible = showColorsExpanded) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
+                                ColorPickerRow(p, "Лекция", colors.lecture) { onColorsChanged(colors.copy(lecture = it)) }
+                                ColorPickerRow(p, "Практика", colors.practice) { onColorsChanged(colors.copy(practice = it)) }
+                                ColorPickerRow(p, "Лабораторная", colors.lab) { onColorsChanged(colors.copy(lab = it)) }
+                                ColorPickerRow(p, "Зачёт / экзамен", colors.exam) { onColorsChanged(colors.copy(exam = it)) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Секция: Учёба и подгруппы
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("УЧЁБА", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp, color = p.textMuted, modifier = Modifier.padding(start = 4.dp))
+                Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { showSubgroupsExpanded = !showSubgroupsExpanded },
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Подгруппы по предметам", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                                Text(
+                                    if (multiSubgroupSubjects.isEmpty()) "Нет деления в текущей неделе"
+                                    else "Настроено $configuredSgCount из ${multiSubgroupSubjects.size}",
+                                    fontSize = 12.sp, color = p.textMuted,
+                                )
+                            }
+                            if (multiSubgroupSubjects.isNotEmpty()) {
+                                Icon(
+                                    if (showSubgroupsExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                    null, tint = p.textMuted,
+                                )
+                            }
+                        }
+                        AnimatedVisibility(visible = showSubgroupsExpanded && multiSubgroupSubjects.isNotEmpty()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
+                                Text("Выберите свою подгруппу — лишние пары скроются в расписании и на виджете.", fontSize = 12.sp, color = p.textMuted)
+                                SubgroupBulkRow(multiSubgroupSubjects, subgroups, onBulkSubgroup)
+                                multiSubgroupSubjects.forEach { (subject, sgList) ->
+                                    SubgroupSubjectSelector(p, subject, sgList, subgroups[subject] ?: "all", onSubgroupChanged)
                                 }
                             }
                         }
@@ -1782,92 +1854,71 @@ fun ProfileScreen(
             }
         }
 
-        // Переход в Конструктор виджета
+        // Секция: Приложение и ссылки
         item {
-            val wInteraction = remember { MutableInteractionSource() }
-            val wScale = rememberPressScale(wInteraction, reducedMotion, 0.98f)
-            Surface(
-                shape = RoundedCornerShape(18.dp), color = p.hero,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .graphicsLayer { scaleX = wScale; scaleY = wScale }
-                    .clickable(interactionSource = wInteraction, indication = LocalIndication.current) { onOpenWidgetBuilder() },
-            ) {
-                Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Конструктор виджета", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                        Text("Прозрачность, жидкое стекло, цвета капсулы и фона", fontSize = 12.5.sp, color = Color(0xFFD0DEFA))
-                    }
-                    Icon(Icons.Rounded.ChevronRight, null, tint = Color.White)
-                }
-            }
-        }
-
-        // Цвета типов пар
-        item {
-            Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Цвета типов пар", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
-                    ColorPickerRow(p, "Лекция", colors.lecture) { onColorsChanged(colors.copy(lecture = it)) }
-                    ColorPickerRow(p, "Практика", colors.practice) { onColorsChanged(colors.copy(practice = it)) }
-                    ColorPickerRow(p, "Лабораторная", colors.lab) { onColorsChanged(colors.copy(lab = it)) }
-                    ColorPickerRow(p, "Зачёт / экзамен", colors.exam) { onColorsChanged(colors.copy(exam = it)) }
-                }
-            }
-        }
-
-        // Обновление приложения изнутри (GitHub Releases)
-        item {
-            Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Обновления приложения", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
-                    Text("Текущая версия: v${AppUpdater.CURRENT_VERSION} · github.com/Wasyliy/PetrSU.Widgets", fontSize = 12.5.sp, color = p.textMuted)
-                    if (updateStatus != null) {
-                        Text(updateStatus!!, fontSize = 13.sp, color = p.accent)
-                    }
-                    if (updateInfo?.hasUpdate == true) {
-                        Button(
-                            onClick = {
-                                AppUpdater.startDownload(context, updateInfo!!)
-                                Toast.makeText(context, "Загрузка APK началась...", Toast.LENGTH_SHORT).show()
-                            },
-                            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(99.dp),
-                        ) { Text("Скачать v${updateInfo!!.latestVersion}") }
-                    } else {
-                        OutlinedButton(
-                            onClick = {
-                                scope.launch {
-                                    checkingUpdate = true
-                                    updateStatus = null
-                                    val info = withContext(Dispatchers.IO) { runCatching { AppUpdater.checkForUpdate(context) }.getOrNull() }
-                                    checkingUpdate = false
-                                    if (info == null) updateStatus = "Релизов на GitHub пока нет или нет сети"
-                                    else if (info.hasUpdate) {
-                                        updateInfo = info
-                                        updateStatus = "Доступна новая версия v${info.latestVersion}!"
-                                    } else {
-                                        updateStatus = "Установлена последняя версия (v${AppUpdater.CURRENT_VERSION})"
-                                    }
-                                }
-                            },
-                            enabled = !checkingUpdate,
-                            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(99.dp),
-                        ) { Text(if (checkingUpdate) "Проверяем..." else "Проверить обновления") }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("ПРИЛОЖЕНИЕ И ССЫЛКИ", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp, color = p.textMuted, modifier = Modifier.padding(start = 4.dp))
+                Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column {
+                                Text("Обновления", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                                Text("Версия v${AppUpdater.CURRENT_VERSION}", fontSize = 12.sp, color = p.textMuted)
+                            }
+                            if (updateInfo?.hasUpdate == true) {
+                                Button(
+                                    onClick = {
+                                        AppUpdater.startDownload(context, updateInfo!!)
+                                        Toast.makeText(context, "Загрузка APK началась...", Toast.LENGTH_SHORT).show()
+                                    },
+                                    shape = RoundedCornerShape(99.dp),
+                                ) { Text("Скачать v${updateInfo!!.latestVersion}", fontSize = 12.5.sp) }
+                            } else {
+                                OutlinedButton(
+                                    onClick = {
+                                        scope.launch {
+                                            checkingUpdate = true
+                                            updateStatus = null
+                                            val info = withContext(Dispatchers.IO) { runCatching { AppUpdater.checkForUpdate(context) }.getOrNull() }
+                                            checkingUpdate = false
+                                            if (info == null) updateStatus = "Релизов на GitHub пока нет или нет сети"
+                                            else if (info.hasUpdate) {
+                                                updateInfo = info
+                                                updateStatus = "Доступна новая версия v${info.latestVersion}!"
+                                            } else {
+                                                updateStatus = "Установлена последняя версия (v${AppUpdater.CURRENT_VERSION})"
+                                            }
+                                        }
+                                    },
+                                    enabled = !checkingUpdate,
+                                    shape = RoundedCornerShape(99.dp),
+                                ) { Text(if (checkingUpdate) "Проверяем..." else "Проверить", fontSize = 12.5.sp) }
+                            }
+                        }
+                        if (updateStatus != null) {
+                            Text(updateStatus!!, fontSize = 12.5.sp, color = p.accent)
+                        }
+                        HorizontalDivider(color = p.border)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                            OutlinedButton(
+                                onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/petrsuwidgets"))) } },
+                                modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Icon(TelegramPlaneIcon, null, tint = p.accent, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Telegram", fontSize = 13.sp, maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://moodle2.petrsu.ru/my/courses.php"))) } },
+                                modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp),
+                            ) {
+                                Icon(Icons.Rounded.OpenInNew, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Moodle 2", fontSize = 13.sp, maxLines = 1)
+                            }
+                        }
                     }
                 }
-            }
-        }
-
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
-                    onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/petrsuwidgets"))) } },
-                    modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp),
-                ) { Text("Telegram-канал") }
-                OutlinedButton(
-                    onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://moodle2.petrsu.ru/my/courses.php"))) } },
-                    modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp),
-                ) { Text("Moodle 2") }
             }
         }
     }
@@ -1947,42 +1998,235 @@ private fun GroupPickerSheet(p: AppPalette, currentGroup: String, onDismiss: () 
     }
 }
 
-private data class Snowflake(val xFrac: Float, val yOffset: Float, val radius: Float, val speed: Float, val sway: Float, val alpha: Float)
+private class SnowParticle(
+    var x: Float,
+    var y: Float,
+    var radius: Float,
+    var speedY: Float,
+    var driftX: Float,
+    var swayAmp: Float,
+    var swayFreq: Float,
+    var phase: Float,
+    var alpha: Float,
+    var isCrystal: Boolean,
+    var angle: Float,
+    var spinSpeed: Float,
+)
+
+private fun randomSnowParticle(rng: Random, startRandomY: Boolean): SnowParticle {
+    val depth = rng.nextFloat() // 0 = дальний мелкий, 1 = ближний крупный
+    val isCrystal = depth > 0.78f
+    return SnowParticle(
+        x = rng.nextFloat(),
+        y = if (startRandomY) rng.nextFloat() else -rng.nextFloat() * 0.12f,
+        radius = 1.4f + depth * 3.4f,
+        speedY = 0.032f + depth * 0.068f + rng.nextFloat() * 0.015f,
+        driftX = (rng.nextFloat() - 0.5f) * 0.014f,
+        swayAmp = 0.008f + rng.nextFloat() * 0.022f,
+        swayFreq = 0.6f + rng.nextFloat() * 1.4f,
+        phase = rng.nextFloat() * (2f * PI.toFloat()),
+        alpha = 0.22f + depth * 0.56f,
+        isCrystal = isCrystal,
+        angle = rng.nextFloat() * (2f * PI.toFloat()),
+        spinSpeed = (rng.nextFloat() - 0.5f) * 1.1f,
+    )
+}
 
 @Composable
 fun SnowfallOverlay(isDark: Boolean) {
-    val flakes = remember {
-        List(38) { i ->
-            val seed = (i * 9301 + 49297) % 233280
-            val r1 = seed / 233280f
-            val r2 = ((i * 3571 + 12345) % 99991) / 99991f
-            val r3 = ((i * 7919 + 54321) % 77773) / 77773f
-            Snowflake(
-                xFrac = r1,
-                yOffset = r2,
-                radius = 2.2f + r3 * 3.8f,
-                speed = 0.45f + r3 * 0.75f,
-                sway = 10f + r1 * 18f,
-                alpha = (if (isDark) 0.25f else 0.45f) + r2 * 0.38f,
-            )
+    val rng = remember { Random(System.nanoTime()) }
+    val particles = remember { List(56) { randomSnowParticle(rng, startRandomY = true) } }
+    var frameTick by remember { mutableLongStateOf(0L) }
+
+    LaunchedEffect(Unit) {
+        var lastNanos = 0L
+        var elapsed = 0f
+        while (true) {
+            withFrameNanos { now ->
+                if (lastNanos != 0L) {
+                    val dt = ((now - lastNanos) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                    elapsed += dt
+                    val windGust = (sin(elapsed * 0.37) * 0.012 + sin(elapsed * 0.13 + 1.4) * 0.008).toFloat()
+                    for (p in particles) {
+                        p.y += p.speedY * dt
+                        p.x += (p.driftX + windGust + sin((elapsed * p.swayFreq + p.phase).toDouble()).toFloat() * p.swayAmp) * dt
+                        p.angle += p.spinSpeed * dt
+                        if (p.y > 1.04f) {
+                            val fresh = randomSnowParticle(rng, startRandomY = false)
+                            p.x = fresh.x
+                            p.y = fresh.y
+                            p.radius = fresh.radius
+                            p.speedY = fresh.speedY
+                            p.driftX = fresh.driftX
+                            p.swayAmp = fresh.swayAmp
+                            p.swayFreq = fresh.swayFreq
+                            p.phase = fresh.phase
+                            p.alpha = fresh.alpha
+                            p.isCrystal = fresh.isCrystal
+                            p.angle = fresh.angle
+                            p.spinSpeed = fresh.spinSpeed
+                        }
+                        if (p.x < -0.04f) p.x += 1.08f
+                        if (p.x > 1.04f) p.x -= 1.08f
+                    }
+                    frameTick = now
+                }
+                lastNanos = now
+            }
         }
     }
-    val infinite = rememberInfiniteTransition(label = "snow")
-    val tick by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(11000, easing = LinearEasing), RepeatMode.Restart),
-        label = "snowTick",
-    )
-    val flakeColor = if (isDark) Color.White else Color(0xFF93B4E8)
+
+    val baseColor = if (isDark) Color(0xFFF2F7FF) else Color(0xFF7CA4DE)
     Canvas(modifier = Modifier.fillMaxSize()) {
+        @Suppress("UNUSED_EXPRESSION")
+        frameTick
         val w = size.width
         val h = size.height
-        for (f in flakes) {
-            val y = ((f.yOffset + tick * f.speed) % 1f) * h
-            val x = (f.xFrac * w + sin((tick * 2f * PI + f.yOffset * 10f).toDouble()).toFloat() * f.sway)
-                .coerceIn(0f, w)
-            drawCircle(flakeColor.copy(alpha = f.alpha), radius = f.radius, center = Offset(x, y))
+        val densityScale = density
+        for (f in particles) {
+            val cx = f.x * w
+            val cy = f.y * h
+            val r = f.radius * densityScale * 0.62f
+            val a = if (isDark) f.alpha else (f.alpha * 0.85f).coerceAtMost(0.75f)
+            if (f.isCrystal && r > 2.2f) {
+                // Мягкий ореол + 6-лучевая снежинка
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(baseColor.copy(alpha = a * 0.45f), Color.Transparent),
+                        center = Offset(cx, cy),
+                        radius = r * 2.2f,
+                    ),
+                    radius = r * 2.2f,
+                    center = Offset(cx, cy),
+                )
+                val armLen = r * 1.35f
+                val strokeW = (r * 0.24f).coerceAtLeast(1f)
+                for (k in 0 until 3) {
+                    val theta = f.angle + k * (PI.toFloat() / 3f)
+                    val dx = cos(theta.toDouble()).toFloat() * armLen
+                    val dy = sin(theta.toDouble()).toFloat() * armLen
+                    drawLine(
+                        color = baseColor.copy(alpha = a),
+                        start = Offset(cx - dx, cy - dy),
+                        end = Offset(cx + dx, cy + dy),
+                        strokeWidth = strokeW,
+                        cap = StrokeCap.Round,
+                    )
+                }
+            } else {
+                // Пушистая мягкая снежинка с радиальным градиентом
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(baseColor.copy(alpha = a), baseColor.copy(alpha = a * 0.35f), Color.Transparent),
+                        center = Offset(cx, cy),
+                        radius = r * 1.45f,
+                    ),
+                    radius = r * 1.45f,
+                    center = Offset(cx, cy),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun NewYearGarlandOverlay(isDark: Boolean, animated: Boolean) {
+    val bulbColors = remember {
+        listOf(
+            Color(0xFFFFD166), // тёплый янтарь
+            Color(0xFFFF6B6B), // мягкий коралл
+            Color(0xFF52D18A), // хвойный зелёный
+            Color(0xFF7CC6FE), // ледяной голубой
+            Color(0xFFFFE8A3), // тёплый белый
+        )
+    }
+    var phase by remember { mutableFloatStateOf(0f) }
+    if (animated) {
+        LaunchedEffect(Unit) {
+            var last = 0L
+            while (true) {
+                withFrameNanos { now ->
+                    if (last != 0L) {
+                        val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.05f)
+                        phase = (phase + dt * 1.8f) % (2f * PI.toFloat() * 100f)
+                    }
+                    last = now
+                }
+            }
+        }
+    }
+
+    Canvas(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(44.dp),
+    ) {
+        val w = size.width
+        val sag = 13.dp.toPx()
+        val topY = 2.dp.toPx()
+        val wireColor = if (isDark) Color(0x6694A3B8) else Color(0x66334155)
+
+        // Провисающий провод из 2 мягких дуг
+        val wirePath = Path().apply {
+            moveTo(0f, topY)
+            quadraticTo(w * 0.25f, topY + sag * 1.55f, w * 0.5f, topY + sag * 0.35f)
+            quadraticTo(w * 0.75f, topY + sag * 1.55f, w, topY)
+        }
+        drawPath(wirePath, color = wireColor, style = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round))
+
+        val bulbCount = 13
+        for (i in 0 until bulbCount) {
+            val tGlobal = (i + 0.5f) / bulbCount
+            val bx = tGlobal * w
+            val by = if (tGlobal <= 0.5f) {
+                val u = tGlobal * 2f
+                val y0 = topY
+                val y1 = topY + sag * 1.55f
+                val y2 = topY + sag * 0.35f
+                (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * y1 + u * u * y2
+            } else {
+                val u = (tGlobal - 0.5f) * 2f
+                val y0 = topY + sag * 0.35f
+                val y1 = topY + sag * 1.55f
+                val y2 = topY
+                (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * y1 + u * u * y2
+            }
+
+            val base = bulbColors[i % bulbColors.size]
+            val pulse = if (animated) (0.58f + 0.42f * sin((phase + i * 0.85f).toDouble()).toFloat()) else 0.85f
+            val socketY = by + 2.5.dp.toPx()
+            val bulbY = by + 6.5.dp.toPx()
+
+            // Цоколь
+            drawLine(
+                color = wireColor,
+                start = Offset(bx, by),
+                end = Offset(bx, socketY + 1.5.dp.toPx()),
+                strokeWidth = 2.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+            // Мягкое свечение
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(base.copy(alpha = (if (isDark) 0.42f else 0.26f) * pulse), Color.Transparent),
+                    center = Offset(bx, bulbY),
+                    radius = 12.dp.toPx(),
+                ),
+                radius = 12.dp.toPx(),
+                center = Offset(bx, bulbY),
+            )
+            // Сама лампочка
+            drawCircle(
+                color = base.copy(alpha = 0.55f + 0.45f * pulse),
+                radius = 3.1.dp.toPx(),
+                center = Offset(bx, bulbY),
+            )
+            // Блик в центре лампочки
+            drawCircle(
+                color = Color.White.copy(alpha = 0.65f * pulse),
+                radius = 1.1.dp.toPx(),
+                center = Offset(bx - 0.7.dp.toPx(), bulbY - 0.8.dp.toPx()),
+            )
         }
     }
 }

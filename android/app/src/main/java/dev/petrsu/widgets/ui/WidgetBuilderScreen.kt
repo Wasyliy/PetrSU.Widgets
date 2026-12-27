@@ -22,7 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -103,7 +103,7 @@ fun WidgetBuilderScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
-                    IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.Menu, "Меню", tint = p.textPrimary) }
+                    IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.ChevronLeft, "Назад", tint = p.textPrimary) }
                     Column {
                         Text("Конструктор виджета", fontSize = 23.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
                         Text("1:1 превью рабочего стола Android", fontSize = 12.5.sp, color = p.textMuted)

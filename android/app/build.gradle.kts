@@ -12,16 +12,16 @@ android {
         applicationId = "dev.petrsu.widgets"
         minSdk = 26
         targetSdk = 35
-        versionCode = 11
-        versionName = "3.6.0"
+        versionCode = 12
+        versionName = "3.7.0"
     }
 
     signingConfigs {
         create("release") {
             storeFile = file("../petrsu-release.jks")
-            storePassword = System.getenv("PETRSU_STORE_PASS") ?: "petrsu2026"
+            storePassword = System.getenv("PETRSU_STORE_PASS") ?: ""
             keyAlias = "petrsu"
-            keyPassword = System.getenv("PETRSU_KEY_PASS") ?: "petrsu2026"
+            keyPassword = System.getenv("PETRSU_KEY_PASS") ?: ""
         }
     }
 

@@ -414,7 +414,7 @@ fun GkMapScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 IconButton(onClick = onOpenDrawer) {
-                    Icon(Icons.Rounded.Menu, contentDescription = "Меню", tint = p.textPrimary)
+                    Icon(Icons.Rounded.ChevronLeft, contentDescription = "Назад", tint = p.textPrimary)
                 }
                 Text("Карта ГК", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
             }
@@ -538,7 +538,7 @@ fun GkMapScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             IconButton(onClick = onOpenDrawer) {
-                Icon(Icons.Rounded.Menu, contentDescription = "Меню", tint = Color.White)
+                Icon(Icons.Rounded.ChevronLeft, contentDescription = "Назад", tint = Color.White)
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text("Главный корпус · ПетрГУ", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White)

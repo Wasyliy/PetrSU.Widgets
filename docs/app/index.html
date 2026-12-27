@@ -179,7 +179,8 @@
       stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none;
     }
 
-    .shell { width: 100%; max-width: 520px; margin: 0 auto; padding: 14px 16px 28px; }
+    .shell { width: 100%; max-width: 520px; margin: 0 auto; padding: 14px 16px 28px; transition: padding-top 180ms var(--ease); }
+    body.has-garland .shell { padding-top: 36px; }
 
     /* Шапка экрана */
     .topbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; gap: 12px; }
@@ -423,10 +424,98 @@
     .bar-bg { height: 6px; border-radius: 99px; background: var(--elevated); overflow: hidden; margin-top: 8px; }
     .bar-fill { height: 100%; border-radius: 99px; background: var(--accent); transition: width 240ms var(--ease); }
 
+    /* Секции «Дополнительно» и профиль преподавателя (/design) */
+    .sec-label {
+      font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+      color: var(--muted); margin: 14px 0 8px 4px;
+    }
+    .svc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+    .svc-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 13px 14px; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 8px;
+      transition: border-color 140ms var(--ease), transform 100ms var(--ease);
+    }
+    .svc-card:hover { border-color: var(--border-strong); }
+    .svc-card:active { transform: scale(0.98); }
+    .svc-ico {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: rgba(140, 178, 255, 0.14); color: var(--accent);
+      display: grid; place-items: center;
+    }
+    .svc-title { font-size: 14px; font-weight: 600; color: var(--fg); line-height: 1.25; }
+    .svc-sub { font-size: 11.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .toggle-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      padding: 10px 0; cursor: pointer;
+    }
+    .toggle-row + .toggle-row { border-top: 1px solid var(--border); }
+    .switch {
+      width: 44px; height: 26px; border-radius: 99px; background: var(--elevated);
+      border: 1px solid var(--border-strong); position: relative; flex: none;
+      transition: background-color 160ms var(--ease), border-color 160ms var(--ease);
+    }
+    .switch::after {
+      content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
+      border-radius: 99px; background: var(--muted);
+      transition: transform 160ms var(--ease), background-color 160ms var(--ease);
+    }
+    .switch.on { background: var(--accent); border-color: var(--accent); }
+    .switch.on::after { transform: translateX(18px); background: var(--pill-ink); }
+
+    .sched-head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+    .sched-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-width: 0; }
+    .sched-title { font-size: 24px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .sched-sub { font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .sched-today-btn {
+      padding: 5px 11px; border-radius: 99px; border: 1px solid var(--border-strong);
+      background: var(--elevated); color: var(--accent); font-size: 12px; font-weight: 500;
+      cursor: pointer; white-space: nowrap; flex: none;
+    }
+
+    .teacher-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+    .teacher-card {
+      background: var(--elevated); border: 1px solid var(--border); border-radius: 13px;
+      padding: 10px 12px; text-align: left; cursor: pointer; min-width: 0;
+      transition: border-color 140ms var(--ease);
+    }
+    .teacher-card:hover { border-color: var(--border-strong); }
+    .teacher-name { font-size: 12.5px; font-weight: 500; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .teacher-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .teacher-meta.rated { color: var(--warn); font-weight: 500; }
+
+    .rating-summary { display: flex; gap: 16px; align-items: center; }
+    .rating-big { width: 84px; text-align: center; flex: none; }
+    .rating-num { font-size: 34px; font-weight: 700; line-height: 1.05; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+    .rating-stars { color: var(--warn); font-size: 13px; letter-spacing: 1px; margin-top: 2px; }
+    .rating-bars { flex: 1; display: flex; flex-direction: column; gap: 5px; }
+    .rating-bar-row { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .rating-track { flex: 1; height: 6px; border-radius: 99px; background: var(--elevated); overflow: hidden; }
+    .rating-fill { height: 100%; border-radius: 99px; background: var(--warn); }
+
+    .garland-wrap {
+      position: fixed; top: 0; left: 0; right: 0; height: 42px;
+      pointer-events: none; z-index: 56; overflow: hidden;
+    }
+    .garland-wrap svg { width: 100%; height: 42px; display: block; }
+    @keyframes bulbGlow {
+      0%, 100% { opacity: 0.55; }
+      50% { opacity: 1; }
+    }
+    .g-bulb { animation: bulbGlow 2.4s ease-in-out infinite; }
+    @media (min-width: 960px) {
+      .garland-wrap { left: 264px; }
+    }
+
+    @media (max-width: 959px) {
+      .drawer, .drawer-bg { display: none !important; }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       html { scroll-behavior: auto; }
       .wave-path { animation: none; }
       .modal { animation: none; }
+      .g-bulb { animation: none; opacity: 0.9; }
     }
 
     /* ---------- Адаптация под ПК (>= 960px) ---------- */
@@ -552,9 +641,16 @@
     <button class="d-item" style="justify-content:space-between" onclick="toggleSnow()">
       <span style="display:flex;align-items:center;gap:10px">
         <svg class="ic" viewBox="0 0 24 24"><path d="M12 2v20M4.93 7l14.14 10M19.07 7 4.93 17"/></svg>
-        Новогодний снег
+        Снегопад
       </span>
-      <span id="snowStateLabel" style="color:var(--accent);font-weight:500;font-size:13px">Выкл</span>
+      <span id="snowStateLabel" style="color:var(--accent);font-weight:500;font-size:13px">Вкл</span>
+    </button>
+    <button class="d-item" style="justify-content:space-between" onclick="toggleGarland()">
+      <span style="display:flex;align-items:center;gap:10px">
+        <svg class="ic" viewBox="0 0 24 24"><path d="M12 3v3M5.6 5.6l2.1 2.1M18.4 5.6l-2.1 2.1M4 13h3M17 13h3"/><circle cx="12" cy="13" r="3.5"/></svg>
+        Гирлянда
+      </span>
+      <span id="garlandStateLabel" style="color:var(--accent);font-weight:500;font-size:13px">Вкл</span>
     </button>
     <div style="border-top:1px solid var(--border);margin:10px 0"></div>
     <a class="d-item" href="https://student.petrsu.ru/auth?authclient=keycloak" target="_blank" rel="noopener">
@@ -588,8 +684,8 @@
         Отзывы
       </button>
       <button id="bn-settings" onclick="goTab('settings')">
-        <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6"/></svg>
-        Меню
+        <svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></svg>
+        Дополнительно
       </button>
     </div>
   </nav>
@@ -657,6 +753,7 @@
       onboardStep: 0,
       onboardQuery: '',
       reviewQuery: '',
+      selectedTeacher: '',
       iosTipDismissed: store.get('iosTip', false),
     };
 
@@ -895,14 +992,15 @@
       openLessonModal(lj, ds); render();
     };
 
-    function renderHeader(title, sub, rightHtml = '') {
+    function renderHeader(title, sub, rightHtml = '', backAction = '') {
       return `
         <div class="topbar">
           <div class="topbar-left">
-            <button class="icon-btn menu-toggle" aria-label="Меню" onclick="toggleDrawer(true)">
-              <svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-            </button>
-            <div style="min-width:0"><div class="h1">${title}</div><div class="sub">${sub}</div></div>
+            ${backAction ? `
+              <button class="icon-btn" aria-label="Назад" onclick="${backAction}">
+                <svg class="ic" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+              </button>` : ''}
+            <div style="min-width:0"><div class="h1" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${title}</div><div class="sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${sub}</div></div>
           </div>
           <div style="flex:none">${rightHtml}</div>
         </div>
@@ -1065,10 +1163,11 @@
         return;
       }
       document.getElementById('bnav').style.display = 'block';
-      document.getElementById('drawerSub').textContent = `Группа ${state.group} · v3.6.0`;
+      document.getElementById('drawerSub').textContent = `Группа ${state.group} · v3.7.0`;
       ['today','schedule','reviews','settings'].forEach((t) => {
         const b = document.getElementById('bn-' + t);
-        if (b) b.classList.toggle('active', state.tab === t);
+        const isMoreActive = t === 'settings' && (state.tab === 'settings' || state.tab === 'stats' || state.tab === 'announcements');
+        if (b) b.classList.toggle('active', state.tab === t || isMoreActive);
       });
       document.querySelectorAll('.drawer .d-item[data-tab]').forEach((d) => {
         d.classList.toggle('active', d.dataset.tab === state.tab);
@@ -1209,19 +1308,24 @@
         const sunLessons = state.bundle ? filterSubgroups((state.bundle[wk] && state.bundle[wk][6]) || []) : [];
         const daysToShow = sunLessons.length ? 7 : 6;
 
-        el.innerHTML = renderHeader(
-          MONTHS[selDate.getMonth()],
-          `${wk==='denominator'?'Знаменатель':'Числитель'} · гр. ${esc(state.group)}` + (state.weekOffset ? ` · ${state.weekOffset>0?'+':''}${state.weekOffset} нед.` : ''),
-          `<div style="display:flex;gap:6px">
-            ${state.weekOffset ? `<button class="icon-btn text" onclick="state.weekOffset=0;state.selectedDay=${todayIdx};render()">Сегодня</button>` : ''}
-            <button class="icon-btn" aria-label="Предыдущая неделя" onclick="state.weekOffset--;render()">
-              <svg class="ic" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
-            </button>
-            <button class="icon-btn" aria-label="Следующая неделя" onclick="state.weekOffset++;render()">
-              <svg class="ic" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
-            </button>
-          </div>`
-        ) +
+        el.innerHTML = `
+          <div class="sched-head">
+            <div class="sched-row">
+              <div class="sched-title">${MONTHS[selDate.getMonth()]}</div>
+              <div style="display:flex;align-items:center;gap:6px;flex:none">
+                ${state.weekOffset ? `<button class="sched-today-btn" onclick="state.weekOffset=0;state.selectedDay=${todayIdx};render()">Сегодня</button>` : ''}
+                <button class="icon-btn" aria-label="Предыдущая неделя" onclick="state.weekOffset--;render()">
+                  <svg class="ic" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <button class="icon-btn" aria-label="Следующая неделя" onclick="state.weekOffset++;render()">
+                  <svg class="ic" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+              </div>
+            </div>
+            <div class="sched-row">
+              <div class="sched-sub">${wk==='denominator'?'Знаменатель':'Числитель'} · гр. ${esc(state.group)}${state.weekOffset ? ` · ${state.weekOffset>0?'+':''}${state.weekOffset} нед.` : ''}</div>
+            </div>
+          </div>` +
         `<div class="mob-only">
           ${renderWeekStrip(dates, wk, state.selectedDay, 'selectScheduleDay')}
           ${lessons.length ? renderTimeline(lessons, selStr, nowMin, isCurrentToday) :
@@ -1252,34 +1356,114 @@
         </div>`;
 
       } else if (state.tab === 'reviews') {
-        const teachers = state.bundle ? [...new Set([...state.bundle.numerator.flat(), ...state.bundle.denominator.flat()].map((l) => l.lecturer.trim()).filter((x) => x.length > 3))].sort() : [];
-        const q = state.reviewQuery.trim().toLowerCase();
-        const filtered = q ? state.reviews.filter((r) => r.teacher.toLowerCase().includes(q) || r.text.toLowerCase().includes(q)) : state.reviews;
-        el.innerHTML = renderHeader('Преподаватели', 'Отзывы с фильтром мата и оскорблений',
-          `<button class="icon-btn text" style="color:var(--accent)" onclick="openAddReviewModal()">+ Отзыв</button>`) +
-          `<input class="input" style="margin-bottom:10px" placeholder="Поиск преподавателя..." value="${esc(state.reviewQuery)}" oninput="state.reviewQuery=this.value;render()" />` +
-          (teachers.length && !q ? `<div class="chips" style="margin-bottom:12px">${teachers.slice(0, 4).map((t) => `<span class="chip" onclick="openAddReviewModal('${esc(t)}')">${esc(t.split(' ')[0])}</span>`).join('')}</div>` : '') +
-          `<div class="cards-grid">` +
-          (filtered.length ? filtered.map((r) => `
+        const allTeachersSet = new Set();
+        if (state.bundle) {
+          [...state.bundle.numerator.flat(), ...state.bundle.denominator.flat()].forEach((l) => {
+            const t = (l.lecturer || '').trim();
+            if (t.length > 3) allTeachersSet.add(t);
+          });
+        }
+        state.reviews.forEach((r) => {
+          const t = (r.teacher || '').trim();
+          if (t.length > 3) allTeachersSet.add(t);
+        });
+        const allTeachers = [...allTeachersSet].sort();
+        const byTeacher = {};
+        state.reviews.forEach((r) => {
+          const k = (r.teacher || '').trim().toLowerCase();
+          if (!byTeacher[k]) byTeacher[k] = [];
+          byTeacher[k].push(r);
+        });
+
+        if (state.selectedTeacher) {
+          const tName = state.selectedTeacher;
+          const tRevs = byTeacher[tName.trim().toLowerCase()] || [];
+          const avg = tRevs.length ? (tRevs.reduce((s, r) => s + Number(r.rating || 0), 0) / tRevs.length) : 0;
+          const starsCount = Math.max(1, Math.min(5, Math.round(avg)));
+          el.innerHTML = renderHeader(
+            esc(tName),
+            'Все оценки и отзывы',
+            '',
+            `state.selectedTeacher='';render()`
+          ) +
+          `<div class="card">
+            <div class="rating-summary">
+              <div class="rating-big">
+                <div class="rating-num">${tRevs.length ? avg.toFixed(1) : '—'}</div>
+                <div class="rating-stars">${tRevs.length ? '★'.repeat(starsCount) : 'нет оценок'}</div>
+                <div class="sub" style="margin-top:2px">${tRevs.length} отз.</div>
+              </div>
+              <div class="rating-bars">
+                ${[5,4,3,2,1].map((s) => {
+                  const cnt = tRevs.filter((r) => Number(r.rating) === s).length;
+                  const pct = tRevs.length ? Math.round((cnt / tRevs.length) * 100) : 0;
+                  return `<div class="rating-bar-row">
+                    <span style="width:20px">${s}★</span>
+                    <div class="rating-track"><div class="rating-fill" style="width:${pct}%"></div></div>
+                    <span style="width:16px;text-align:right">${cnt}</span>
+                  </div>`;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+          <button class="btn" style="margin-bottom:14px" onclick="openAddReviewModal('${esc(tName)}')">Оставить отзыв об этом преподавателе</button>
+          <div class="cards-grid">` +
+          (tRevs.length ? tRevs.map((r) => `
             <div class="card">
-              <div class="row" style="margin-bottom:5px">
-                <strong style="font-weight:500">${esc(r.teacher)}</strong>
+              <div class="row" style="margin-bottom:6px">
+                <span class="sub">${esc(r.author || 'Студент ПетрГУ')} · ${esc(r.date || '')}</span>
                 <span style="color:var(--warn);font-weight:600;display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums">
                   <svg class="ic" style="width:14px;height:14px;fill:currentColor" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.3L5.8 21 7 14.2 2 9.3l6.9-1z"/></svg>
                   ${r.rating}/5
                 </span>
               </div>
-              <div style="font-size:14px;color:var(--muted);margin-bottom:6px">${esc(hasProfanity(r.text) ? '[Скрыто фильтром]' : r.text)}</div>
-              <div class="sub">${esc(r.author || 'Студент ПетрГУ')} · ${esc(r.date || '')}</div>
+              <div style="font-size:14px;color:var(--fg);opacity:0.9">${esc(hasProfanity(r.text) ? '[Скрыто фильтром]' : r.text)}</div>
             </div>`).join('') :
-            `<div class="card" style="text-align:center;padding:24px;grid-column:1/-1"><div class="sub">Отзывов пока нет. Нажмите «+ Отзыв», чтобы добавить первый.</div></div>`) +
+            `<div class="card" style="text-align:center;padding:24px;grid-column:1/-1"><div class="sub">Об этом преподавателе пока нет отзывов. Станьте первым!</div></div>`) +
           `</div>`;
+        } else {
+          const q = state.reviewQuery.trim().toLowerCase();
+          const matchingTeachers = (q
+            ? allTeachers.filter((t) => t.toLowerCase().includes(q)).slice(0, 10)
+            : [...allTeachers].sort((a, b) => ((byTeacher[b.toLowerCase()] || []).length) - ((byTeacher[a.toLowerCase()] || []).length)).slice(0, 8));
+          const filtered = q ? state.reviews.filter((r) => r.teacher.toLowerCase().includes(q) || r.text.toLowerCase().includes(q)) : state.reviews;
+          el.innerHTML = renderHeader('Преподаватели', 'Выберите преподавателя или читайте отзывы',
+            `<button class="icon-btn text" style="color:var(--accent)" onclick="openAddReviewModal()">+ Отзыв</button>`) +
+            `<input class="input" style="margin-bottom:10px" placeholder="Поиск преподавателя по фамилии..." value="${esc(state.reviewQuery)}" oninput="state.reviewQuery=this.value;render()" />` +
+            (matchingTeachers.length ? `
+              <div class="sec-label" style="margin-top:4px">${q ? 'Найденные преподаватели' : 'Преподаватели (нажмите для оценок и отзывов)'}</div>
+              <div class="teacher-grid">
+                ${matchingTeachers.map((t) => {
+                  const revs = byTeacher[t.toLowerCase()] || [];
+                  const avg = revs.length ? (revs.reduce((s, r) => s + Number(r.rating || 0), 0) / revs.length).toFixed(1) : null;
+                  return `<button type="button" class="teacher-card" onclick="state.selectedTeacher='${esc(t)}';render()">
+                    <div class="teacher-name">${esc(t)}</div>
+                    <div class="teacher-meta ${avg ? 'rated' : ''}">${avg ? `★ ${avg} · ${revs.length} отз.` : 'Нет отзывов'}</div>
+                  </button>`;
+                }).join('')}
+              </div>` : '') +
+            `<div class="cards-grid">` +
+            (filtered.length ? filtered.map((r) => `
+              <div class="card">
+                <div class="row" style="margin-bottom:5px">
+                  <button type="button" style="font-weight:600;color:var(--accent);text-align:left;cursor:pointer" onclick="state.selectedTeacher='${esc(r.teacher)}';render()">${esc(r.teacher)}</button>
+                  <span style="color:var(--warn);font-weight:600;display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums;flex:none">
+                    <svg class="ic" style="width:14px;height:14px;fill:currentColor" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.3L5.8 21 7 14.2 2 9.3l6.9-1z"/></svg>
+                    ${r.rating}/5
+                  </span>
+                </div>
+                <div style="font-size:14px;color:var(--muted);margin-bottom:6px">${esc(hasProfanity(r.text) ? '[Скрыто фильтром]' : r.text)}</div>
+                <div class="sub">${esc(r.author || 'Студент ПетрГУ')} · ${esc(r.date || '')}</div>
+              </div>`).join('') :
+              `<div class="card" style="text-align:center;padding:24px;grid-column:1/-1"><div class="sub">Отзывов пока нет. Нажмите на преподавателя выше или «+ Отзыв».</div></div>`) +
+            `</div>`;
+        }
 
       } else if (state.tab === 'announcements') {
         el.innerHTML = renderHeader('Объявления', 'Новости и обновления', `
           <button class="icon-btn" aria-label="Обновить" onclick="loadCommunity().then(render)">
             <svg class="ic" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
-          </button>`) +
+          </button>`, `goTab('settings')`) +
           `<div class="cards-grid">` +
           (state.announcements.length ? state.announcements.map((a) => `
             <div class="card">
@@ -1303,7 +1487,8 @@
         const attCount = Object.keys(state.attended).length;
         const notesCount = Object.keys(state.notes).length;
         el.innerHTML = renderHeader('Статистика', `Группа ${esc(state.group)} · челленджи`,
-          `<button class="icon-btn text" style="color:var(--accent)" onclick="openAddChallengeModal()">+ Цель</button>`) +
+          `<button class="icon-btn text" style="color:var(--accent)" onclick="openAddChallengeModal()">+ Цель</button>`,
+          `goTab('settings')`) +
           `<div class="stat-grid">
             <div class="card" style="margin:0"><div class="sub">Пар в неделю</div><div class="stat-val">${avg.toFixed(1)}</div><div class="sub">${num.length} числ. / ${den.length} знам.</div></div>
             <div class="card" style="margin:0"><div class="sub">Часов учёбы</div><div class="stat-val">${Math.round(avg*1.5)} ч</div><div class="sub">в среднем за неделю</div></div>
@@ -1328,36 +1513,81 @@
       } else {
         const sgs = detectSubgroups(state.bundle);
         const sgKeys = Object.keys(sgs);
-        el.innerHTML = renderHeader('Настройки', 'Группа, подгруппы и оформление') +
-          `<div class="settings-grid">
-            <div class="card" style="cursor:pointer" onclick="state.onboardStep=0;store.set('onboardDone',false);loadGroups().then(renderOnboarding)">
-              <div class="row"><div><div class="sub">Учебная группа</div><div class="h1" style="margin-top:2px">${esc(state.group)}</div></div><span class="pill">Сменить</span></div>
-            </div>
-            <div class="card">
-              <div style="font-weight:500;margin-bottom:4px">Приложение для Android</div>
-              <div class="sub" style="margin-bottom:12px">Виджеты на рабочий стол с «Жидким стеклом», встроенный ИАИС и автообновление.</div>
-              <a class="btn btn-out" href="https://github.com/Wasyliy/PetrSU.Widgets/releases/latest">Скачать APK v3.6.0</a>
-            </div>
-            <div class="card">
-              <div style="font-weight:500;margin-bottom:6px">Подгруппы по предметам</div>
-              ${sgKeys.length ? sgKeys.map((subj) => `
-                <div style="margin-top:10px">
-                  <div style="font-size:13px;color:var(--muted);margin-bottom:6px">${esc(subj)}</div>
-                  <div class="chips">
-                    <span class="chip ${!state.subgroups[subj]?'active':''}" onclick="setSg('${esc(subj)}','')">Все</span>
-                    ${sgs[subj].map((sg) => `<span class="chip ${state.subgroups[subj]===sg?'active':''}" onclick="setSg('${esc(subj)}','${esc(sg)}')">${esc(sg.replace(/^\d+\s*/,''))}</span>`).join('')}
-                  </div>
-                </div>`).join('') : '<div class="sub">У текущей группы нет деления на подгруппы в этой неделе.</div>'}
-            </div>
-            <div class="card">
-              <div style="font-weight:500;margin-bottom:12px">Восемь тем оформления</div>
-              <div class="theme-grid">
-                ${THEMES.map((t) => `
-                  <button type="button" class="theme-dot ${state.theme===t.id?'active':''}" onclick="applyTheme('${t.id}');render()">
-                    <div class="theme-circle" style="background:${t.bg}"><span style="width:12px;height:12px;border-radius:99px;background:${t.ac}"></span></div>
-                    <span>${t.label}</span>
-                  </button>`).join('')}
+        el.innerHTML = renderHeader('Дополнительно', 'Сервисы, оформление и настройки') +
+          `<div class="card" style="cursor:pointer" onclick="state.onboardStep=0;store.set('onboardDone',false);loadGroups().then(renderOnboarding)">
+            <div class="row"><div><div class="sub">Учебная группа</div><div class="h1" style="margin-top:2px">${esc(state.group)}</div></div><span class="pill">Сменить</span></div>
+          </div>
+          <div class="sec-label">Сервисы</div>
+          <div class="svc-grid">
+            <button type="button" class="svc-card" onclick="goTab('reviews')">
+              <div class="svc-ico"><svg class="ic" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4.5"/></svg></div>
+              <div><div class="svc-title">Преподаватели</div><div class="svc-sub">Оценки и отзывы</div></div>
+            </button>
+            <button type="button" class="svc-card" onclick="goTab('announcements')">
+              <div class="svc-ico"><svg class="ic" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></div>
+              <div><div class="svc-title">Объявления</div><div class="svc-sub">Новости проекта</div></div>
+            </button>
+            <button type="button" class="svc-card" onclick="goTab('stats')">
+              <div class="svc-ico"><svg class="ic" viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 16v-5M12 16V7M17 16v-8"/></svg></div>
+              <div><div class="svc-title">Статистика</div><div class="svc-sub">Пары и челленджи</div></div>
+            </button>
+            <a class="svc-card" href="https://student.petrsu.ru/auth?authclient=keycloak" target="_blank" rel="noopener">
+              <div class="svc-ico"><svg class="ic" viewBox="0 0 24 24"><path d="m3 9 9-4.5L21 9l-9 4.5z"/><path d="M7 11v4.5c1.4 1.3 3 2 5 2s3.6-.7 5-2V11"/></svg></div>
+              <div><div class="svc-title">ИАИС ПетрГУ</div><div class="svc-sub">Спорт и зачётка</div></div>
+            </a>
+          </div>
+
+          <div class="sec-label">Новогоднее оформление</div>
+          <div class="card" style="padding:6px 16px">
+            <div class="toggle-row" onclick="toggleSnow();render()">
+              <div>
+                <div style="font-weight:500;font-size:14.5px">Снегопад</div>
+                <div class="sub">Живой рандомный снег с ветром</div>
               </div>
+              <div class="switch ${snowEnabled ? 'on' : ''}"></div>
+            </div>
+            <div class="toggle-row" onclick="toggleGarland();render()">
+              <div>
+                <div style="font-weight:500;font-size:14.5px">Новогодняя гирлянда</div>
+                <div class="sub">Тёплые огоньки в верхней части экрана</div>
+              </div>
+              <div class="switch ${garlandEnabled ? 'on' : ''}"></div>
+            </div>
+          </div>
+
+          <div class="sec-label">Внешний вид</div>
+          <div class="card">
+            <div style="font-weight:500;margin-bottom:12px">Тема приложения</div>
+            <div class="theme-grid">
+              ${THEMES.map((t) => `
+                <button type="button" class="theme-dot ${state.theme===t.id?'active':''}" onclick="applyTheme('${t.id}');render()">
+                  <div class="theme-circle" style="background:${t.bg}"><span style="width:12px;height:12px;border-radius:99px;background:${t.ac}"></span></div>
+                  <span>${t.label}</span>
+                </button>`).join('')}
+            </div>
+          </div>
+
+          <div class="sec-label">Учёба</div>
+          <div class="card">
+            <div style="font-weight:500;margin-bottom:6px">Подгруппы по предметам</div>
+            ${sgKeys.length ? sgKeys.map((subj) => `
+              <div style="margin-top:10px">
+                <div style="font-size:13px;color:var(--muted);margin-bottom:6px">${esc(subj)}</div>
+                <div class="chips">
+                  <span class="chip ${!state.subgroups[subj]?'active':''}" onclick="setSg('${esc(subj)}','')">Все</span>
+                  ${sgs[subj].map((sg) => `<span class="chip ${state.subgroups[subj]===sg?'active':''}" onclick="setSg('${esc(subj)}','${esc(sg)}')">${esc(sg.replace(/^\d+\s*/,''))}</span>`).join('')}
+                </div>
+              </div>`).join('') : '<div class="sub">У текущей группы нет деления на подгруппы в этой неделе.</div>'}
+          </div>
+
+          <div class="sec-label">Приложение и ссылки</div>
+          <div class="card">
+            <div style="font-weight:500;margin-bottom:4px">Приложение для Android</div>
+            <div class="sub" style="margin-bottom:12px">Виджеты на рабочий стол с «Жидким стеклом», встроенный ИАИС и автообновление.</div>
+            <a class="btn btn-out" style="margin-bottom:8px" href="https://github.com/Wasyliy/PetrSU.Widgets/releases/latest">Скачать APK</a>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+              <a class="btn btn-out" style="height:40px;font-size:13px" href="https://t.me/petrsuwidgets" target="_blank" rel="noopener">Telegram</a>
+              <a class="btn btn-out" style="height:40px;font-size:13px" href="https://moodle2.petrsu.ru/my/courses.php" target="_blank" rel="noopener">Moodle 2</a>
             </div>
           </div>`;
       }
@@ -1432,14 +1662,33 @@
       render();
     };
 
-    // Новогодний снег (canvas overlay, отключается в шторке)
-    let snowEnabled = store.get('snow', false);
+    // Новогодний снег (физический 3-слойный canvas с кристаллами и порывистым ветром)
+    let snowEnabled = store.get('snow', true);
+    let garlandEnabled = store.get('garland', true);
     let snowCanvas = null, snowRaf = null;
+    function spawnFlake(w, h, randomY) {
+      const depth = Math.random();
+      return {
+        x: Math.random() * w,
+        y: randomY ? Math.random() * h : -10 - Math.random() * 40,
+        r: 1.2 + depth * 3.0,
+        vy: 26 + depth * 56 + Math.random() * 14,
+        vx: (Math.random() - 0.5) * 14,
+        swayAmp: 8 + Math.random() * 18,
+        swayFreq: 0.6 + Math.random() * 1.3,
+        ph: Math.random() * Math.PI * 2,
+        a: 0.22 + depth * 0.56,
+        crystal: depth > 0.78,
+        angle: Math.random() * Math.PI * 2,
+        spin: (Math.random() - 0.5) * 1.1,
+      };
+    }
     function initSnow() {
       const lbl = document.getElementById('snowStateLabel');
       if (lbl) lbl.textContent = snowEnabled ? 'Вкл' : 'Выкл';
       if (!snowEnabled || matchMedia('(prefers-reduced-motion: reduce)').matches) {
         if (snowRaf) cancelAnimationFrame(snowRaf);
+        snowRaf = null;
         if (snowCanvas) { snowCanvas.remove(); snowCanvas = null; }
         return;
       }
@@ -1448,27 +1697,107 @@
       snowCanvas.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:55;width:100%;height:100%';
       document.body.appendChild(snowCanvas);
       const ctx = snowCanvas.getContext('2d');
-      const resize = () => { snowCanvas.width = window.innerWidth; snowCanvas.height = window.innerHeight; };
-      resize(); window.addEventListener('resize', resize);
-      const flakes = Array.from({ length: 36 }, () => ({
-        x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight,
-        r: 1.5 + Math.random() * 2.2, vy: 0.5 + Math.random() * 0.9, a: 0.25 + Math.random() * 0.4, ph: Math.random() * 6.28
-      }));
-      const step = () => {
+      const resize = () => {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        snowCanvas.width = Math.floor(window.innerWidth * dpr);
+        snowCanvas.height = Math.floor(window.innerHeight * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      };
+      resize();
+      window.addEventListener('resize', resize);
+      const flakes = Array.from({ length: 58 }, () => spawnFlake(window.innerWidth, window.innerHeight, true));
+      let lastTs = performance.now();
+      let elapsed = 0;
+      const step = (now) => {
         if (!snowCanvas) return;
-        ctx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
-        ctx.fillStyle = state.theme === 'light' ? 'rgba(130,165,220,0.55)' : 'rgba(255,255,255,0.6)';
-        for (const f of flakes) {
-          f.y += f.vy; f.ph += 0.015; f.x += Math.sin(f.ph) * 0.4;
-          if (f.y > snowCanvas.height) { f.y = -4; f.x = Math.random() * snowCanvas.width; }
-          ctx.globalAlpha = f.a; ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.28); ctx.fill();
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastTs) / 1000));
+        lastTs = now;
+        elapsed += dt;
+        const w = window.innerWidth, h = window.innerHeight;
+        ctx.clearRect(0, 0, w, h);
+        const wind = Math.sin(elapsed * 0.37) * 14 + Math.sin(elapsed * 0.13 + 1.4) * 9;
+        const rgb = state.theme === 'light' ? '124,164,222' : '242,247,255';
+        for (let i = 0; i < flakes.length; i++) {
+          const f = flakes[i];
+          f.y += f.vy * dt;
+          f.x += (f.vx + wind + Math.sin(elapsed * f.swayFreq + f.ph) * f.swayAmp) * dt;
+          f.angle += f.spin * dt;
+          if (f.y > h + 16) { flakes[i] = spawnFlake(w, h, false); continue; }
+          if (f.x < -16) f.x = w + 12;
+          if (f.x > w + 16) f.x = -12;
+          const alpha = state.theme === 'light' ? Math.min(0.75, f.a * 0.85) : f.a;
+          if (f.crystal) {
+            const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r * 2.2);
+            g.addColorStop(0, `rgba(${rgb},${(alpha * 0.45).toFixed(3)})`);
+            g.addColorStop(1, `rgba(${rgb},0)`);
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 2.2, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = `rgba(${rgb},${alpha.toFixed(3)})`;
+            ctx.lineWidth = Math.max(1, f.r * 0.25);
+            ctx.lineCap = 'round';
+            const arm = f.r * 1.35;
+            for (let k = 0; k < 3; k++) {
+              const th = f.angle + k * (Math.PI / 3);
+              const dx = Math.cos(th) * arm, dy = Math.sin(th) * arm;
+              ctx.beginPath(); ctx.moveTo(f.x - dx, f.y - dy); ctx.lineTo(f.x + dx, f.y + dy); ctx.stroke();
+            }
+          } else {
+            const g = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r * 1.45);
+            g.addColorStop(0, `rgba(${rgb},${alpha.toFixed(3)})`);
+            g.addColorStop(0.55, `rgba(${rgb},${(alpha * 0.35).toFixed(3)})`);
+            g.addColorStop(1, `rgba(${rgb},0)`);
+            ctx.fillStyle = g;
+            ctx.beginPath(); ctx.arc(f.x, f.y, f.r * 1.45, 0, Math.PI * 2); ctx.fill();
+          }
         }
         snowRaf = requestAnimationFrame(step);
       };
-      step();
+      snowRaf = requestAnimationFrame(step);
+    }
+    function initGarland() {
+      const lbl = document.getElementById('garlandStateLabel');
+      if (lbl) lbl.textContent = garlandEnabled ? 'Вкл' : 'Выкл';
+      document.body.classList.toggle('has-garland', garlandEnabled);
+      const old = document.getElementById('garlandWrap');
+      if (!garlandEnabled) { if (old) old.remove(); return; }
+      if (old) return;
+      const wrap = document.createElement('div');
+      wrap.id = 'garlandWrap';
+      wrap.className = 'garland-wrap';
+      const colors = ['#FFD166', '#FF6B6B', '#52D18A', '#7CC6FE', '#FFE8A3'];
+      const count = 13;
+      let bulbs = '';
+      for (let i = 0; i < count; i++) {
+        const t = (i + 0.5) / count;
+        const x = t * 400;
+        let y;
+        if (t <= 0.5) {
+          const u = t * 2;
+          y = (1 - u) * (1 - u) * 2 + 2 * (1 - u) * u * 22 + u * u * 7;
+        } else {
+          const u = (t - 0.5) * 2;
+          y = (1 - u) * (1 - u) * 7 + 2 * (1 - u) * u * 22 + u * u * 2;
+        }
+        const c = colors[i % colors.length];
+        const delay = ((i * 0.27) % 2.2).toFixed(2);
+        bulbs += `
+          <line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${x.toFixed(1)}" y2="${(y + 4).toFixed(1)}" stroke="rgba(148,163,184,0.55)" stroke-width="1.6" stroke-linecap="round"/>
+          <g class="g-bulb" style="animation-delay:${delay}s">
+            <circle cx="${x.toFixed(1)}" cy="${(y + 7.5).toFixed(1)}" r="8.5" fill="${c}" opacity="0.24"/>
+            <circle cx="${x.toFixed(1)}" cy="${(y + 7.5).toFixed(1)}" r="3.1" fill="${c}"/>
+            <circle cx="${(x - 0.8).toFixed(1)}" cy="${(y + 6.7).toFixed(1)}" r="1" fill="#ffffff" opacity="0.7"/>
+          </g>`;
+      }
+      wrap.innerHTML = `<svg viewBox="0 0 400 42" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 2 Q100 22 200 7 Q300 22 400 2" fill="none" stroke="rgba(148,163,184,0.42)" stroke-width="1.4" stroke-linecap="round"/>
+        ${bulbs}
+      </svg>`;
+      document.body.appendChild(wrap);
     }
     window.toggleSnow = () => { snowEnabled = !snowEnabled; store.set('snow', snowEnabled); initSnow(); };
+    window.toggleGarland = () => { garlandEnabled = !garlandEnabled; store.set('garland', garlandEnabled); initGarland(); };
     initSnow();
+    initGarland();
 
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
     if (state.group) {

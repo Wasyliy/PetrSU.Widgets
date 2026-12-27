@@ -137,6 +137,7 @@ object PetrsuRepository {
     private const val KEY_APP_THEME = "app_theme_id"
     private const val KEY_SPORT_GOAL = "sport_goal_points"
     private const val KEY_SNOW_MODE = "snow_mode_enabled"
+    private const val KEY_GARLAND_MODE = "garland_mode_enabled"
     private const val KEY_SCHED_PREFIX = "cached_sched_"
     private const val API = "https://petrsu.egipti.com/api/v2"
     private const val MIRROR_PAGES = "https://wasy.is-a.dev/PetrSU.Widgets/api"
@@ -217,6 +218,13 @@ object PetrsuRepository {
 
     fun setSnowMode(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_SNOW_MODE, enabled).apply()
+    }
+
+    fun isGarlandMode(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_GARLAND_MODE, true)
+
+    fun setGarlandMode(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_GARLAND_MODE, enabled).apply()
     }
 
     // ---------- Свои челленджи ----------

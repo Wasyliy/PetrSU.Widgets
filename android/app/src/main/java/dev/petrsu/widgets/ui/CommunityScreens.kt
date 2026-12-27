@@ -10,11 +10,13 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -66,8 +68,8 @@ fun AnnouncementsScreen(
     ) {
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.Menu, "Меню", tint = p.textPrimary) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.ChevronLeft, "Назад", tint = p.textPrimary) }
                     Column {
                         Text("Объявления", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
                         Text("Новости и сообщения от разработчика", fontSize = 12.5.sp, color = p.textMuted)
@@ -241,8 +243,8 @@ fun AdminScreen(
     ) {
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.Menu, "Меню", tint = p.textPrimary) }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.ChevronLeft, "Назад", tint = p.textPrimary) }
                     Column {
                         Text("Админ-панель", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
                         Text(
@@ -685,6 +687,8 @@ fun AdminScreen(
 fun TeacherReviewsScreen(
     p: AppPalette,
     bundle: ScheduleBundle?,
+    isAdmin: Boolean = false,
+    onOpenAdmin: () -> Unit = {},
     onOpenDrawer: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -693,7 +697,10 @@ fun TeacherReviewsScreen(
     var loading by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var showAddSheet by remember { mutableStateOf(false) }
-    var selectedTeacher by remember { mutableStateOf("") }
+    var selectedTeacherForAdd by remember { mutableStateOf("") }
+    var selectedTeacherProfile by remember { mutableStateOf<String?>(null) }
+    var reviewToDelete by remember { mutableStateOf<TeacherReview?>(null) }
+    var deletingId by remember { mutableStateOf<String?>(null) }
 
     fun refresh() {
         scope.launch {
@@ -718,12 +725,19 @@ fun TeacherReviewsScreen(
         set.sorted()
     }
 
+    val reviewsByTeacher = remember(reviews) {
+        reviews.groupBy { it.teacher.trim().lowercase() }
+    }
+
     LaunchedEffect(Unit) { refresh() }
 
-    val matchingTeachers = remember(allKnownTeachers, query) {
+    val matchingTeachers = remember(allKnownTeachers, query, reviewsByTeacher) {
         val q = query.trim().lowercase()
-        if (q.isBlank()) allKnownTeachers.take(6)
-        else allKnownTeachers.filter { it.lowercase().contains(q) }.take(8)
+        if (q.isBlank()) {
+            allKnownTeachers.sortedByDescending { reviewsByTeacher[it.lowercase()]?.size ?: 0 }.take(10)
+        } else {
+            allKnownTeachers.filter { it.lowercase().contains(q) }.take(12)
+        }
     }
 
     val filtered = remember(reviews, query) {
@@ -731,110 +745,341 @@ fun TeacherReviewsScreen(
         if (q.isBlank()) reviews else reviews.filter { it.teacher.lowercase().contains(q) || it.text.lowercase().contains(q) }
     }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-        contentPadding = PaddingValues(top = 14.dp, bottom = 28.dp),
-    ) {
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.weight(1f)) {
-                    IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.Menu, "Меню", tint = p.textPrimary) }
-                    Column {
-                        Text("Преподаватели", fontSize = 23.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary, maxLines = 1)
-                        Text("Общие отзывы студентов ПетрГУ", fontSize = 12.sp, color = p.textMuted, maxLines = 1)
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = { refresh() }, enabled = !loading) {
-                        Icon(Icons.Rounded.Refresh, "Обновить", tint = p.accent)
+    // Режим просмотра конкретного преподавателя (все его оценки и отзывы)
+    val profileTeacher = selectedTeacherProfile
+    if (profileTeacher != null) {
+        val teacherReviews = remember(reviews, profileTeacher) {
+            val key = profileTeacher.trim().lowercase()
+            reviews.filter { it.teacher.trim().lowercase() == key }
+        }
+        val avgRating = remember(teacherReviews) {
+            if (teacherReviews.isEmpty()) 0f else teacherReviews.map { it.rating }.average().toFloat()
+        }
+        val dist = remember(teacherReviews) {
+            (5 downTo 1).map { star -> star to teacherReviews.count { it.rating == star } }
+        }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(top = 14.dp, bottom = 28.dp),
+        ) {
+            item {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        IconButton(onClick = { selectedTeacherProfile = null }) {
+                            Icon(Icons.Rounded.ChevronLeft, "Все преподаватели", tint = p.textPrimary)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                profileTeacher,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = p.textPrimary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                "Все оценки и отзывы",
+                                fontSize = 12.sp,
+                                color = p.textMuted,
+                            )
+                        }
                     }
                     FilledTonalIconButton(
-                        onClick = { selectedTeacher = matchingTeachers.firstOrNull() ?: ""; showAddSheet = true },
+                        onClick = { selectedTeacherForAdd = profileTeacher; showAddSheet = true },
                         modifier = Modifier.size(40.dp),
                     ) {
                         Icon(Icons.Rounded.Add, "Добавить отзыв", tint = p.accent)
                     }
                 }
             }
-        }
 
-        item {
-            OutlinedTextField(
-                value = query, onValueChange = { query = it },
-                placeholder = { Text("Поиск по фамилии (например Старков)...") },
-                leadingIcon = { Icon(Icons.Rounded.Search, null, tint = p.textMuted) },
-                trailingIcon = {
-                    if (query.isNotBlank()) {
-                        IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, "Очистить", tint = p.textMuted) }
-                    }
-                },
-                singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
-            )
-        }
-
-        if (matchingTeachers.isNotEmpty()) {
+            // Сводка оценок и распределение по звёздам
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        if (query.isBlank()) "Ваши преподаватели (нажмите для отзыва)" else "Найденные преподаватели",
-                        fontSize = 12.sp, fontWeight = FontWeight.Medium, color = p.textMuted,
-                    )
-                    matchingTeachers.chunked(2).forEach { pair ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            pair.forEach { fullFio ->
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = p.elevated,
-                                    modifier = Modifier.weight(1f).clickable { selectedTeacher = fullFio; showAddSheet = true },
-                                ) {
-                                    Text(
-                                        fullFio,
-                                        fontSize = 12.sp, color = p.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                    )
-                                }
-                            }
-                            if (pair.size == 1) Spacer(Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
-        }
-
-        if (filtered.isEmpty()) {
-            item {
-                Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        if (loading) "Загружаем отзывы..." else "Отзывов пока нет. Нажмите на преподавателя выше или на «+» сверху.",
-                        color = p.textMuted,
-                        modifier = Modifier.padding(20.dp),
-                    )
-                }
-            }
-        } else {
-            items(filtered, key = { it.id }) { r ->
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(18.dp),
                     color = p.surface,
                     border = BorderStroke(1.dp, p.border),
-                    modifier = Modifier.fillMaxWidth().animateItem(),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(r.teacher, fontWeight = FontWeight.SemiBold, color = p.textPrimary, fontSize = 14.5.sp, modifier = Modifier.weight(1f))
-                            Text("★ ${r.rating}/5", color = Color(0xFFFFD88A), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Row(
+                        Modifier.padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.width(88.dp),
+                        ) {
+                            Text(
+                                if (teacherReviews.isEmpty()) "—" else String.format("%.1f", avgRating),
+                                fontSize = 34.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = p.textPrimary,
+                            )
+                            Text(
+                                if (teacherReviews.isEmpty()) "нет оценок" else "★".repeat(avgRating.toInt().coerceIn(1, 5)),
+                                fontSize = 13.sp,
+                                color = Color(0xFFFFD88A),
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                "${teacherReviews.size} отз.",
+                                fontSize = 11.5.sp,
+                                color = p.textMuted,
+                            )
                         }
-                        Text(ProfanityFilter.sanitize(r.text), color = p.textMuted, fontSize = 13.5.sp, lineHeight = 19.sp)
-                        Text("${r.author} · ${r.date}", color = p.textMuted.copy(alpha = 0.7f), fontSize = 11.sp)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(5.dp),
+                        ) {
+                            val total = teacherReviews.size.coerceAtLeast(1)
+                            dist.forEach { (star, count) ->
+                                val frac = count.toFloat() / total.toFloat()
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Text("$star★", fontSize = 11.5.sp, color = p.textMuted, modifier = Modifier.width(22.dp))
+                                    Box(
+                                        Modifier
+                                            .weight(1f)
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(99.dp))
+                                            .background(p.elevated)
+                                    ) {
+                                        if (count > 0) {
+                                            Box(
+                                                Modifier
+                                                    .fillMaxWidth(frac)
+                                                    .fillMaxHeight()
+                                                    .clip(RoundedCornerShape(99.dp))
+                                                    .background(Color(0xFFFFD88A))
+                                            )
+                                        }
+                                    }
+                                    Text("$count", fontSize = 11.5.sp, color = p.textMuted, modifier = Modifier.width(18.dp))
+                                }
+                            }
+                        }
                     }
+                }
+            }
+
+            item {
+                Button(
+                    onClick = { selectedTeacherForAdd = profileTeacher; showAddSheet = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                ) {
+                    Icon(Icons.Rounded.RateReview, null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text("Оставить отзыв об этом преподавателе")
+                }
+            }
+
+            if (teacherReviews.isEmpty()) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = p.surface,
+                        border = BorderStroke(1.dp, p.border),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            "Об этом преподавателе пока нет отзывов. Станьте первым!",
+                            color = p.textMuted,
+                            fontSize = 13.5.sp,
+                            modifier = Modifier.padding(20.dp),
+                        )
+                    }
+                }
+            } else {
+                items(teacherReviews, key = { it.id }) { r ->
+                    ReviewCardItem(
+                        p = p,
+                        review = r,
+                        isAdmin = isAdmin,
+                        deleting = deletingId == r.id,
+                        showTeacherName = false,
+                        onTeacherClick = null,
+                        onDeleteClick = { reviewToDelete = r },
+                        modifier = Modifier.animateItem(),
+                    )
+                }
+            }
+        }
+    } else {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(top = 14.dp, bottom = 28.dp),
+        ) {
+            item {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Преподаватели", fontSize = 23.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary, maxLines = 1)
+                        Text("Выберите преподавателя или читайте отзывы", fontSize = 12.sp, color = p.textMuted, maxLines = 1)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = { refresh() }, enabled = !loading) {
+                            Icon(Icons.Rounded.Refresh, "Обновить", tint = p.accent)
+                        }
+                        FilledTonalIconButton(
+                            onClick = { selectedTeacherForAdd = matchingTeachers.firstOrNull() ?: ""; showAddSheet = true },
+                            modifier = Modifier.size(40.dp),
+                        ) {
+                            Icon(Icons.Rounded.Add, "Добавить отзыв", tint = p.accent)
+                        }
+                    }
+                }
+            }
+
+            item {
+                OutlinedTextField(
+                    value = query, onValueChange = { query = it },
+                    placeholder = { Text("Поиск по фамилии (например Старков)...") },
+                    leadingIcon = { Icon(Icons.Rounded.Search, null, tint = p.textMuted) },
+                    trailingIcon = {
+                        if (query.isNotBlank()) {
+                            IconButton(onClick = { query = "" }) { Icon(Icons.Rounded.Close, "Очистить", tint = p.textMuted) }
+                        }
+                    },
+                    singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
+                )
+            }
+
+            if (matchingTeachers.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            if (query.isBlank()) "Преподаватели (нажмите для оценок и отзывов)" else "Найденные преподаватели",
+                            fontSize = 12.sp, fontWeight = FontWeight.Medium, color = p.textMuted,
+                        )
+                        matchingTeachers.chunked(2).forEach { pair ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                pair.forEach { fullFio ->
+                                    val tRevs = reviewsByTeacher[fullFio.lowercase()].orEmpty()
+                                    val tAvg = if (tRevs.isEmpty()) null else tRevs.map { it.rating }.average()
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = p.elevated,
+                                        border = BorderStroke(1.dp, if (tRevs.isNotEmpty()) p.border else Color.Transparent),
+                                        modifier = Modifier.weight(1f).clickable { selectedTeacherProfile = fullFio },
+                                    ) {
+                                        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            Text(
+                                                fullFio,
+                                                fontSize = 12.sp, fontWeight = FontWeight.Medium, color = p.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                            )
+                                            Text(
+                                                if (tAvg != null) "★ ${String.format("%.1f", tAvg)} · ${tRevs.size} отз." else "Нет отзывов",
+                                                fontSize = 11.sp,
+                                                color = if (tAvg != null) Color(0xFFFFD88A) else p.textMuted,
+                                                maxLines = 1,
+                                            )
+                                        }
+                                    }
+                                }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (filtered.isEmpty()) {
+                item {
+                    Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            if (loading) "Загружаем отзывы..." else "Отзывов пока нет. Нажмите на преподавателя выше или на «+» сверху.",
+                            color = p.textMuted,
+                            modifier = Modifier.padding(20.dp),
+                        )
+                    }
+                }
+            } else {
+                items(filtered, key = { it.id }) { r ->
+                    ReviewCardItem(
+                        p = p,
+                        review = r,
+                        isAdmin = isAdmin,
+                        deleting = deletingId == r.id,
+                        showTeacherName = true,
+                        onTeacherClick = { selectedTeacherProfile = r.teacher },
+                        onDeleteClick = { reviewToDelete = r },
+                        modifier = Modifier.animateItem(),
+                    )
                 }
             }
         }
     }
 
+    // Подтверждение удаления отзыва для админа
+    val toDel = reviewToDelete
+    if (isAdmin && toDel != null) {
+        AlertDialog(
+            onDismissRequest = { if (deletingId == null) reviewToDelete = null },
+            containerColor = p.surface,
+            titleContentColor = p.textPrimary,
+            textContentColor = p.textMuted,
+            title = { Text("Удалить отзыв?", fontWeight = FontWeight.SemiBold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(toDel.teacher, color = p.textPrimary, fontWeight = FontWeight.Medium, fontSize = 13.5.sp)
+                    Text("«${toDel.text}»", fontSize = 13.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    Text("Отзыв будет удалён у всех пользователей.", fontSize = 12.sp, color = Color(0xFFF06A78))
+                }
+            },
+            confirmButton = {
+                Button(
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD94A5A)),
+                    enabled = deletingId == null,
+                    onClick = {
+                        scope.launch {
+                            deletingId = toDel.id
+                            val res = withContext(Dispatchers.IO) {
+                                CommunityRepository.deleteReviewRemote(context, toDel.id)
+                            }
+                            deletingId = null
+                            reviewToDelete = null
+                            res.fold(
+                                onSuccess = { next ->
+                                    reviews = next
+                                    Toast.makeText(context, "Отзыв удалён у всех пользователей", Toast.LENGTH_SHORT).show()
+                                },
+                                onFailure = { e ->
+                                    if (e is CommunityRepository.NeedGitHubAuthException) {
+                                        Toast.makeText(context, "Подключите GitHub в Админ-панели для удаления", Toast.LENGTH_LONG).show()
+                                        onOpenAdmin()
+                                    } else {
+                                        Toast.makeText(context, e.message ?: "Ошибка удаления", Toast.LENGTH_LONG).show()
+                                    }
+                                },
+                            )
+                        }
+                    },
+                ) { Text(if (deletingId != null) "Удаляем..." else "Удалить") }
+            },
+            dismissButton = {
+                TextButton(enabled = deletingId == null, onClick = { reviewToDelete = null }) {
+                    Text("Отмена", color = p.textMuted)
+                }
+            },
+        )
+    }
+
     if (showAddSheet) {
-        var teacherDraft by remember { mutableStateOf(selectedTeacher) }
+        var teacherDraft by remember { mutableStateOf(selectedTeacherForAdd) }
         var textDraft by remember { mutableStateOf("") }
         var rating by remember { mutableIntStateOf(5) }
         var submitting by remember { mutableStateOf(false) }
@@ -909,6 +1154,73 @@ fun TeacherReviewsScreen(
                     modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(99.dp),
                 ) { Text(if (submitting) "Отправляем..." else "Опубликовать отзыв") }
                 Spacer(Modifier.height(16.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReviewCardItem(
+    p: AppPalette,
+    review: TeacherReview,
+    isAdmin: Boolean,
+    deleting: Boolean,
+    showTeacherName: Boolean,
+    onTeacherClick: (() -> Unit)?,
+    onDeleteClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = p.surface,
+        border = BorderStroke(1.dp, p.border),
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (showTeacherName) {
+                    Text(
+                        review.teacher,
+                        fontWeight = FontWeight.SemiBold,
+                        color = p.accent,
+                        fontSize = 14.5.sp,
+                        modifier = Modifier
+                            .weight(1f)
+                            .let { m -> if (onTeacherClick != null) m.clickable { onTeacherClick() } else m },
+                    )
+                } else {
+                    Text(
+                        "${review.author} · ${review.date}",
+                        color = p.textMuted,
+                        fontSize = 12.sp,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("★ ${review.rating}/5", color = Color(0xFFFFD88A), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    if (isAdmin) {
+                        IconButton(
+                            onClick = onDeleteClick,
+                            enabled = !deleting,
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Icon(
+                                Icons.Rounded.DeleteOutline,
+                                contentDescription = "Удалить отзыв",
+                                tint = Color(0xFFF06A78),
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            Text(ProfanityFilter.sanitize(review.text), color = p.textPrimary.copy(alpha = 0.88f), fontSize = 13.5.sp, lineHeight = 19.sp)
+            if (showTeacherName) {
+                Text("${review.author} · ${review.date}", color = p.textMuted.copy(alpha = 0.7f), fontSize = 11.sp)
             }
         }
     }
