@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
@@ -24,6 +25,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -269,8 +272,11 @@ fun PetrsuApp() {
         }
     }
 
-    // Фоновая подгрузка глобальных челленджей и однократное верхнее уведомление о новом обновлении
+    // Фоновая подгрузка глобальных челленджей, анонимный суточный пинг и уведомление об обновлении
     LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            CommunityRepository.pingDailyUsage(context)
+        }
         val fetchedGlobals = withContext(Dispatchers.IO) {
             runCatching { CommunityRepository.fetchGlobalChallenges(context) }.getOrNull()
         }
@@ -324,23 +330,53 @@ fun PetrsuApp() {
             return@MaterialTheme
         }
 
+        val pagerState = rememberPagerState(initialPage = 0, pageCount = { 4 })
+        var subTab by remember { mutableStateOf<Int?>(null) }
+
+        BackHandler(enabled = subTab != null) {
+            subTab = null
+        }
+
+        fun goMainPage(page: Int) {
+            subTab = null
+            scope.launch {
+                if (reducedMotion) pagerState.scrollToPage(page)
+                else pagerState.animateScrollToPage(page)
+            }
+        }
+
         Scaffold(
             containerColor = p.bg,
             bottomBar = {
                 NavigationBar(containerColor = p.navBg, tonalElevation = 0.dp) {
-                    NavigationBarItem(selected = tab == 0, onClick = { tab = 0 }, icon = { Icon(Icons.Rounded.Today, "Сегодня") }, label = { Text("Сегодня", maxLines = 1, softWrap = false, fontSize = 11.sp) })
-                    NavigationBarItem(selected = tab == 1, onClick = { tab = 1 }, icon = { Icon(Icons.Rounded.CalendarMonth, "Пары") }, label = { Text("Пары", maxLines = 1, softWrap = false, fontSize = 11.sp) })
-                    NavigationBarItem(selected = tab == 6, onClick = { tab = 6 }, icon = { Icon(Icons.Rounded.RateReview, "Отзывы") }, label = { Text("Отзывы", maxLines = 1, softWrap = false, fontSize = 11.sp) })
                     NavigationBarItem(
-                        selected = tab !in setOf(0, 1, 6),
-                        onClick = { tab = 4 },
+                        selected = subTab == null && pagerState.currentPage == 0,
+                        onClick = { goMainPage(0) },
+                        icon = { Icon(Icons.Rounded.Today, "Сегодня") },
+                        label = { Text("Сегодня", maxLines = 1, softWrap = false, fontSize = 11.sp) },
+                    )
+                    NavigationBarItem(
+                        selected = subTab == null && pagerState.currentPage == 1,
+                        onClick = { goMainPage(1) },
+                        icon = { Icon(Icons.Rounded.CalendarMonth, "Пары") },
+                        label = { Text("Пары", maxLines = 1, softWrap = false, fontSize = 11.sp) },
+                    )
+                    NavigationBarItem(
+                        selected = subTab == null && pagerState.currentPage == 2,
+                        onClick = { goMainPage(2) },
+                        icon = { Icon(Icons.Rounded.School, "ИАИС") },
+                        label = { Text("ИАИС", maxLines = 1, softWrap = false, fontSize = 11.sp) },
+                    )
+                    NavigationBarItem(
+                        selected = subTab != null || pagerState.currentPage == 3,
+                        onClick = { goMainPage(3) },
                         icon = { Icon(Icons.Rounded.GridView, "Дополнительно") },
                         label = { Text("Дополнительно", maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, fontSize = 10.5.sp) },
                     )
                 }
             },
         ) { padding ->
-            val openDrawer: () -> Unit = { tab = 4 }
+            val backToMore: () -> Unit = { subTab = null }
                 val onSubgroupUpdate: (String, String?) -> Unit = { subj, sg ->
                     PetrsuRepository.setSubjectSubgroup(context, subj, sg)
                     subgroups = PetrsuRepository.getSubjectSubgroups(context)
@@ -355,192 +391,188 @@ fun PetrsuApp() {
                 }
 
                 Box(Modifier.fillMaxSize().padding(padding)) {
-                    AnimatedContent(
-                        targetState = tab,
-                        modifier = Modifier.fillMaxSize().padding(top = if (garlandMode) 22.dp else 0.dp),
-                        transitionSpec = {
-                            val order = { t: Int -> when (t) { 0, 1, 2 -> t; 4 -> 3; else -> -1 } }
-                            val fromOrd = order(initialState)
-                            val toOrd = order(targetState)
-                            if (reducedMotion) {
-                                EnterTransition.None togetherWith ExitTransition.None
-                            } else if (fromOrd >= 0 && toOrd >= 0) {
-                                val dir = if (toOrd >= fromOrd) 1 else -1
-                                (fadeIn(tween(180, easing = StandardMotionEasing)) +
-                                    slideInHorizontally(tween(210, easing = StandardMotionEasing)) { dir * (it / 12) })
-                                    .togetherWith(
-                                        fadeOut(tween(110)) +
-                                            slideOutHorizontally(tween(170, easing = StandardMotionEasing)) { -dir * (it / 16) }
-                                    )
-                            } else {
-                                (fadeIn(tween(170, easing = StandardMotionEasing)) +
-                                    slideInVertically(tween(200, easing = StandardMotionEasing)) { it / 28 })
-                                    .togetherWith(fadeOut(tween(110)))
+                    val activeSub = subTab
+                    if (activeSub == null) {
+                        HorizontalPager(
+                            state = pagerState,
+                            modifier = Modifier.fillMaxSize().padding(top = if (garlandMode) 22.dp else 0.dp),
+                        ) { page ->
+                            when (page) {
+                                0 -> TodayScreen(
+                                    p = p, group = group, bundle = bundle, colors = colors, subgroups = subgroups,
+                                    notes = notes, attended = attended, loading = loading, error = error,
+                                    reducedMotion = reducedMotion,
+                                    onRefresh = { reload() },
+                                    onOpenDrawer = backToMore,
+                                    onLessonClick = { l, d -> activeLessonSheet = l to d },
+                                )
+                                1 -> ScheduleScreen(
+                                    p = p, group = group, bundle = bundle, colors = colors, subgroups = subgroups,
+                                    notes = notes, attended = attended, loading = loading,
+                                    reducedMotion = reducedMotion,
+                                    onRefresh = { reload() },
+                                    onSubgroupChanged = onSubgroupUpdate,
+                                    onBulkSubgroup = onBulkSubgroupUpdate,
+                                    onOpenDrawer = backToMore,
+                                    onLessonClick = { l, d -> activeLessonSheet = l to d },
+                                )
+                                2 -> IaisScreen(
+                                    surfaceColor = p.surface, elevatedColor = p.elevated, heroColor = p.hero,
+                                    borderColor = p.border, textPrimary = p.textPrimary, textMuted = p.textMuted,
+                                    accentColor = p.accent,
+                                    sportGoal = sportGoal,
+                                    onSportGoalChanged = { g ->
+                                        sportGoal = g
+                                        PetrsuRepository.setSportGoal(context, g)
+                                    },
+                                    onSportUpdated = { sportTotal = it },
+                                    onAuthChanged = {
+                                        isAdmin = it
+                                        isIaisLoggedIn = IaisClient.isLoggedIn(context)
+                                    },
+                                    onOpenDrawer = backToMore,
+                                )
+                                else -> ProfileScreen(
+                                    p = p, currentGroup = group, bundle = bundle, themeId = themeId,
+                                    colors = colors, subgroups = subgroups,
+                                    reducedMotion = reducedMotion,
+                                    isAdmin = isAdmin,
+                                    isIaisLoggedIn = isIaisLoggedIn,
+                                    snowMode = snowMode,
+                                    garlandMode = garlandMode,
+                                    onSnowChanged = { enabled ->
+                                        snowMode = enabled
+                                        PetrsuRepository.setSnowMode(context, enabled)
+                                    },
+                                    onGarlandChanged = { enabled ->
+                                        garlandMode = enabled
+                                        PetrsuRepository.setGarlandMode(context, enabled)
+                                    },
+                                    onNavigate = { targetTab ->
+                                        when (targetTab) {
+                                            0, 1, 2 -> goMainPage(targetTab)
+                                            4 -> goMainPage(3)
+                                            else -> subTab = targetTab
+                                        }
+                                    },
+                                    onGroupSelected = { newGroup ->
+                                        PetrsuRepository.setSelectedGroup(context, newGroup)
+                                        group = newGroup
+                                    },
+                                    onThemeChanged = { nextId ->
+                                        themeId = nextId
+                                        PetrsuRepository.setAppTheme(context, nextId)
+                                    },
+                                    onColorsChanged = { nextColors ->
+                                        colors = nextColors
+                                        PetrsuRepository.saveLessonColors(context, nextColors)
+                                    },
+                                    onSubgroupChanged = onSubgroupUpdate,
+                                    onBulkSubgroup = onBulkSubgroupUpdate,
+                                    onOpenWidgetBuilder = { subTab = 5 },
+                                    onOpenDrawer = backToMore,
+                                )
                             }
-                        },
-                        label = "tabTransition",
-                    ) { currentTab ->
-                        when (currentTab) {
-                            0 -> TodayScreen(
-                                p = p, group = group, bundle = bundle, colors = colors, subgroups = subgroups,
-                                notes = notes, attended = attended, loading = loading, error = error,
-                                reducedMotion = reducedMotion,
-                                onRefresh = { reload() },
-                                onOpenDrawer = openDrawer,
-                                onLessonClick = { l, d -> activeLessonSheet = l to d },
-                            )
-                            1 -> ScheduleScreen(
-                                p = p, group = group, bundle = bundle, colors = colors, subgroups = subgroups,
-                                notes = notes, attended = attended, loading = loading,
-                                reducedMotion = reducedMotion,
-                                onRefresh = { reload() },
-                                onSubgroupChanged = onSubgroupUpdate,
-                                onBulkSubgroup = onBulkSubgroupUpdate,
-                                onOpenDrawer = openDrawer,
-                                onLessonClick = { l, d -> activeLessonSheet = l to d },
-                            )
-                            2 -> IaisScreen(
-                                surfaceColor = p.surface, elevatedColor = p.elevated, heroColor = p.hero,
-                                borderColor = p.border, textPrimary = p.textPrimary, textMuted = p.textMuted,
-                                accentColor = p.accent,
-                                sportGoal = sportGoal,
-                                onSportGoalChanged = { g ->
-                                    sportGoal = g
-                                    PetrsuRepository.setSportGoal(context, g)
-                                },
-                                onSportUpdated = { sportTotal = it },
-                                onAuthChanged = {
-                                    isAdmin = it
-                                    isIaisLoggedIn = IaisClient.isLoggedIn(context)
-                                },
-                                onOpenDrawer = openDrawer,
-                            )
-                            3 -> StatsScreen(
-                                p = p, group = group, bundle = bundle, colors = colors,
-                                subgroups = subgroups, notes = notes, attended = attended,
-                                sportTotal = sportTotal, sportGoal = sportGoal,
-                                isAdmin = isAdmin,
-                                customChallenges = customChallenges,
-                                globalChallenges = globalChallenges,
-                                globalProgress = globalProgress,
-                                onAddPersonalChallenge = { title, sub, tgt ->
-                                    customChallenges = PetrsuRepository.addCustomChallenge(context, title, sub, tgt)
-                                },
-                                onAddGlobalChallenge = { title, sub, tgt, metric ->
-                                    if (!CommunityRepository.hasAdminToken(context)) {
-                                        tab = 8
-                                        Toast.makeText(context, "Подключите GitHub в 1 нажатие в Админ-панели", Toast.LENGTH_LONG).show()
-                                    } else {
-                                        scope.launch {
-                                            val res = withContext(Dispatchers.IO) {
-                                                CommunityRepository.publishGlobalChallenge(context, title, sub, tgt, metric)
+                        }
+                    } else {
+                        Box(Modifier.fillMaxSize().padding(top = if (garlandMode) 22.dp else 0.dp)) {
+                            when (activeSub) {
+                                3 -> StatsScreen(
+                                    p = p, group = group, bundle = bundle, colors = colors,
+                                    subgroups = subgroups, notes = notes, attended = attended,
+                                    sportTotal = sportTotal, sportGoal = sportGoal,
+                                    isAdmin = isAdmin,
+                                    customChallenges = customChallenges,
+                                    globalChallenges = globalChallenges,
+                                    globalProgress = globalProgress,
+                                    onAddPersonalChallenge = { title, sub, tgt ->
+                                        customChallenges = PetrsuRepository.addCustomChallenge(context, title, sub, tgt)
+                                    },
+                                    onAddGlobalChallenge = { title, sub, tgt, metric ->
+                                        if (!CommunityRepository.hasAdminToken(context)) {
+                                            subTab = 8
+                                            Toast.makeText(context, "Подключите GitHub в 1 нажатие в Админ-панели", Toast.LENGTH_LONG).show()
+                                        } else {
+                                            scope.launch {
+                                                val res = withContext(Dispatchers.IO) {
+                                                    CommunityRepository.publishGlobalChallenge(context, title, sub, tgt, metric)
+                                                }
+                                                res.fold(
+                                                    onSuccess = {
+                                                        globalChallenges = it
+                                                        Toast.makeText(context, "Челлендж опубликован для всех!", Toast.LENGTH_SHORT).show()
+                                                    },
+                                                    onFailure = { e ->
+                                                        Toast.makeText(context, "Ошибка публикации: ${e.message}", Toast.LENGTH_LONG).show()
+                                                    },
+                                                )
                                             }
-                                            res.fold(
-                                                onSuccess = {
+                                        }
+                                    },
+                                    onStepChallenge = { id, delta, isGlobalItem ->
+                                        if (isGlobalItem) {
+                                            globalProgress = CommunityRepository.stepGlobalChallengeProgress(context, id, delta)
+                                        } else {
+                                            customChallenges = PetrsuRepository.stepCustomChallenge(context, id, delta)
+                                        }
+                                    },
+                                    onDeleteChallenge = { id, isGlobalItem ->
+                                        if (isGlobalItem) {
+                                            scope.launch {
+                                                val res = withContext(Dispatchers.IO) {
+                                                    CommunityRepository.deleteGlobalChallengeRemote(context, id)
+                                                }
+                                                res.onSuccess {
                                                     globalChallenges = it
-                                                    Toast.makeText(context, "Челлендж опубликован для всех!", Toast.LENGTH_SHORT).show()
-                                                },
-                                                onFailure = { e ->
-                                                    Toast.makeText(context, "Ошибка публикации: ${e.message}", Toast.LENGTH_LONG).show()
-                                                },
-                                            )
+                                                    Toast.makeText(context, "Глобальный челлендж удалён", Toast.LENGTH_SHORT).show()
+                                                }
+                                            }
+                                        } else {
+                                            customChallenges = PetrsuRepository.deleteCustomChallenge(context, id)
                                         }
-                                    }
-                                },
-                                onStepChallenge = { id, delta, isGlobalItem ->
-                                    if (isGlobalItem) {
-                                        globalProgress = CommunityRepository.stepGlobalChallengeProgress(context, id, delta)
-                                    } else {
-                                        customChallenges = PetrsuRepository.stepCustomChallenge(context, id, delta)
-                                    }
-                                },
-                                onDeleteChallenge = { id, isGlobalItem ->
-                                    if (isGlobalItem) {
+                                    },
+                                    onRefreshGlobals = {
                                         scope.launch {
-                                            val res = withContext(Dispatchers.IO) {
-                                                CommunityRepository.deleteGlobalChallengeRemote(context, id)
-                                            }
-                                            res.onSuccess {
-                                                globalChallenges = it
-                                                Toast.makeText(context, "Глобальный челлендж удалён", Toast.LENGTH_SHORT).show()
-                                            }
+                                            withContext(Dispatchers.IO) {
+                                                runCatching { CommunityRepository.fetchGlobalChallenges(context) }.getOrNull()
+                                            }?.let { globalChallenges = it }
                                         }
-                                    } else {
-                                        customChallenges = PetrsuRepository.deleteCustomChallenge(context, id)
-                                    }
-                                },
-                                onRefreshGlobals = {
-                                    scope.launch {
-                                        withContext(Dispatchers.IO) {
-                                            runCatching { CommunityRepository.fetchGlobalChallenges(context) }.getOrNull()
-                                        }?.let { globalChallenges = it }
-                                    }
-                                },
-                                onOpenDrawer = openDrawer,
-                            )
-                            5 -> WidgetBuilderScreen(
-                                p = p,
-                                group = group,
-                                cfg = widgetCfg,
-                                onCfgChanged = { nextCfg ->
-                                    widgetCfg = nextCfg
-                                    PetrsuRepository.saveWidgetConfig(context, nextCfg)
-                                    WidgetUpdater.forcePushStyleToLauncher(context)
-                                },
-                                onOpenDrawer = openDrawer,
-                            )
-                            6 -> TeacherReviewsScreen(
-                                p = p,
-                                bundle = bundle,
-                                isAdmin = isAdmin,
-                                onOpenAdmin = { tab = 8 },
-                                onOpenDrawer = openDrawer,
-                            )
-                            7 -> AnnouncementsScreen(p = p, isAdmin = isAdmin, onOpenAdmin = { tab = 8 }, onOpenDrawer = openDrawer)
-                            8 -> AdminScreen(
-                                p = p,
-                                onGlobalChallengesChanged = { globalChallenges = it },
-                                onOpenDrawer = openDrawer,
-                            )
-                            9 -> GkMapScreen(
-                                p = p,
-                                onOpenDrawer = openDrawer,
-                                onOpenIais = { tab = 2 },
-                            )
-                            else -> ProfileScreen(
-                                p = p, currentGroup = group, bundle = bundle, themeId = themeId,
-                                colors = colors, subgroups = subgroups,
-                                reducedMotion = reducedMotion,
-                                isAdmin = isAdmin,
-                                isIaisLoggedIn = isIaisLoggedIn,
-                                snowMode = snowMode,
-                                garlandMode = garlandMode,
-                                onSnowChanged = { enabled ->
-                                    snowMode = enabled
-                                    PetrsuRepository.setSnowMode(context, enabled)
-                                },
-                                onGarlandChanged = { enabled ->
-                                    garlandMode = enabled
-                                    PetrsuRepository.setGarlandMode(context, enabled)
-                                },
-                                onNavigate = { targetTab -> tab = targetTab },
-                                onGroupSelected = { newGroup ->
-                                    PetrsuRepository.setSelectedGroup(context, newGroup)
-                                    group = newGroup
-                                },
-                                onThemeChanged = { nextId ->
-                                    themeId = nextId
-                                    PetrsuRepository.setAppTheme(context, nextId)
-                                },
-                                onColorsChanged = { nextColors ->
-                                    colors = nextColors
-                                    PetrsuRepository.saveLessonColors(context, nextColors)
-                                },
-                                onSubgroupChanged = onSubgroupUpdate,
-                                onBulkSubgroup = onBulkSubgroupUpdate,
-                                onOpenWidgetBuilder = { tab = 5 },
-                                onOpenDrawer = openDrawer,
-                            )
+                                    },
+                                    onOpenDrawer = backToMore,
+                                )
+                                5 -> WidgetBuilderScreen(
+                                    p = p,
+                                    group = group,
+                                    cfg = widgetCfg,
+                                    onCfgChanged = { nextCfg ->
+                                        widgetCfg = nextCfg
+                                        PetrsuRepository.saveWidgetConfig(context, nextCfg)
+                                        WidgetUpdater.forcePushStyleToLauncher(context)
+                                    },
+                                    onOpenDrawer = backToMore,
+                                )
+                                6 -> TeacherReviewsScreen(
+                                    p = p,
+                                    bundle = bundle,
+                                    isAdmin = isAdmin,
+                                    isIaisLoggedIn = isIaisLoggedIn,
+                                    onOpenIais = { goMainPage(2) },
+                                    onOpenAdmin = { subTab = 8 },
+                                    onOpenDrawer = backToMore,
+                                )
+                                7 -> AnnouncementsScreen(p = p, isAdmin = isAdmin, onOpenAdmin = { subTab = 8 }, onOpenDrawer = backToMore)
+                                8 -> AdminScreen(
+                                    p = p,
+                                    onGlobalChallengesChanged = { globalChallenges = it },
+                                    onOpenDrawer = backToMore,
+                                )
+                                9 -> GkMapScreen(
+                                    p = p,
+                                    onOpenDrawer = backToMore,
+                                    onOpenIais = { goMainPage(2) },
+                                )
+                                else -> { subTab = null }
+                            }
                         }
                     }
 
@@ -1638,7 +1670,7 @@ fun ProfileScreen(
     data class ServiceShortcut(val tabId: Int, val title: String, val sub: String, val icon: ImageVector, val tint: Color)
     val services = remember(isIaisLoggedIn, isAdmin, p) {
         buildList {
-            add(ServiceShortcut(2, "ИАИС ПетрГУ", "Спорт, зачётка, почта", Icons.Rounded.School, p.accent))
+            add(ServiceShortcut(6, "Преподаватели", "Оценки и отзывы", Icons.Rounded.RateReview, p.accent))
             add(ServiceShortcut(7, "Объявления", "Новости проекта", Icons.Rounded.Campaign, p.accent))
             add(ServiceShortcut(3, "Статистика", "Пары и челленджи", Icons.Rounded.EmojiEvents, p.accent))
             add(ServiceShortcut(5, "Виджет", "Стиль и стекло", Icons.Rounded.Widgets, p.accent))

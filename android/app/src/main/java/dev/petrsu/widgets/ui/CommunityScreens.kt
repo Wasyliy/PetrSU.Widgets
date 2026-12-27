@@ -158,10 +158,12 @@ fun AdminScreen(
         return
     }
 
-    var adminTab by remember { mutableIntStateOf(0) } // 0 = Объявления, 1 = Челленджи, 2 = Отзывы, 3 = Сеть
+    var adminTab by remember { mutableIntStateOf(0) } // 0 = Объявления, 1 = Челленджи, 2 = Отзывы, 3 = Аудитория и сеть
     var list by remember { mutableStateOf(CommunityRepository.getCachedAnnouncements(context)) }
     var globalChallenges by remember { mutableStateOf(CommunityRepository.getCachedGlobalChallenges(context)) }
     var reviews by remember { mutableStateOf(CommunityRepository.getCachedReviews(context)) }
+    var usageStats by remember { mutableStateOf<AppUsageStats?>(null) }
+    var loadingUsage by remember { mutableStateOf(true) }
 
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
@@ -232,7 +234,9 @@ fun AdminScreen(
             val gch = CommunityRepository.fetchGlobalChallenges(context)
             globalChallenges = gch
             reviews = CommunityRepository.fetchReviews(context)
+            usageStats = CommunityRepository.fetchUsageStats(context)
         }
+        loadingUsage = false
         onGlobalChallengesChanged(globalChallenges)
     }
 
@@ -356,7 +360,7 @@ fun AdminScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     FilterChip(selected = adminTab == 2, onClick = { adminTab = 2 }, label = { Text("Отзывы (${reviews.size})", fontSize = 12.sp) }, modifier = Modifier.weight(1f))
-                    FilterChip(selected = adminTab == 3, onClick = { adminTab = 3 }, label = { Text("Сеть и VPN", fontSize = 12.sp) }, modifier = Modifier.weight(1f))
+                    FilterChip(selected = adminTab == 3, onClick = { adminTab = 3 }, label = { Text("Аудитория (${usageStats?.totalUnique ?: "…"})", fontSize = 12.sp) }, modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -647,6 +651,66 @@ fun AdminScreen(
                 item {
                     Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text("Реальная аудитория", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                                IconButton(
+                                    onClick = {
+                                        scope.launch {
+                                            loadingUsage = true
+                                            usageStats = withContext(Dispatchers.IO) { CommunityRepository.fetchUsageStats(context) }
+                                            loadingUsage = false
+                                        }
+                                    },
+                                    enabled = !loadingUsage,
+                                    modifier = Modifier.size(32.dp),
+                                ) { Icon(Icons.Rounded.Refresh, "Обновить", tint = p.accent, modifier = Modifier.size(18.dp)) }
+                            }
+                            val st = usageStats
+                            if (loadingUsage && st == null) {
+                                Text("Загружаем статистику...", fontSize = 13.sp, color = p.textMuted)
+                            } else if (st != null) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Surface(shape = RoundedCornerShape(14.dp), color = p.elevated, modifier = Modifier.weight(1f)) {
+                                        Column(Modifier.padding(12.dp)) {
+                                            Text("Всего", fontSize = 11.5.sp, color = p.textMuted)
+                                            Text("${st.totalUnique}", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                                        }
+                                    }
+                                    Surface(shape = RoundedCornerShape(14.dp), color = p.elevated, modifier = Modifier.weight(1f)) {
+                                        Column(Modifier.padding(12.dp)) {
+                                            Text("Сегодня", fontSize = 11.5.sp, color = p.textMuted)
+                                            Text("${st.activeToday}", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color(0xFF52D18A))
+                                        }
+                                    }
+                                    Surface(shape = RoundedCornerShape(14.dp), color = p.elevated, modifier = Modifier.weight(1f)) {
+                                        Column(Modifier.padding(12.dp)) {
+                                            Text("За 7 дн.", fontSize = 11.5.sp, color = p.textMuted)
+                                            Text("${st.activeLast7Days}", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = p.accent)
+                                        }
+                                    }
+                                }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Text("Android: ${st.androidUsers}", fontSize = 13.sp, color = p.textPrimary)
+                                    Text("Веб / iOS PWA: ${st.webUsers}", fontSize = 13.sp, color = p.textPrimary)
+                                }
+                                if (st.byVersion.isNotEmpty()) {
+                                    HorizontalDivider(color = p.border)
+                                    Text("По версиям:", fontSize = 12.sp, color = p.textMuted)
+                                    st.byVersion.entries.take(5).forEach { (ver, cnt) ->
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Text("v$ver", fontSize = 13.sp, color = p.textPrimary)
+                                            Text("$cnt чел.", fontSize = 13.sp, color = p.accent, fontWeight = FontWeight.Medium)
+                                        }
+                                    }
+                                }
+                                Text("Анонимный подсчёт уникальных установок (1 пинг в сутки, 0 личных данных).", fontSize = 11.5.sp, color = p.textMuted)
+                            }
+                        }
+                    }
+                }
+                item {
+                    Surface(shape = RoundedCornerShape(18.dp), color = p.surface, border = BorderStroke(1.dp, p.border), modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text("Диагностика VPN-обхода и зеркал is-a.dev", fontSize = 15.5.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary)
                             health.forEach { (name, st) ->
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -688,6 +752,8 @@ fun TeacherReviewsScreen(
     p: AppPalette,
     bundle: ScheduleBundle?,
     isAdmin: Boolean = false,
+    isIaisLoggedIn: Boolean = false,
+    onOpenIais: () -> Unit = {},
     onOpenAdmin: () -> Unit = {},
     onOpenDrawer: () -> Unit,
 ) {
@@ -697,10 +763,20 @@ fun TeacherReviewsScreen(
     var loading by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var showAddSheet by remember { mutableStateOf(false) }
+    var showNeedIaisDialog by remember { mutableStateOf(false) }
     var selectedTeacherForAdd by remember { mutableStateOf("") }
     var selectedTeacherProfile by remember { mutableStateOf<String?>(null) }
     var reviewToDelete by remember { mutableStateOf<TeacherReview?>(null) }
     var deletingId by remember { mutableStateOf<String?>(null) }
+
+    fun requestAddReview(preset: String) {
+        if (!isIaisLoggedIn) {
+            showNeedIaisDialog = true
+        } else {
+            selectedTeacherForAdd = preset
+            showAddSheet = true
+        }
+    }
 
     fun refresh() {
         scope.launch {
@@ -795,7 +871,7 @@ fun TeacherReviewsScreen(
                         }
                     }
                     FilledTonalIconButton(
-                        onClick = { selectedTeacherForAdd = profileTeacher; showAddSheet = true },
+                        onClick = { requestAddReview(profileTeacher) },
                         modifier = Modifier.size(40.dp),
                     ) {
                         Icon(Icons.Rounded.Add, "Добавить отзыв", tint = p.accent)
@@ -877,7 +953,7 @@ fun TeacherReviewsScreen(
 
             item {
                 Button(
-                    onClick = { selectedTeacherForAdd = profileTeacher; showAddSheet = true },
+                    onClick = { requestAddReview(profileTeacher) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                 ) {
@@ -926,16 +1002,19 @@ fun TeacherReviewsScreen(
         ) {
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Преподаватели", fontSize = 23.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary, maxLines = 1)
-                        Text("Выберите преподавателя или читайте отзывы", fontSize = 12.sp, color = p.textMuted, maxLines = 1)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
+                        IconButton(onClick = onOpenDrawer) { Icon(Icons.Rounded.ChevronLeft, "Назад", tint = p.textPrimary) }
+                        Column {
+                            Text("Преподаватели", fontSize = 23.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary, maxLines = 1)
+                            Text("Выберите преподавателя или читайте отзывы", fontSize = 12.sp, color = p.textMuted, maxLines = 1)
+                        }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = { refresh() }, enabled = !loading) {
                             Icon(Icons.Rounded.Refresh, "Обновить", tint = p.accent)
                         }
                         FilledTonalIconButton(
-                            onClick = { selectedTeacherForAdd = matchingTeachers.firstOrNull() ?: ""; showAddSheet = true },
+                            onClick = { requestAddReview(matchingTeachers.firstOrNull() ?: "") },
                             modifier = Modifier.size(40.dp),
                         ) {
                             Icon(Icons.Rounded.Add, "Добавить отзыв", tint = p.accent)
@@ -1022,6 +1101,28 @@ fun TeacherReviewsScreen(
                 }
             }
         }
+    }
+
+    // Диалог, если пользователь пытается оставить отзыв без входа через ИАИС
+    if (showNeedIaisDialog) {
+        AlertDialog(
+            onDismissRequest = { showNeedIaisDialog = false },
+            containerColor = p.surface,
+            titleContentColor = p.textPrimary,
+            textContentColor = p.textMuted,
+            title = { Text("Нужен вход через ИАИС", fontWeight = FontWeight.SemiBold) },
+            text = { Text("Оставлять отзывы о преподавателях могут только студенты ПетрГУ, вошедшие через ИАИС.") },
+            confirmButton = {
+                Button(onClick = { showNeedIaisDialog = false; onOpenIais() }) {
+                    Text("Войти в ИАИС")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showNeedIaisDialog = false }) {
+                    Text("Отмена", color = p.textMuted)
+                }
+            },
+        )
     }
 
     // Подтверждение удаления отзыва для админа

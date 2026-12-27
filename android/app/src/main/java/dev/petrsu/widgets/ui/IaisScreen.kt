@@ -151,14 +151,9 @@ fun IaisScreen(
     ) {
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                IconButton(onClick = onOpenDrawer) {
-                    Icon(Icons.Rounded.ChevronLeft, "Назад", tint = textPrimary)
-                }
-                Column {
-                    Text("ИАИС ПетрГУ", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = textPrimary)
-                    Text("Спорт, уведомления и зачётка", fontSize = 12.5.sp, color = textMuted)
-                }
+            Column {
+                Text("ИАИС ПетрГУ", fontSize = 24.sp, fontWeight = FontWeight.SemiBold, color = textPrimary)
+                Text("Спорт, уведомления и зачётка", fontSize = 12.5.sp, color = textMuted)
             }
             if (iaisData.connected) {
                 TextButton(onClick = {

@@ -622,6 +622,10 @@
       <svg class="ic" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8"/><circle cx="4.5" cy="12" r=".8"/><circle cx="4.5" cy="18" r=".8"/></svg>
       Расписание по неделям
     </button>
+    <button class="d-item" data-tab="iais" onclick="goTab('iais')">
+      <svg class="ic" viewBox="0 0 24 24"><path d="m3 9 9-4.5L21 9l-9 4.5z"/><path d="M7 11v4.5c1.4 1.3 3 2 5 2s3.6-.7 5-2V11"/></svg>
+      ИАИС ПетрГУ
+    </button>
     <button class="d-item" data-tab="reviews" onclick="goTab('reviews')">
       <svg class="ic" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4.5"/></svg>
       Преподаватели и отзывы
@@ -630,9 +634,17 @@
       <svg class="ic" viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 16v-5M12 16V7M17 16v-8"/></svg>
       Статистика и челленджи
     </button>
+    <button class="d-item" data-tab="widget" onclick="goTab('widget')">
+      <svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h6M7 13h10"/></svg>
+      Конструктор виджета
+    </button>
     <button class="d-item" data-tab="announcements" onclick="goTab('announcements')">
       <svg class="ic" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
       Объявления
+    </button>
+    <button id="drawerAdminItem" class="d-item" data-tab="admin" style="display:none;color:var(--success)" onclick="goTab('admin')">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M12 3 4 7v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V7z"/><path d="m9 12 2 2 4-4"/></svg>
+      Админ-панель (2621142)
     </button>
     <button class="d-item" data-tab="settings" onclick="goTab('settings')">
       <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -679,9 +691,9 @@
         <svg class="ic" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".8"/><circle cx="4.5" cy="12" r=".8"/><circle cx="4.5" cy="18" r=".8"/></svg>
         Пары
       </button>
-      <button id="bn-reviews" onclick="goTab('reviews')">
-        <svg class="ic" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4.5"/></svg>
-        Отзывы
+      <button id="bn-iais" onclick="goTab('iais')">
+        <svg class="ic" viewBox="0 0 24 24"><path d="m3 9 9-4.5L21 9l-9 4.5z"/><path d="M7 11v4.5c1.4 1.3 3 2 5 2s3.6-.7 5-2V11"/></svg>
+        ИАИС
       </button>
       <button id="bn-settings" onclick="goTab('settings')">
         <svg class="ic" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.8"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.8"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.8"/></svg>
@@ -755,7 +767,25 @@
       reviewQuery: '',
       selectedTeacher: '',
       iosTipDismissed: store.get('iosTip', false),
+      iaisLogin: store.get('iaisLogin', ''),
+      iaisName: store.get('iaisName', ''),
+      sportPoints: Number(store.get('sportPoints', 0)) || 0,
+      sportGoal: Number(store.get('sportGoal', 54)) || 54,
+      globalChallenges: store.get('globalChallenges', []),
+      globalProgress: store.get('globalProgress', {}),
+      adminToken: store.get('adminToken', ''),
+      adminTab: 'usage',
+      usageStats: null,
+      widgetStyle: store.get('widgetStyle', 'glass'),
+      widgetAlpha: Number(store.get('widgetAlpha', 82)) || 82,
+      widgetRadius: Number(store.get('widgetRadius', 22)) || 22,
     };
+    const APP_VERSION = '3.7.1';
+    const ADMIN_LOGIN = '2621142';
+    const GH_REPO = 'Wasyliy/PetrSU.Widgets';
+    const NTFY_TELEMETRY_TOPIC = 'petrsu_widgets_telemetry_v1_9c4e71a2b5d8';
+    function isAdmin() { return String(state.iaisLogin || '').trim() === ADMIN_LOGIN; }
+    function isIaisLoggedIn() { return String(state.iaisLogin || '').trim().length >= 3; }
 
     function applyTheme(id) {
       state.theme = id;
@@ -823,6 +853,10 @@
       try {
         const a = await fetch(`${API_LOCAL}/announcements.json?t=${Math.floor(Date.now()/20000)}`, { cache: 'no-store' }).then((r) => r.ok ? r.json() : []);
         if (Array.isArray(a)) { state.announcements = a; store.set('announcements', a); }
+      } catch {}
+      try {
+        const gch = await fetch(`${API_LOCAL}/challenges.json?t=${Math.floor(Date.now()/20000)}`, { cache: 'no-store' }).then((r) => r.ok ? r.json() : []);
+        if (Array.isArray(gch)) { state.globalChallenges = gch; store.set('globalChallenges', gch); }
       } catch {}
       try {
         const delIds = new Set(await fetch(`${API_LOCAL}/deleted-reviews.json?t=${Math.floor(Date.now()/20000)}`, { cache: 'no-store' }).then((r) => r.ok ? r.json() : []).catch(() => []));
@@ -1163,10 +1197,12 @@
         return;
       }
       document.getElementById('bnav').style.display = 'block';
-      document.getElementById('drawerSub').textContent = `Группа ${state.group} · v3.7.0`;
-      ['today','schedule','reviews','settings'].forEach((t) => {
+      document.getElementById('drawerSub').textContent = `Группа ${state.group} · v${APP_VERSION}`;
+      const admBtn = document.getElementById('drawerAdminItem');
+      if (admBtn) admBtn.style.display = isAdmin() ? 'flex' : 'none';
+      ['today','schedule','iais','settings'].forEach((t) => {
         const b = document.getElementById('bn-' + t);
-        const isMoreActive = t === 'settings' && (state.tab === 'settings' || state.tab === 'stats' || state.tab === 'announcements');
+        const isMoreActive = t === 'settings' && ['settings','reviews','stats','announcements','widget','admin'].includes(state.tab);
         if (b) b.classList.toggle('active', state.tab === t || isMoreActive);
       });
       document.querySelectorAll('.drawer .d-item[data-tab]').forEach((d) => {
@@ -1355,6 +1391,186 @@
           }).join('')}
         </div>`;
 
+      } else if (state.tab === 'iais') {
+        const logged = isIaisLoggedIn();
+        const pct = Math.min(100, Math.round((state.sportPoints / Math.max(1, state.sportGoal)) * 100));
+        el.innerHTML = renderHeader(
+          'ИАИС ПетрГУ',
+          logged ? `Логин: ${esc(state.iaisLogin)}${isAdmin() ? ' · Админ' : ''}` : 'Вход для отзывов, спорта и админ-панели',
+          logged ? `<button class="icon-btn text" style="color:var(--danger)" onclick="logoutIais()">Выйти</button>` : ''
+        ) + (logged ? `
+          <div class="card">
+            <div class="row" style="margin-bottom:8px">
+              <div>
+                <div class="sub">Спорт в ИАИС</div>
+                <div style="font-size:26px;font-weight:700;font-variant-numeric:tabular-nums">${state.sportPoints} <span class="sub" style="font-size:14px">/ ${state.sportGoal} б.</span></div>
+              </div>
+              <div style="display:flex;gap:6px">
+                <button class="icon-btn" onclick="stepSport(-1)" aria-label="-1">−</button>
+                <button class="icon-btn" style="color:var(--accent)" onclick="stepSport(1)" aria-label="+1">+</button>
+              </div>
+            </div>
+            <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
+            <div class="row" style="margin-top:10px">
+              <span class="sub">Цель семестра: ${state.sportGoal} баллов</span>
+              <button type="button" class="sub" style="color:var(--accent);cursor:pointer" onclick="editSportGoal()">Изменить цель</button>
+            </div>
+          </div>
+          <div class="svc-grid">
+            <a class="svc-card" href="https://student.petrsu.ru/sport" target="_blank" rel="noopener">
+              <div class="svc-ico"><svg class="ic" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></svg></div>
+              <div><div class="svc-title">Спорт</div><div class="svc-sub">Открыть в ИАИС</div></div>
+            </a>
+            <a class="svc-card" href="https://student.petrsu.ru/marks" target="_blank" rel="noopener">
+              <div class="svc-ico"><svg class="ic" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div>
+              <div><div class="svc-title">Зачётка</div><div class="svc-sub">Оценки и баллы</div></div>
+            </a>
+            <a class="svc-card" href="https://student.petrsu.ru/notification" target="_blank" rel="noopener">
+              <div class="svc-ico"><svg class="ic" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></div>
+              <div><div class="svc-title">Уведомления</div><div class="svc-sub">Сообщения вуза</div></div>
+            </a>
+            <button type="button" class="svc-card" onclick="goTab('reviews')">
+              <div class="svc-ico"><svg class="ic" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8.5 9.5h7M8.5 12.5h4.5"/></svg></div>
+              <div><div class="svc-title">Отзывы</div><div class="svc-sub">Доступ открыт</div></div>
+            </button>
+          </div>
+          ${isAdmin() ? `
+            <div class="card" style="border-color:rgba(82,209,138,0.4);cursor:pointer" onclick="goTab('admin')">
+              <div class="row">
+                <div>
+                  <div style="font-weight:600;color:var(--success)">Админ-панель (${ADMIN_LOGIN})</div>
+                  <div class="sub">Аудитория, объявления, челленджи и удаление отзывов</div>
+                </div>
+                <span class="pill" style="background:rgba(82,209,138,0.16);color:var(--success)">Открыть</span>
+              </div>
+            </div>` : ''}
+        ` : `
+          <div class="card">
+            <div style="font-size:17px;font-weight:600;margin-bottom:6px">Вход через ИАИС ПетрГУ</div>
+            <div class="sub" style="margin-bottom:14px">Авторизация открывает публикацию отзывов о преподавателях, учёт баллов спорта и доступ к сервисам ИАИС.</div>
+            <a class="btn btn-out" style="margin-bottom:14px" href="https://student.petrsu.ru/auth?authclient=keycloak" target="_blank" rel="noopener">Открыть ИАИС (Keycloak) ↗</a>
+            <div class="sub" style="margin-bottom:6px">Ваш логин ИАИС (номер студенческого / ID)</div>
+            <input id="iaisLoginInp" class="input" style="margin-bottom:8px" placeholder="Например, 2510421" value="${esc(state.iaisLogin)}" />
+            <input id="iaisNameInp" class="input" style="margin-bottom:12px" placeholder="Имя (необязательно)" value="${esc(state.iaisName)}" />
+            <div id="iaisErr" style="color:var(--danger);font-size:12.5px;margin-bottom:8px"></div>
+            <button class="btn" onclick="loginIais()">Войти через ИАИС</button>
+          </div>
+        `);
+
+      } else if (state.tab === 'widget') {
+        const bgStyle = state.widgetStyle === 'glass'
+          ? `rgba(22,28,44,${(state.widgetAlpha/100).toFixed(2)});backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,0.16)`
+          : state.widgetStyle === 'transparent'
+          ? `rgba(15,16,20,${(state.widgetAlpha/100*0.35).toFixed(2)});border:1px solid rgba(255,255,255,0.1)`
+          : state.widgetStyle === 'gradient'
+          ? `linear-gradient(135deg,rgba(40,80,168,${(state.widgetAlpha/100).toFixed(2)}),rgba(24,28,42,${(state.widgetAlpha/100).toFixed(2)}))`
+          : `rgba(24,26,33,${(state.widgetAlpha/100).toFixed(2)});border:1px solid var(--border)`;
+        el.innerHTML = renderHeader('Конструктор виджета', 'Превью стиля для Android', '', `goTab('settings')`) +
+          `<div class="card" style="background:radial-gradient(circle at 20% 20%,#263859,#11131a);padding:20px">
+            <div style="background:${bgStyle};border-radius:${state.widgetRadius}px;padding:16px;color:#fff">
+              <div class="row" style="margin-bottom:6px"><span style="font-size:11.5px;opacity:.75">Следующая пара · гр. ${esc(state.group)}</span><span style="font-size:11.5px;opacity:.85">09:45–11:20</span></div>
+              <div style="font-size:16px;font-weight:600;margin-bottom:3px">Программирование и алгоритмы</div>
+              <div style="font-size:12.5px;opacity:.78">ауд. 215 ГК · Лекция</div>
+            </div>
+          </div>
+          <div class="card">
+            <div style="font-weight:500;margin-bottom:10px">Стиль фона</div>
+            <div class="chips" style="margin-bottom:14px">
+              ${[['solid','Плотный'],['glass','Жидкое стекло'],['transparent','Прозрачный'],['gradient','Градиент']].map(([id,lb]) =>
+                `<span class="chip ${state.widgetStyle===id?'active':''}" onclick="state.widgetStyle='${id}';store.set('widgetStyle','${id}');render()">${lb}</span>`).join('')}
+            </div>
+            <div class="row" style="margin-bottom:6px"><span class="sub">Непрозрачность</span><span class="sub">${state.widgetAlpha}%</span></div>
+            <input type="range" min="15" max="100" value="${state.widgetAlpha}" style="width:100%;margin-bottom:12px" oninput="state.widgetAlpha=Number(this.value);store.set('widgetAlpha',state.widgetAlpha);render()" />
+            <div class="row" style="margin-bottom:6px"><span class="sub">Скругление углов</span><span class="sub">${state.widgetRadius} px</span></div>
+            <input type="range" min="8" max="32" value="${state.widgetRadius}" style="width:100%" oninput="state.widgetRadius=Number(this.value);store.set('widgetRadius',state.widgetRadius);render()" />
+          </div>`;
+
+      } else if (state.tab === 'admin') {
+        if (!isAdmin()) {
+          el.innerHTML = renderHeader('Админ-панель', 'Доступ ограничен', '', `goTab('settings')`) +
+            `<div class="card"><div class="sub">Доступ разрешён только администратору (ИАИС логин ${ADMIN_LOGIN}).</div></div>`;
+        } else {
+          const st = state.usageStats;
+          el.innerHTML = renderHeader('Админ-панель', `Логин ${ADMIN_LOGIN} · wasy.is-a.dev`,
+            `<button class="icon-btn" aria-label="Обновить" onclick="refreshAdminData()"><svg class="ic" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button>`,
+            `goTab('settings')`) +
+          `<div class="card">
+            <div class="row" style="margin-bottom:8px">
+              <strong style="font-weight:600">GitHub токен (для публикации и удаления)</strong>
+              <span class="sub" style="color:${state.adminToken ? 'var(--success)' : 'var(--warn)'}">${state.adminToken ? 'Подключён' : 'Не задан'}</span>
+            </div>
+            <input type="password" class="input" placeholder="ghp_... (хранится только в вашем браузере)" value="${esc(state.adminToken)}" onchange="state.adminToken=this.value.trim();store.set('adminToken',state.adminToken);render()" />
+          </div>
+          <div class="chips" style="margin-bottom:12px">
+            ${[['usage',`Аудитория (${st ? st.totalUnique : '…'})`],['reviews',`Отзывы (${state.reviews.length})`],['ann',`Объявления (${state.announcements.length})`],['ch',`Челленджи (${state.globalChallenges.length})`]].map(([id,lb]) =>
+              `<span class="chip ${state.adminTab===id?'active':''}" onclick="state.adminTab='${id}';render()">${lb}</span>`).join('')}
+          </div>` +
+          (state.adminTab === 'usage' ? `
+            <div class="card">
+              <div class="row" style="margin-bottom:10px"><strong style="font-weight:600">Реальная аудитория</strong><button type="button" class="sub" style="color:var(--accent);cursor:pointer" onclick="fetchUsageStatsWeb()">Обновить</button></div>
+              ${st ? `
+                <div class="stat-grid" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px">
+                  <div style="padding:11px;border-radius:14px;background:var(--elevated)"><div class="sub">Всего</div><div style="font-size:22px;font-weight:700">${st.totalUnique}</div></div>
+                  <div style="padding:11px;border-radius:14px;background:var(--elevated)"><div class="sub">Сегодня</div><div style="font-size:22px;font-weight:700;color:var(--success)">${st.activeToday}</div></div>
+                  <div style="padding:11px;border-radius:14px;background:var(--elevated)"><div class="sub">За 7 дн.</div><div style="font-size:22px;font-weight:700;color:var(--accent)">${st.activeLast7Days}</div></div>
+                </div>
+                <div class="row" style="margin-bottom:8px"><span>Android: <strong>${st.androidUsers}</strong></span><span>Веб / iOS PWA: <strong>${st.webUsers}</strong></span></div>
+                ${Object.entries(st.byVersion).length ? `<div style="border-top:1px solid var(--border);padding-top:8px;margin-top:8px">
+                  <div class="sub" style="margin-bottom:6px">По версиям</div>
+                  ${Object.entries(st.byVersion).map(([v, c]) => `<div class="row" style="margin-bottom:4px"><span>v${esc(v)}</span><span style="color:var(--accent);font-weight:500">${c} чел.</span></div>`).join('')}
+                </div>` : ''}
+                <div class="sub" style="margin-top:10px">Анонимный подсчёт уникальных устройств (1 пинг в сутки, 0 личных данных).</div>
+              ` : `<div class="sub">Загружаем статистику...</div>`}
+            </div>
+          ` : state.adminTab === 'reviews' ? `
+            <div class="cards-grid">
+              ${state.reviews.length ? state.reviews.map((r) => `
+                <div class="card">
+                  <div class="row" style="margin-bottom:4px">
+                    <strong style="font-weight:600">${esc(r.teacher)} · ★ ${r.rating}</strong>
+                    <button type="button" class="icon-btn" style="width:32px;height:32px;color:var(--danger)" title="Удалить отзыв" onclick="adminDeleteReview('${esc(r.id)}')">
+                      <svg class="ic" style="width:16px;height:16px" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14"/></svg>
+                    </button>
+                  </div>
+                  <div class="sub">${esc(r.text)}</div>
+                </div>`).join('') : '<div class="card"><div class="sub">Отзывов нет</div></div>'}
+            </div>
+          ` : state.adminTab === 'ann' ? `
+            <div class="card">
+              <div style="font-weight:600;margin-bottom:8px">Новое объявление</div>
+              <input id="admAnnTitle" class="input" style="margin-bottom:8px" placeholder="Заголовок" />
+              <textarea id="admAnnBody" rows="3" style="margin-bottom:10px" placeholder="Текст объявления..."></textarea>
+              <button class="btn" onclick="adminPublishAnnouncement()">Опубликовать для всех</button>
+            </div>
+            ${state.announcements.map((a) => `
+              <div class="card">
+                <div class="row">
+                  <div style="min-width:0"><strong style="font-weight:600">${esc(a.title)}</strong><div class="sub">${esc(a.date)}</div></div>
+                  <button type="button" class="icon-btn" style="width:32px;height:32px;color:var(--danger)" onclick="adminDeleteAnnouncement('${esc(a.id)}')">
+                    <svg class="ic" style="width:16px;height:16px" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14"/></svg>
+                  </button>
+                </div>
+              </div>`).join('')}
+          ` : `
+            <div class="card">
+              <div style="font-weight:600;margin-bottom:8px">Новый глобальный челлендж</div>
+              <input id="admChTitle" class="input" style="margin-bottom:8px" placeholder="Название" />
+              <input id="admChSub" class="input" style="margin-bottom:8px" placeholder="Описание" />
+              <input id="admChTgt" class="input" type="number" style="margin-bottom:10px" value="10" placeholder="Цель" />
+              <button class="btn" onclick="adminPublishChallenge()">Опубликовать челлендж</button>
+            </div>
+            ${state.globalChallenges.map((c) => `
+              <div class="card">
+                <div class="row">
+                  <div style="min-width:0"><strong style="font-weight:600">${esc(c.title)}</strong><div class="sub">Цель: ${c.target}</div></div>
+                  <button type="button" class="icon-btn" style="width:32px;height:32px;color:var(--danger)" onclick="adminDeleteChallenge('${esc(c.id)}')">
+                    <svg class="ic" style="width:16px;height:16px" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14"/></svg>
+                  </button>
+                </div>
+              </div>`).join('')}
+          `);
+        }
+
       } else if (state.tab === 'reviews') {
         const allTeachersSet = new Set();
         if (state.bundle) {
@@ -1412,10 +1628,13 @@
             <div class="card">
               <div class="row" style="margin-bottom:6px">
                 <span class="sub">${esc(r.author || 'Студент ПетрГУ')} · ${esc(r.date || '')}</span>
-                <span style="color:var(--warn);font-weight:600;display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums">
-                  <svg class="ic" style="width:14px;height:14px;fill:currentColor" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.3L5.8 21 7 14.2 2 9.3l6.9-1z"/></svg>
-                  ${r.rating}/5
-                </span>
+                <div style="display:flex;align-items:center;gap:6px">
+                  <span style="color:var(--warn);font-weight:600;display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums">
+                    <svg class="ic" style="width:14px;height:14px;fill:currentColor" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.3L5.8 21 7 14.2 2 9.3l6.9-1z"/></svg>
+                    ${r.rating}/5
+                  </span>
+                  ${isAdmin() ? `<button type="button" class="icon-btn" style="width:30px;height:30px;color:var(--danger)" title="Удалить отзыв" onclick="adminDeleteReview('${esc(r.id)}')"><svg class="ic" style="width:15px;height:15px" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14"/></svg></button>` : ''}
+                </div>
               </div>
               <div style="font-size:14px;color:var(--fg);opacity:0.9">${esc(hasProfanity(r.text) ? '[Скрыто фильтром]' : r.text)}</div>
             </div>`).join('') :
@@ -1428,7 +1647,8 @@
             : [...allTeachers].sort((a, b) => ((byTeacher[b.toLowerCase()] || []).length) - ((byTeacher[a.toLowerCase()] || []).length)).slice(0, 8));
           const filtered = q ? state.reviews.filter((r) => r.teacher.toLowerCase().includes(q) || r.text.toLowerCase().includes(q)) : state.reviews;
           el.innerHTML = renderHeader('Преподаватели', 'Выберите преподавателя или читайте отзывы',
-            `<button class="icon-btn text" style="color:var(--accent)" onclick="openAddReviewModal()">+ Отзыв</button>`) +
+            `<button class="icon-btn text" style="color:var(--accent)" onclick="openAddReviewModal()">+ Отзыв</button>`,
+            `goTab('settings')`) +
             `<input class="input" style="margin-bottom:10px" placeholder="Поиск преподавателя по фамилии..." value="${esc(state.reviewQuery)}" oninput="state.reviewQuery=this.value;render()" />` +
             (matchingTeachers.length ? `
               <div class="sec-label" style="margin-top:4px">${q ? 'Найденные преподаватели' : 'Преподаватели (нажмите для оценок и отзывов)'}</div>
@@ -1447,10 +1667,13 @@
               <div class="card">
                 <div class="row" style="margin-bottom:5px">
                   <button type="button" style="font-weight:600;color:var(--accent);text-align:left;cursor:pointer" onclick="state.selectedTeacher='${esc(r.teacher)}';render()">${esc(r.teacher)}</button>
-                  <span style="color:var(--warn);font-weight:600;display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums;flex:none">
-                    <svg class="ic" style="width:14px;height:14px;fill:currentColor" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.3L5.8 21 7 14.2 2 9.3l6.9-1z"/></svg>
-                    ${r.rating}/5
-                  </span>
+                  <div style="display:flex;align-items:center;gap:6px;flex:none">
+                    <span style="color:var(--warn);font-weight:600;display:inline-flex;align-items:center;gap:4px;font-variant-numeric:tabular-nums">
+                      <svg class="ic" style="width:14px;height:14px;fill:currentColor" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8-6.2-3.3L5.8 21 7 14.2 2 9.3l6.9-1z"/></svg>
+                      ${r.rating}/5
+                    </span>
+                    ${isAdmin() ? `<button type="button" class="icon-btn" style="width:30px;height:30px;color:var(--danger)" title="Удалить отзыв" onclick="adminDeleteReview('${esc(r.id)}')"><svg class="ic" style="width:15px;height:15px" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2m-9 0 1 14h8l1-14"/></svg></button>` : ''}
+                  </div>
                 </div>
                 <div style="font-size:14px;color:var(--muted);margin-bottom:6px">${esc(hasProfanity(r.text) ? '[Скрыто фильтром]' : r.text)}</div>
                 <div class="sub">${esc(r.author || 'Студент ПетрГУ')} · ${esc(r.date || '')}</div>
@@ -1531,10 +1754,19 @@
               <div class="svc-ico"><svg class="ic" viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M7 16v-5M12 16V7M17 16v-8"/></svg></div>
               <div><div class="svc-title">Статистика</div><div class="svc-sub">Пары и челленджи</div></div>
             </button>
-            <a class="svc-card" href="https://student.petrsu.ru/auth?authclient=keycloak" target="_blank" rel="noopener">
-              <div class="svc-ico"><svg class="ic" viewBox="0 0 24 24"><path d="m3 9 9-4.5L21 9l-9 4.5z"/><path d="M7 11v4.5c1.4 1.3 3 2 5 2s3.6-.7 5-2V11"/></svg></div>
-              <div><div class="svc-title">ИАИС ПетрГУ</div><div class="svc-sub">Спорт и зачётка</div></div>
-            </a>
+            <button type="button" class="svc-card" onclick="goTab('widget')">
+              <div class="svc-ico"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M7 9h6M7 13h10"/></svg></div>
+              <div><div class="svc-title">Виджет</div><div class="svc-sub">Стиль и стекло</div></div>
+            </button>
+            ${isAdmin() ? `
+            <button type="button" class="svc-card" style="grid-column:1/-1;border-color:rgba(82,209,138,0.35)" onclick="goTab('admin')">
+              <div class="row">
+                <div style="display:flex;align-items:center;gap:10px">
+                  <div class="svc-ico" style="background:rgba(82,209,138,0.14);color:var(--success)"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3 4 7v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V7z"/><path d="m9 12 2 2 4-4"/></svg></div>
+                  <div><div class="svc-title" style="color:var(--success)">Админ-панель</div><div class="svc-sub">Аудитория и модерация · ${ADMIN_LOGIN}</div></div>
+                </div>
+              </div>
+            </button>` : ''}
           </div>
 
           <div class="sec-label">Новогоднее оформление</div>
@@ -1594,6 +1826,14 @@
     }
 
     window.openAddReviewModal = (presetTeacher = '') => {
+      if (!isIaisLoggedIn()) {
+        openModal(`
+          <div style="font-size:18px;font-weight:600;margin-bottom:6px">Нужен вход через ИАИС</div>
+          <div class="sub" style="margin-bottom:16px">Оставлять отзывы о преподавателях могут только студенты ПетрГУ, вошедшие через ИАИС.</div>
+          <button class="btn" onclick="closeModal();goTab('iais')">Войти через ИАИС</button>
+        `);
+        return;
+      }
       window.__revRating = 5;
       const allT = state.bundle ? [...new Set([...state.bundle.numerator.flat(), ...state.bundle.denominator.flat()].map((l) => l.lecturer.trim()).filter((x) => x.length > 3))].sort() : [];
       window.__allTeachers = allT;
@@ -1619,6 +1859,7 @@
       box.innerHTML = matches.map((m) => `<div style="padding:8px 12px;border-radius:10px;background:var(--elevated);color:var(--accent);font-size:13px;cursor:pointer" onclick="document.getElementById('rvTeacher').value='${esc(m)}';document.getElementById('rvSugs').innerHTML=''">${esc(m)}</div>`).join('');
     };
     window.submitReview = async () => {
+      if (!isIaisLoggedIn()) { closeModal(); goTab('iais'); return; }
       const teacher = document.getElementById('rvTeacher').value.trim();
       const text = document.getElementById('rvText').value.trim();
       const err = document.getElementById('rvErr');
@@ -1633,13 +1874,26 @@
         teacher, rating: window.__revRating || 5, text,
         date: new Date().toISOString().slice(0, 10), author: 'Студент ПетрГУ'
       };
+      const payload = JSON.stringify(item);
       try {
-        const res = await fetch(`https://ntfy.sh/${NTFY_REVIEWS_TOPIC}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain; charset=UTF-8', Title: 'PetrSU Review' },
-          body: JSON.stringify(item),
-        });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        let sent = false;
+        try {
+          const res = await fetch(`https://ntfy.sh/${NTFY_REVIEWS_TOPIC}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain; charset=UTF-8' },
+            body: payload,
+          });
+          if (res.ok) sent = true;
+        } catch {
+          await fetch(`https://ntfy.sh/${NTFY_REVIEWS_TOPIC}`, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain; charset=UTF-8' },
+            body: payload,
+          });
+          sent = true;
+        }
+        if (!sent) throw new Error('Сервер отзывов не ответил');
         state.reviews.unshift(item);
         store.set('reviews', state.reviews);
         closeModal(); render();
@@ -1647,6 +1901,159 @@
         err.textContent = 'Не удалось отправить отзыв, проверьте интернет';
       }
     };
+
+    window.loginIais = () => {
+      const login = (document.getElementById('iaisLoginInp')?.value || '').trim();
+      const name = (document.getElementById('iaisNameInp')?.value || '').trim();
+      const err = document.getElementById('iaisErr');
+      if (login.length < 3) { if (err) err.textContent = 'Введите корректный логин ИАИС'; return; }
+      state.iaisLogin = login;
+      state.iaisName = name;
+      store.set('iaisLogin', login);
+      store.set('iaisName', name);
+      if (isAdmin()) fetchUsageStatsWeb();
+      render();
+    };
+    window.logoutIais = () => {
+      state.iaisLogin = '';
+      state.iaisName = '';
+      store.set('iaisLogin', '');
+      store.set('iaisName', '');
+      render();
+    };
+    window.stepSport = (delta) => {
+      state.sportPoints = Math.max(0, state.sportPoints + delta);
+      store.set('sportPoints', state.sportPoints);
+      render();
+    };
+    window.editSportGoal = () => {
+      const v = prompt('Укажите цель по баллам спорта (по умолчанию 54):', String(state.sportGoal));
+      const n = Number(v);
+      if (n >= 10 && n <= 200) { state.sportGoal = n; store.set('sportGoal', n); render(); }
+    };
+
+    async function ghPutJson(fileName, obj, msg) {
+      if (!state.adminToken) throw new Error('Укажите GitHub токен в Админ-панели');
+      const url = `https://api.github.com/repos/${GH_REPO}/contents/docs/api/${fileName}`;
+      const headers = { Authorization: `Bearer ${state.adminToken}`, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' };
+      let sha = null;
+      const getR = await fetch(url + '?ref=main', { headers });
+      if (getR.ok) { const j = await getR.json(); sha = j.sha; }
+      const content = btoa(unescape(encodeURIComponent(JSON.stringify(obj, null, 2))));
+      const body = { message: msg, content, branch: 'main' };
+      if (sha) body.sha = sha;
+      const putR = await fetch(url, { method: 'PUT', headers, body: JSON.stringify(body) });
+      if (!putR.ok) throw new Error('GitHub API HTTP ' + putR.status);
+    }
+
+    window.adminDeleteReview = async (id) => {
+      if (!isAdmin() || !confirm('Удалить этот отзыв у всех пользователей?')) return;
+      try {
+        const delIds = await fetch(`${API_LOCAL}/deleted-reviews.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => r.ok ? r.json() : []).catch(() => []);
+        const nextDel = [...new Set([...delIds, id])];
+        const nextReviews = state.reviews.filter((r) => r.id !== id);
+        await ghPutJson('deleted-reviews.json', nextDel, 'admin: block deleted review');
+        await ghPutJson('teacher-reviews.json', nextReviews, 'admin: moderate teacher reviews');
+        state.reviews = nextReviews;
+        store.set('reviews', nextReviews);
+        render();
+      } catch (e) { alert(e.message || 'Ошибка удаления'); }
+    };
+    window.adminPublishAnnouncement = async () => {
+      const title = (document.getElementById('admAnnTitle')?.value || '').trim();
+      const body = (document.getElementById('admAnnBody')?.value || '').trim();
+      if (!title || !body) return alert('Заполните заголовок и текст');
+      try {
+        const now = new Date();
+        const dd = `${String(now.getDate()).padStart(2,'0')}.${String(now.getMonth()+1).padStart(2,'0')}.${now.getFullYear()} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+        const next = [{ id: 'ann_' + Date.now(), title, body, level: 'update', date: dd, pinned: true }, ...state.announcements];
+        await ghPutJson('announcements.json', next, 'admin: publish announcement');
+        state.announcements = next;
+        store.set('announcements', next);
+        render();
+      } catch (e) { alert(e.message || 'Ошибка публикации'); }
+    };
+    window.adminDeleteAnnouncement = async (id) => {
+      if (!isAdmin() || !confirm('Удалить объявление?')) return;
+      try {
+        const next = state.announcements.filter((a) => a.id !== id);
+        await ghPutJson('announcements.json', next, 'admin: delete announcement');
+        state.announcements = next;
+        store.set('announcements', next);
+        render();
+      } catch (e) { alert(e.message || 'Ошибка удаления'); }
+    };
+    window.adminPublishChallenge = async () => {
+      const title = (document.getElementById('admChTitle')?.value || '').trim();
+      const sub = (document.getElementById('admChSub')?.value || '').trim();
+      const target = Math.max(1, Number(document.getElementById('admChTgt')?.value) || 10);
+      if (!title) return alert('Укажите название');
+      try {
+        const next = [{ id: 'gch_' + Date.now(), title, subtitle: sub || 'Общий челлендж', target, metric: 'manual' }, ...state.globalChallenges];
+        await ghPutJson('challenges.json', next, 'admin: publish global challenge');
+        state.globalChallenges = next;
+        store.set('globalChallenges', next);
+        render();
+      } catch (e) { alert(e.message || 'Ошибка публикации'); }
+    };
+    window.adminDeleteChallenge = async (id) => {
+      if (!isAdmin() || !confirm('Удалить глобальный челлендж?')) return;
+      try {
+        const next = state.globalChallenges.filter((c) => c.id !== id);
+        await ghPutJson('challenges.json', next, 'admin: delete global challenge');
+        state.globalChallenges = next;
+        store.set('globalChallenges', next);
+        render();
+      } catch (e) { alert(e.message || 'Ошибка удаления'); }
+    };
+
+    function pingDailyUsageWeb() {
+      try {
+        const today = new Date().toISOString().slice(0, 10);
+        if (store.get('telLastDate', '') === today && store.get('telLastVer', '') === APP_VERSION) return;
+        let uid = store.get('telUid', '');
+        if (!uid) { uid = 'web_' + Math.random().toString(36).slice(2, 12); store.set('telUid', uid); }
+        const body = JSON.stringify({ uid, p: 'web', v: APP_VERSION, d: today });
+        fetch(`https://ntfy.sh/${NTFY_TELEMETRY_TOPIC}`, {
+          method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain; charset=UTF-8' }, body
+        }).then(() => { store.set('telLastDate', today); store.set('telLastVer', APP_VERSION); }).catch(() => {});
+      } catch {}
+    }
+    window.fetchUsageStatsWeb = async () => {
+      try {
+        const txt = await fetch(`https://ntfy.sh/${NTFY_TELEMETRY_TOPIC}/json?poll=1&since=all`, { cache: 'no-store' }).then((r) => r.ok ? r.text() : '');
+        const today = new Date().toISOString().slice(0, 10);
+        const weekAgoMs = Date.now() - 6 * 86400000;
+        const userPlat = {}, userVer = {}, todaySet = new Set(), weekSet = new Set();
+        for (const line of txt.split('\n')) {
+          if (!line.trim()) continue;
+          try {
+            const env = JSON.parse(line);
+            if (env.event !== 'message' || !env.message || !env.message.startsWith('{')) continue;
+            const j = JSON.parse(env.message);
+            if (!j.uid) continue;
+            userPlat[j.uid] = j.p || 'android';
+            userVer[j.uid] = j.v || '?';
+            if (j.d === today) todaySet.add(j.uid);
+            const ts = Date.parse(j.d || '');
+            if (!isNaN(ts) && ts >= weekAgoMs) weekSet.add(j.uid);
+          } catch {}
+        }
+        const byVersion = {};
+        Object.values(userVer).forEach((v) => { byVersion[v] = (byVersion[v] || 0) + 1; });
+        const plats = Object.values(userPlat);
+        state.usageStats = {
+          totalUnique: plats.length,
+          activeToday: todaySet.size,
+          activeLast7Days: weekSet.size,
+          androidUsers: plats.filter((x) => x === 'android').length,
+          webUsers: plats.filter((x) => x === 'web').length,
+          byVersion,
+        };
+        render();
+      } catch {}
+    };
+    window.refreshAdminData = async () => { await loadCommunity(); await fetchUsageStatsWeb(); render(); };
     window.openAddChallengeModal = () => {
       openModal(`
         <div style="font-size:18px;font-weight:600;margin-bottom:12px">Новый челлендж</div>
@@ -1754,50 +2161,91 @@
       };
       snowRaf = requestAnimationFrame(step);
     }
-    function initGarland() {
-      const lbl = document.getElementById('garlandStateLabel');
-      if (lbl) lbl.textContent = garlandEnabled ? 'Вкл' : 'Выкл';
-      document.body.classList.toggle('has-garland', garlandEnabled);
-      const old = document.getElementById('garlandWrap');
-      if (!garlandEnabled) { if (old) old.remove(); return; }
-      if (old) return;
-      const wrap = document.createElement('div');
-      wrap.id = 'garlandWrap';
-      wrap.className = 'garland-wrap';
+    function renderGarlandSvg(wrap) {
+      const w = Math.max(320, wrap.clientWidth || window.innerWidth);
       const colors = ['#FFD166', '#FF6B6B', '#52D18A', '#7CC6FE', '#FFE8A3'];
-      const count = 13;
+      const segW = 200;
+      const segs = Math.max(2, Math.ceil(w / segW));
+      const realSegW = w / segs;
+      let pathD = `M0 2`;
+      for (let s = 0; s < segs; s++) {
+        const x1 = s * realSegW + realSegW * 0.5;
+        const x2 = (s + 1) * realSegW;
+        pathD += ` Q${x1.toFixed(1)} 21 ${x2.toFixed(1)} ${s < segs - 1 ? 6 : 2}`;
+      }
+      const count = Math.max(10, Math.round(w / 34));
       let bulbs = '';
       for (let i = 0; i < count; i++) {
-        const t = (i + 0.5) / count;
-        const x = t * 400;
-        let y;
-        if (t <= 0.5) {
-          const u = t * 2;
-          y = (1 - u) * (1 - u) * 2 + 2 * (1 - u) * u * 22 + u * u * 7;
-        } else {
-          const u = (t - 0.5) * 2;
-          y = (1 - u) * (1 - u) * 7 + 2 * (1 - u) * u * 22 + u * u * 2;
-        }
+        const x = ((i + 0.5) / count) * w;
+        const s = Math.min(segs - 1, Math.floor(x / realSegW));
+        const u = (x - s * realSegW) / realSegW;
+        const y0 = s === 0 ? 2 : 6;
+        const y1 = 21;
+        const y2 = s === segs - 1 ? 2 : 6;
+        const y = (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * y1 + u * u * y2;
         const c = colors[i % colors.length];
         const delay = ((i * 0.27) % 2.2).toFixed(2);
         bulbs += `
           <line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${x.toFixed(1)}" y2="${(y + 4).toFixed(1)}" stroke="rgba(148,163,184,0.55)" stroke-width="1.6" stroke-linecap="round"/>
           <g class="g-bulb" style="animation-delay:${delay}s">
             <circle cx="${x.toFixed(1)}" cy="${(y + 7.5).toFixed(1)}" r="8.5" fill="${c}" opacity="0.24"/>
-            <circle cx="${x.toFixed(1)}" cy="${(y + 7.5).toFixed(1)}" r="3.1" fill="${c}"/>
+            <circle cx="${x.toFixed(1)}" cy="${(y + 7.5).toFixed(1)}" r="3.2" fill="${c}"/>
             <circle cx="${(x - 0.8).toFixed(1)}" cy="${(y + 6.7).toFixed(1)}" r="1" fill="#ffffff" opacity="0.7"/>
           </g>`;
       }
-      wrap.innerHTML = `<svg viewBox="0 0 400 42" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 2 Q100 22 200 7 Q300 22 400 2" fill="none" stroke="rgba(148,163,184,0.42)" stroke-width="1.4" stroke-linecap="round"/>
+      wrap.innerHTML = `<svg viewBox="0 0 ${w} 42" width="${w}" height="42" aria-hidden="true">
+        <path d="${pathD}" fill="none" stroke="rgba(148,163,184,0.42)" stroke-width="1.4" stroke-linecap="round"/>
         ${bulbs}
       </svg>`;
-      document.body.appendChild(wrap);
+    }
+    let garlandResizeBound = false;
+    function initGarland() {
+      const lbl = document.getElementById('garlandStateLabel');
+      if (lbl) lbl.textContent = garlandEnabled ? 'Вкл' : 'Выкл';
+      document.body.classList.toggle('has-garland', garlandEnabled);
+      const old = document.getElementById('garlandWrap');
+      if (!garlandEnabled) { if (old) old.remove(); return; }
+      let wrap = old;
+      if (!wrap) {
+        wrap = document.createElement('div');
+        wrap.id = 'garlandWrap';
+        wrap.className = 'garland-wrap';
+        document.body.appendChild(wrap);
+      }
+      renderGarlandSvg(wrap);
+      if (!garlandResizeBound) {
+        garlandResizeBound = true;
+        window.addEventListener('resize', () => {
+          const wEl = document.getElementById('garlandWrap');
+          if (wEl && garlandEnabled) renderGarlandSvg(wEl);
+        });
+      }
     }
     window.toggleSnow = () => { snowEnabled = !snowEnabled; store.set('snow', snowEnabled); initSnow(); };
     window.toggleGarland = () => { garlandEnabled = !garlandEnabled; store.set('garland', garlandEnabled); initGarland(); };
     initSnow();
     initGarland();
+    pingDailyUsageWeb();
+    if (isAdmin()) fetchUsageStatsWeb();
+
+    // Свайпы влево/вправо на мобильном экране между 4 основными вкладками
+    const MAIN_TABS = ['today', 'schedule', 'iais', 'settings'];
+    let touchStartX = 0, touchStartY = 0;
+    document.addEventListener('touchstart', (e) => {
+      if (e.touches.length !== 1) return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+    document.addEventListener('touchend', (e) => {
+      if (window.innerWidth >= 960 || !e.changedTouches.length) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) < 68 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+      const idx = MAIN_TABS.indexOf(state.tab);
+      if (idx === -1) return;
+      if (dx < 0 && idx < MAIN_TABS.length - 1) goTab(MAIN_TABS[idx + 1]);
+      else if (dx > 0 && idx > 0) goTab(MAIN_TABS[idx - 1]);
+    }, { passive: true });
 
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('../sw.js').catch(() => {});
     if (state.group) {

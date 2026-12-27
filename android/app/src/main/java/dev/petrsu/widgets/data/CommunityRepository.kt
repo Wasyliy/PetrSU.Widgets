@@ -36,6 +36,15 @@ data class GlobalChallengeDef(
     val date: String = "",
 )
 
+data class AppUsageStats(
+    val totalUnique: Int = 0,
+    val activeToday: Int = 0,
+    val activeLast7Days: Int = 0,
+    val androidUsers: Int = 0,
+    val webUsers: Int = 0,
+    val byVersion: Map<String, Int> = emptyMap(),
+)
+
 data class GitHubDeviceFlowSession(
     val deviceCode: String,
     val userCode: String,
@@ -99,6 +108,7 @@ object CommunityRepository {
     private const val PAGES_BASE = "https://wasy.is-a.dev/PetrSU.Widgets/api"
     private const val RAW_BASE = "https://raw.githubusercontent.com/$REPO/main/docs/api"
     private const val NTFY_REVIEWS_TOPIC = "petrsu_widgets_reviews_v1_8f3a92c4e1b7"
+private const val NTFY_TELEMETRY_TOPIC = "petrsu_widgets_telemetry_v1_9c4e71a2b5d8"
     private const val GH_DEVICE_CLIENT_ID = "178c6fc778ccc68e1d6a"
 
     class NeedGitHubAuthException : IllegalStateException("Подключите GitHub в 1 нажатие в Админ-панели для публикации")
@@ -600,6 +610,92 @@ object CommunityRepository {
     }
 
     // ---------- Сервисные функции ----------
+    // ---------- Анонимная статистика реальных пользователей (1 пинг в сутки, 0 личных данных) ----------
+    fun pingDailyUsage(context: Context) {
+        runCatching {
+            val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val today = LocalDate.now().format(DateTimeFormatter.ISO_LOCAL_DATE)
+            val lastDate = prefs.getString("telemetry_last_date", "") ?: ""
+            val lastVer = prefs.getString("telemetry_last_ver", "") ?: ""
+            val ver = AppUpdater.CURRENT_VERSION
+            if (lastDate == today && lastVer == ver) return
+
+            var uid = prefs.getString("telemetry_uid", "") ?: ""
+            if (uid.isBlank()) {
+                uid = "and_${java.util.UUID.randomUUID().toString().replace("-", "").take(10)}"
+                prefs.edit().putString("telemetry_uid", uid).apply()
+            }
+            val payload = JSONObject()
+                .put("uid", uid)
+                .put("p", "android")
+                .put("v", ver)
+                .put("d", today)
+                .toString()
+
+            DirectNetwork.requestCloud(
+                context = context,
+                method = "POST",
+                urlStr = "https://ntfy.sh/$NTFY_TELEMETRY_TOPIC",
+                body = payload,
+                contentType = "text/plain; charset=UTF-8",
+                timeoutMs = 7000,
+            )
+            prefs.edit()
+                .putString("telemetry_last_date", today)
+                .putString("telemetry_last_ver", ver)
+                .apply()
+        }
+    }
+
+    fun fetchUsageStats(context: Context): AppUsageStats {
+        val url = "https://ntfy.sh/$NTFY_TELEMETRY_TOPIC/json?poll=1&since=all"
+        val raw = runCatching { DirectNetwork.getTextCloud(context, url, timeoutMs = 8000).first }.getOrNull()
+            ?: return AppUsageStats()
+        val today = LocalDate.now()
+        val weekAgo = today.minusDays(6)
+
+        val userPlatform = mutableMapOf<String, String>()
+        val userVersion = mutableMapOf<String, String>()
+        val activeTodaySet = mutableSetOf<String>()
+        val activeWeekSet = mutableSetOf<String>()
+
+        for (line in raw.lineSequence()) {
+            val trimmed = line.trim()
+            if (!trimmed.startsWith("{")) continue
+            runCatching {
+                val env = JSONObject(trimmed)
+                if (env.optString("event") != "message") return@runCatching
+                val msg = env.optString("message", "").trim()
+                if (!msg.startsWith("{")) return@runCatching
+                val j = JSONObject(msg)
+                val uid = j.optString("uid", "").trim()
+                if (uid.isBlank()) return@runCatching
+                val plat = j.optString("p", "android")
+                val ver = j.optString("v", "?")
+                val dStr = j.optString("d", "")
+                userPlatform[uid] = plat
+                userVersion[uid] = ver
+                val d = runCatching { LocalDate.parse(dStr, DateTimeFormatter.ISO_LOCAL_DATE) }.getOrNull()
+                if (d != null) {
+                    if (d == today) activeTodaySet.add(uid)
+                    if (!d.isBefore(weekAgo)) activeWeekSet.add(uid)
+                }
+            }
+        }
+
+        val verCounts = userVersion.values.groupingBy { it }.eachCount()
+            .entries.sortedByDescending { it.value }.associate { it.key to it.value }
+
+        return AppUsageStats(
+            totalUnique = userPlatform.size,
+            activeToday = activeTodaySet.size,
+            activeLast7Days = activeWeekSet.size,
+            androidUsers = userPlatform.values.count { it == "android" },
+            webUsers = userPlatform.values.count { it == "web" },
+            byVersion = verCounts,
+        )
+    }
+
     fun clearAllCaches(context: Context) {
         context.getSharedPreferences("petrsu_widgets_prefs", Context.MODE_PRIVATE).edit()
             .remove("cached_week")
