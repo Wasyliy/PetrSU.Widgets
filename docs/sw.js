@@ -1,4 +1,4 @@
-const CACHE = 'petrsu-widgets-pwa-v400';
+const CACHE = 'petrsu-widgets-pwa-v401';
 const ASSETS = [
   '/PetrSU.Widgets/app/',
   '/PetrSU.Widgets/app/index.html',
